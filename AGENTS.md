@@ -180,7 +180,8 @@ authentication. Report which checks were done live and which were only covered b
   failures). Never log credentials, tokens, webhook secrets, authorization headers, or full
   connection URLs.
 - Code, comments, log messages, and commit messages are in English.
-- Formatting is Prettier's (`bun run format`): double quotes, semicolons, trailing commas,
+- Formatting is Prettier's: run `bun run format` before committing (`bun run check` fails on
+  unformatted code). The rules are double quotes, semicolons, trailing commas,
   100-character print width.
 
 ## Testing
@@ -201,9 +202,9 @@ Run from the repository root unless noted.
 ```bash
 bun run typecheck     # tsc --noEmit
 bun run lint          # biome lint
+bun run formatCheck   # prettier --check src scripts tests
 bun test              # backend tests (tests/)
-bun run check         # all three above
-bun run formatCheck   # prettier --check src tests
+bun run check         # all four above
 bun run build         # backend bundle
 bun test ./web/src    # web unit tests
 cd web && bun run build   # web type check and production build

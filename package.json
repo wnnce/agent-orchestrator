@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome lint --diagnostic-level=error src scripts tests",
     "test": "bun test",
-    "check": "bun run typecheck && bun run lint && bun test",
+    "check": "bun run typecheck && bun run lint && bun run formatCheck && bun test",
     "generate:codex": "codex app-server generate-ts --out src/runtime/codex/generated",
     "format": "prettier --write src scripts tests",
     "formatCheck": "prettier --check src scripts tests"

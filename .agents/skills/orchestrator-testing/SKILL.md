@@ -107,7 +107,7 @@ bun test tests/session-execution.test.ts          # one file
 bun test tests/session-execution.test.ts -t "close"  # tests whose name matches
 bun test                                          # all backend tests
 bun test ./web/src                                # web unit tests
-bun run check                                     # typecheck + lint + backend tests
+bun run check                                     # typecheck + lint + format + backend tests
 ```
 
 Report exactly which commands ran and their results. A test that was not run is not passing.
