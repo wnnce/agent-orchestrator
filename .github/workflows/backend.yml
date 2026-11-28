@@ -1,0 +1,68 @@
+name: Backend
+
+# Runs when backend code, its tests, or their configuration change. Pushes to main and pull
+# requests run every step; pushes to other branches skip the tests.
+on:
+  push:
+    branches: ["**"]
+    paths: &backend-paths
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "database/**"
+      # Tests read the example project and the example service configuration.
+      - "projects/example/**"
+      - "config.example.yaml"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "tsconfig.json"
+      - "drizzle.config.ts"
+      - ".prettierrc.json"
+      - ".prettierignore"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths: *backend-paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push supersedes an unfinished run on a branch; every commit on main is checked.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: Typecheck, lint, format, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Format
+        run: bun run formatCheck
+
+      - name: Test
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        run: bun test
+
+      - name: Build
+        run: bun run build

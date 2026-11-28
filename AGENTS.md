@@ -206,9 +206,11 @@ bun run formatCheck   # prettier --check src scripts tests
 bun test              # backend tests (tests/)
 bun run check         # all four above
 bun run build         # backend bundle
-bun test ./web/src    # web unit tests
-cd web && bun run build   # web type check and production build
+cd web && bun run check   # web format, unit tests, type check, and production build
 ```
+
+CI runs the backend and web checks in separate workflows, each only when its files change. Pushes
+to `main` and pull requests run every step; pushes to other branches skip the tests.
 
 Before handoff, run every check the change affects (always `bun run check`; `bun run build` for
 backend code; the web tests and build for anything under `web/` or any API contract the web
