@@ -55,6 +55,11 @@ feishu:
     });
   });
 
+  test("resolves server.webDir from the YAML directory", async () => {
+    await writeFile(file, "server:\n  webDir: ui/build\n");
+    expect((await loadConfig(file)).webDir).toBe(path.join(root, "ui/build"));
+  });
+
   test("defaultRuntime defaults to codex and can be set", async () => {
     await writeFile(file, "server:\n  port: 7070\n");
     expect((await loadConfig(file)).defaultRuntime).toBe("codex");
@@ -79,7 +84,12 @@ feishu:
     const config = await loadConfig(file);
     expect(config.notifications).toEqual([
       { name: "feishu-ops", type: "feishu", url: "https://open.feishu.cn/hook/1", enabled: true },
-      { name: "wecom-ops", type: "wecom", url: "https://qyapi.weixin.qq.com/hook/2", enabled: true },
+      {
+        name: "wecom-ops",
+        type: "wecom",
+        url: "https://qyapi.weixin.qq.com/hook/2",
+        enabled: true,
+      },
     ]);
   });
 
@@ -89,6 +99,7 @@ feishu:
     expect(config.port).toBe(7070);
     expect(config.artifactDir).toBe(path.join(root, "runtime/artifacts"));
     expect(config.projectConfigPath).toBe(path.join(root, "projects"));
+    expect(config.webDir).toBe(path.join(root, "web/dist"));
     expect(config.databaseUrl).toBeUndefined();
     expect(config.feishu.enabled).toBe(false);
   });
@@ -197,7 +208,11 @@ channels:
     const config = await loadConfig(file);
 
     // Verify hierarchical properties
-    expect(config.server).toEqual({ host: "127.0.0.1", port: 8090 });
+    expect(config.server).toEqual({
+      host: "127.0.0.1",
+      port: 8090,
+      webDir: path.join(root, "web/dist"),
+    });
     expect(config.logging).toEqual({ level: "warn" });
     expect(config.storage).toEqual({
       dataDir: path.join(root, "var/data"),

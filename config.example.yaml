@@ -9,6 +9,7 @@ defaultRuntime: codex
 server:
   host: 0.0.0.0
   port: 7070
+  # webDir: web/dist # Built web UI (cd web && bun run build); the API runs without it
 
 # 2. Logging output level
 logging:

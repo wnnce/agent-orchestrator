@@ -1,4 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { createGateway } from "./helpers/gateway.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
@@ -404,12 +407,71 @@ describe("Gateway with Hono", () => {
     expect(body.executions[0].ownerId).toBe("exec_1");
     expect(body.executions[0].durationMs).toBe(42);
   });
+});
 
-  it("returns 404 JSON for unknown /api/* routes instead of falling back to SPA HTML", async () => {
+async function expectJsonNotFound(res: Response, method: string, route: string): Promise<void> {
+  expect(res.status).toBe(404);
+  expect(res.headers.get("content-type")).toContain("application/json");
+  expect(await res.json()).toEqual({
+    error: "not_found",
+    message: `No route for ${method} ${route}`,
+  });
+}
+
+describe("Gateway without a web UI", () => {
+  it("answers unknown paths with the API's JSON 404", async () => {
     const { gateway } = createTestGateway();
-    const res = await gateway.handle(new Request("http://localhost/api/v1/nonexistent-endpoint"));
-    expect(res.status).toBe(404);
-    expect(res.headers.get("content-type")).toContain("application/json");
-    expect(await res.json()).toEqual({ error: "not_found" });
+    for (const route of ["/api/v1/nonexistent-endpoint", "/hooks/demo", "/projects/x/sessions"]) {
+      await expectJsonNotFound(
+        await gateway.handle(new Request(`http://localhost${route}`)),
+        "GET",
+        route,
+      );
+    }
+  });
+
+  it("serves the API when the configured web directory has no build", async () => {
+    const { gateway } = createTestGateway({ webDir: "/nonexistent/web/dist" });
+    expect((await gateway.handle(new Request("http://localhost/healthz"))).status).toBe(200);
+    await expectJsonNotFound(await gateway.handle(new Request("http://localhost/")), "GET", "/");
+  });
+});
+
+describe("Gateway with a web UI", () => {
+  let webDir: string;
+  beforeAll(async () => {
+    webDir = await mkdtemp(path.join(os.tmpdir(), "gateway-web-"));
+    await mkdir(path.join(webDir, "assets"));
+    await writeFile(path.join(webDir, "index.html"), "<html>studio</html>");
+    await writeFile(path.join(webDir, "assets", "app.js"), "console.log('studio')");
+  });
+  afterAll(async () => {
+    await rm(webDir, { recursive: true, force: true });
+  });
+
+  it("serves built files and the app shell for client-side routes", async () => {
+    const { gateway } = createTestGateway({ webDir });
+    const asset = await gateway.handle(new Request("http://localhost/assets/app.js"));
+    expect(asset.status).toBe(200);
+    expect(await asset.text()).toBe("console.log('studio')");
+
+    for (const page of ["/", "/projects/test-proj/sessions"]) {
+      const res = await gateway.handle(new Request(`http://localhost${page}`));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      expect(res.headers.get("x-request-id")).toBeTruthy();
+      expect(await res.text()).toBe("<html>studio</html>");
+    }
+  });
+
+  it("keeps the API's JSON 404 for server paths and missing files", async () => {
+    const { gateway } = createTestGateway({ webDir });
+    for (const route of ["/api/v1/nonexistent-endpoint", "/hooks/demo", "/assets/missing.js"]) {
+      await expectJsonNotFound(
+        await gateway.handle(new Request(`http://localhost${route}`)),
+        "GET",
+        route,
+      );
+    }
   });
 });

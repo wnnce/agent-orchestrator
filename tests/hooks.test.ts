@@ -296,15 +296,11 @@ describe("/hooks gateway routes", () => {
     expect(unknownHook.status).toBe(404);
     expect(((await unknownHook.json()) as { error: string }).error).toBe("hook_not_found");
 
-    const missingHookSegment = await gateway.handle(new Request("http://localhost/hooks/demo"));
-    expect(missingHookSegment.status).toBe(404);
-    expect(missingHookSegment.headers.get("content-type") ?? "").not.toContain("text/html");
-
-    const extraSegment = await gateway.handle(
-      new Request("http://localhost/hooks/demo/echo/extra"),
-    );
-    expect(extraSegment.status).toBe(404);
-    expect(extraSegment.headers.get("content-type") ?? "").not.toContain("text/html");
+    for (const malformed of ["/hooks/demo", "/hooks/demo/echo/extra"]) {
+      const res = await gateway.handle(new Request(`http://localhost${malformed}`));
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as { error: string }).error).toBe("not_found");
+    }
   });
 
   it("answers 500 without leaking internal error details when a hook throws and keeps serving", async () => {

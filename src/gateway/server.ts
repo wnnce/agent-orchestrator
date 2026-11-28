@@ -1,9 +1,9 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { serveStatic } from "hono/bun";
 import { existsSync } from "node:fs";
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AppConfig } from "../config/config.ts";
-import { UnauthorizedError } from "../domain/errors.ts";
+import { ErrorCode, UnauthorizedError } from "../domain/errors.ts";
 import type { Store } from "../persistence/store.ts";
 import type { ProjectManager } from "../project/manager.ts";
 import { ProjectStats } from "../project/stats.ts";
@@ -12,6 +12,7 @@ import { createOpenAPIApp } from "./openapi.ts";
 import type { InboundService } from "../app/inbound.ts";
 import type { SessionService } from "../app/sessions.ts";
 import { httpTracing } from "./tracing.ts";
+import { mountWebUi } from "./web-ui.ts";
 import { RuntimeModelCatalog } from "../runtime/catalog.ts";
 import {
   createHealthRouter,
@@ -134,37 +135,26 @@ export class Gateway {
 
     app.route(API_V1_PREFIX, apiV1);
 
-    // 7. Static UI (if web/dist exists)
-    const staticRoots = [
-      "./web/dist",
-      "./dist/web",
-      "../web/dist",
-      "/app/web/dist",
-      "/app/dist/web",
-    ];
-    const staticRoot = staticRoots.find((p) => existsSync(p));
-    if (staticRoot) {
-      app.get("/*", serveStatic({ root: staticRoot }));
-      app.get("*", async (c) => {
-        if (
-          c.req.path === "/api" ||
-          c.req.path.startsWith("/api/") ||
-          c.req.path === "/hooks" ||
-          c.req.path.startsWith("/hooks/")
-        ) {
-          return c.json({ error: "not_found" }, 404);
-        }
-        const file = Bun.file(`${staticRoot}/index.html`);
-        if (await file.exists()) {
-          return new Response(file, {
-            headers: { "content-type": "text/html" },
-          });
-        }
-        return c.text("Not found", 404);
-      });
-    }
+    // 7. Web UI, then one JSON 404 for everything no route answered
+    this.serveWebUi(app);
+    app.notFound((c) =>
+      c.json(
+        { error: ErrorCode.NOT_FOUND, message: `No route for ${c.req.method} ${c.req.path}` },
+        404,
+      ),
+    );
 
     return app;
+  }
+
+  private serveWebUi(app: OpenAPIHono): void {
+    const webDir = this.config.webDir;
+    if (webDir && existsSync(path.join(webDir, "index.html"))) {
+      mountWebUi(app, webDir);
+      this.logger.info("web ui mounted", { webDir });
+    } else if (webDir) {
+      this.logger.info("web ui not built; serving the api only", { webDir });
+    }
   }
 
   async handle(request: Request): Promise<Response> {

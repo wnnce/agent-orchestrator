@@ -14,6 +14,8 @@ const optionalText = z
 export const serverConfigSchema = z.strictObject({
   host: z.string().trim().min(1).default("0.0.0.0"),
   port: z.number().int().min(1).max(65535).default(7070),
+  /** The built web UI (`cd web && bun run build`). The API runs without it. */
+  webDir: z.string().trim().min(1).default("web/dist"),
 });
 
 export const loggingConfigSchema = z.strictObject({
@@ -220,6 +222,8 @@ export interface AppConfig {
   // Backward-compatible top-level accessors
   host: string;
   port: number;
+  /** Absolute path of the built web UI; when unset or missing, the gateway serves only the API. */
+  webDir?: string | undefined;
   logLevel: "debug" | "info" | "warn" | "error";
   dataDir: string;
   artifactDir: string;
@@ -291,6 +295,10 @@ export async function loadConfig(file = "config.yaml"): Promise<AppConfig> {
     : undefined;
   const runtimeModelsFile =
     explicitRuntimeModelsFile ?? path.resolve(baseDir, "runtime-models.json");
+  const server: ServerConfig = {
+    ...data.server,
+    webDir: path.resolve(baseDir, data.server.webDir),
+  };
 
   const storage: StorageConfig = {
     dataDir,
@@ -304,7 +312,7 @@ export async function loadConfig(file = "config.yaml"): Promise<AppConfig> {
 
   return {
     defaultRuntime: data.defaultRuntime,
-    server: data.server,
+    server,
     logging: data.logging,
     tracing: data.tracing,
     storage,
@@ -316,6 +324,7 @@ export async function loadConfig(file = "config.yaml"): Promise<AppConfig> {
     // Backward-compatible accessors
     host: data.server.host,
     port: data.server.port,
+    webDir: server.webDir,
     logLevel: data.logging.level,
     dataDir,
     artifactDir,
