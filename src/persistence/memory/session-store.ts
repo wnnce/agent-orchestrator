@@ -10,8 +10,7 @@ export class MemorySessionStore {
     const stored: SessionRoute = {
       ...structuredClone(route),
       source: route.source ?? "unknown",
-      runtime:
-        route.runtime ?? (route.metadata?.runtime as string | undefined) ?? "unknown",
+      runtime: route.runtime ?? (route.metadata?.runtime as string | undefined) ?? "unknown",
     };
     this.sessions.set(route.sessionId, stored);
     return structuredClone(stored);

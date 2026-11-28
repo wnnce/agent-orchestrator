@@ -25,8 +25,7 @@ import type {
 export function toSessionRoute(row: SessionRow): SessionRoute {
   const cursors = row.cursors ?? {};
   const metadata = row.metadata ?? {};
-  const runtimeFromMeta =
-    typeof metadata.runtime === "string" ? metadata.runtime : undefined;
+  const runtimeFromMeta = typeof metadata.runtime === "string" ? metadata.runtime : undefined;
 
   return {
     id: row.id,

@@ -395,7 +395,6 @@ describe("Task Real-World Scenarios Simulation", () => {
       expect(executions[0]?.status).toBe("failed");
       expect(executions[0]?.errorMessage).toContain("timed out after 30ms");
     });
-
   });
 
   // --------------------------------------------------------------------------
@@ -596,6 +595,5 @@ Analyze system status.
         await rm(tmpDir, { recursive: true, force: true });
       }
     });
-
   });
 });

@@ -122,9 +122,7 @@ describe("RuntimeRegistry", () => {
         logger: new Logger(),
         config: createSampleConfig("/tmp", "/tmp"),
       }),
-    ).toThrow(
-      "no runtime adapter registered for project p-error: non-existent",
-    );
+    ).toThrow("no runtime adapter registered for project p-error: non-existent");
   });
 
   test("defaultRuntimeRegistry contains built-in codex, pi, and fake runtimes with metadata", () => {
@@ -171,9 +169,7 @@ describe("RuntimeRegistry", () => {
 
 describe("ProjectManager Runtime Extensibility", () => {
   test("allows registering a new Agent runtime without modifying ProjectManager", async () => {
-    const tmpDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), "orchestrator-runtime-test-"),
-    );
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "orchestrator-runtime-test-"));
     const dataDir = path.join(tmpDir, "data");
     const artifactDir = path.join(tmpDir, "artifacts");
 
@@ -259,9 +255,7 @@ describe("ProjectManager Runtime Extensibility", () => {
   });
 
   test("throws error when project specifies unknown runtime type", async () => {
-    const tmpDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), "orchestrator-runtime-fail-"),
-    );
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "orchestrator-runtime-fail-"));
     const dataDir = path.join(tmpDir, "data");
     const artifactDir = path.join(tmpDir, "artifacts");
 
@@ -293,9 +287,7 @@ describe("ProjectManager Runtime Extensibility", () => {
   });
 
   test("sessions track and persist their runtime type during creation and lifecycle", async () => {
-    const tmpDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), "orchestrator-session-runtime-"),
-    );
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "orchestrator-session-runtime-"));
     const dataDir = path.join(tmpDir, "data");
     const artifactDir = path.join(tmpDir, "artifacts");
 

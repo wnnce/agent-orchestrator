@@ -86,9 +86,7 @@ export class CodexUsageTracker {
     if (!state) return;
     const normalized = normalizeCodexBreakdown(usage);
     if (normalized.totalTokens <= 0 && normalized.reasoningTokens <= 0) return;
-    state.turnRawSum = state.turnRawSum
-      ? addTokenUsage(state.turnRawSum, normalized)
-      : normalized;
+    state.turnRawSum = state.turnRawSum ? addTokenUsage(state.turnRawSum, normalized) : normalized;
     state.turnContextUsed = normalized.totalTokens;
   }
 

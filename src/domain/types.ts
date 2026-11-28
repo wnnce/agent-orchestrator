@@ -3,15 +3,8 @@ export * from "./origin.ts";
 import type { OriginKind, SessionOwner } from "./origin.ts";
 
 export type SessionStatus =
-  | "active"
-  | "idle"
-  | "suspended"
-  | "closing"
-  | "closed"
-  | "archived"
-  | "failed";
-export type TurnStatus =
-  "queued" | "in_progress" | "completed" | "failed" | "interrupted";
+  "active" | "idle" | "suspended" | "closing" | "closed" | "archived" | "failed";
+export type TurnStatus = "queued" | "in_progress" | "completed" | "failed" | "interrupted";
 
 export interface GitIdentity {
   name?: string;
@@ -374,8 +367,7 @@ export const ScheduledJobStatus = {
   ABANDONED: 4,
 } as const;
 
-export type ScheduledJobStatusCode =
-  (typeof ScheduledJobStatus)[keyof typeof ScheduledJobStatus];
+export type ScheduledJobStatusCode = (typeof ScheduledJobStatus)[keyof typeof ScheduledJobStatus];
 
 export interface ScheduledJobRecord extends BaseEntity {
   readonly jobId: string;

@@ -46,8 +46,7 @@ export function createGlobalProjectConfig(
     routing: {
       projectId: GLOBAL_PROJECT_ID,
       displayName: "Global Workspace (Read-Only)",
-      summary:
-        "Global read-only workspace to view all projects, code, and configuration",
+      summary: "Global read-only workspace to view all projects, code, and configuration",
       keywords: [],
     },
     runtime: { type: runtimeType },

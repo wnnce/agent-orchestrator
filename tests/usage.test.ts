@@ -117,7 +117,9 @@ describe("shared canonical token usage utilities", () => {
     expect(isTurnUsage(turnUsage)).toBe(true);
     expect(isTurnUsage({ inputTokens: 1 })).toBe(false);
     expect(buildTurnUsage([])).toBeUndefined();
-    expect(buildSingleTurnUsage(normalizeTokenUsage({ inputTokens: 0, outputTokens: 0 }))).toBeUndefined();
+    expect(
+      buildSingleTurnUsage(normalizeTokenUsage({ inputTokens: 0, outputTokens: 0 })),
+    ).toBeUndefined();
     expect(addTokenUsage(clamped, clamped).totalTokens).toBe(24);
     expect(subtractTokenUsage(clamped, addTokenUsage(clamped, clamped)).totalTokens).toBe(0);
   });

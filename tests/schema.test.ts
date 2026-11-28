@@ -111,9 +111,7 @@ repository:
   url: https://github.com/test/repo1.git
   baseBranch: main
 `;
-  const parsed = projectConfigSchema.parse(
-    YAML.parse(yamlWithProjectMeta),
-  );
+  const parsed = projectConfigSchema.parse(YAML.parse(yamlWithProjectMeta));
   // Verify hoisting
   expect(parsed.id).toBe("custom-meta-proj");
   expect(parsed.displayName).toBe("Custom Meta");

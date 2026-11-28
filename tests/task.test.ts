@@ -64,11 +64,7 @@ cron: "0 0 * * *"
 Run cleanup routine.
 `;
 
-    const task = parseTaskMarkdown(
-      markdown,
-      "/projects/proj-1/tasks/auto-cleanup.md",
-      "proj-1",
-    );
+    const task = parseTaskMarkdown(markdown, "/projects/proj-1/tasks/auto-cleanup.md", "proj-1");
 
     expect(task.taskId).toBe("auto-cleanup");
     expect(task.taskKey).toBe("proj-1:auto-cleanup");
@@ -659,10 +655,9 @@ Sync daily updates.
       expect(listData.tasks[0].nextRun).toBeDefined();
 
       // 2. POST /api/v1/projects/:projectId/tasks/:taskId/run
-      const runRes = await gateway.app.request(
-        "/api/v1/projects/gw-proj/tasks/daily-sync/run",
-        { method: "POST" },
-      );
+      const runRes = await gateway.app.request("/api/v1/projects/gw-proj/tasks/daily-sync/run", {
+        method: "POST",
+      });
       expect(runRes.status).toBe(200);
       const runData = await runRes.json();
       expect(runData.queued).toBe(true);

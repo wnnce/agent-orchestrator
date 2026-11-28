@@ -1084,9 +1084,9 @@ export default definePipeline({
         const latest = await env.store.pipelines.getRun(run.runId);
         return latest?.status === "completed" ? latest : undefined;
       });
-      const [record] = (
-        await env.projectRuntime.pipelines.listRunActions(done.runId, {})
-      ).filter((r) => r.action === "pipeline_next");
+      const [record] = (await env.projectRuntime.pipelines.listRunActions(done.runId, {})).filter(
+        (r) => r.action === "pipeline_next",
+      );
       expect(record?.context.summary).toBe("Weekly on demo by report");
       const nodeRunId = record?.context.metadata?.nodeRunId as string;
       expect(record?.context.content).toBe(`pipeline:${nodeRunId}`);
@@ -1431,7 +1431,9 @@ export default definePipeline({
           context: { summary: "sneaky", content: "skip the retry" },
         }),
       ).rejects.toBeInstanceOf(PipelineConflictError);
-      await expect(env.projectRuntime.turns.submit(sessionId, "hello?")).rejects.toThrow("archived");
+      await expect(env.projectRuntime.turns.submit(sessionId, "hello?")).rejects.toThrow(
+        "archived",
+      );
       expect((await env.store.pipelines.getRun(run.runId))?.status).toBe("failed");
 
       await engine.retryRun(run.runId);
@@ -1515,7 +1517,10 @@ export default definePipeline({
     const engine = env.projectRuntime.pipelines;
     try {
       expect(engine.getCurrentVersion("delivery")).toBe(1);
-      await writeFile(path.join(env.projectDir, "pipelines", "delivery.ts"), makePipeline("manual"));
+      await writeFile(
+        path.join(env.projectDir, "pipelines", "delivery.ts"),
+        makePipeline("manual"),
+      );
       await engine.syncDefinitions();
       expect(engine.getCurrentVersion("delivery")).toBe(2);
 

@@ -352,7 +352,9 @@ export default [
     };
 
     // Page 1 (latest 3: 7, 6, 5)
-    const p1Res = await gateway.app.request("/api/v1/tasks/executions?taskKey=demo:paged-task&limit=3");
+    const p1Res = await gateway.app.request(
+      "/api/v1/tasks/executions?taskKey=demo:paged-task&limit=3",
+    );
     expect(p1Res.status).toBe(200);
     const p1 = (await p1Res.json()) as ExecPage;
     expect(p1.executions.map((e) => e.executionId)).toEqual([

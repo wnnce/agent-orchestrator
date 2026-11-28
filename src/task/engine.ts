@@ -227,8 +227,7 @@ export class TaskEngine {
         result = {
           ...result,
           success: false,
-          error:
-            result.error ?? `Task execution timed out after ${queued.task.timeoutMs ?? 0}ms`,
+          error: result.error ?? `Task execution timed out after ${queued.task.timeoutMs ?? 0}ms`,
         };
       }
 

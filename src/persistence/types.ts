@@ -196,11 +196,7 @@ export interface Store {
 }
 
 /** Clamps a query limit to `[1, maxLimit]`, falling back to `defaultLimit` when omitted. */
-export function clampLimit(
-  limit: number | undefined,
-  defaultLimit = 50,
-  maxLimit = 200,
-): number {
+export function clampLimit(limit: number | undefined, defaultLimit = 50, maxLimit = 200): number {
   if (limit === undefined || !Number.isFinite(limit)) return defaultLimit;
   return Math.max(1, Math.min(Math.trunc(limit), maxLimit));
 }

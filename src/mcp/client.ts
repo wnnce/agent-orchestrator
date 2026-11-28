@@ -95,10 +95,7 @@ function buildHttpHeaders(server: McpServerConfig): Record<string, string> {
   return headers;
 }
 
-function combineSignals(
-  a?: AbortSignal,
-  b?: AbortSignal,
-): AbortSignal | undefined {
+function combineSignals(a?: AbortSignal, b?: AbortSignal): AbortSignal | undefined {
   if (a && b) return AbortSignal.any([a, b]);
   return a ?? b;
 }
@@ -175,10 +172,7 @@ export function unwrapMcpToolResult<T = unknown>(
 
 /** Default MCP client factory backed by `@modelcontextprotocol/sdk`. */
 export const createSdkMcpClient: McpClientFactory = async (server, context) => {
-  const client = new Client(
-    { name: "agent-orchestrator", version: "0.1.0" },
-    { capabilities: {} },
-  );
+  const client = new Client({ name: "agent-orchestrator", version: "0.1.0" }, { capabilities: {} });
 
   const startupTimeoutMs =
     server.startupTimeoutSec && server.startupTimeoutSec > 0

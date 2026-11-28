@@ -243,7 +243,11 @@ export function extractRepoSlug(repoUrl?: string): string | undefined {
 
   let repoPath: string | undefined;
 
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("ssh://")) {
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("ssh://")
+  ) {
     try {
       const url = new URL(trimmed);
       repoPath = url.pathname;

@@ -11,8 +11,7 @@ export class PostgresSessionRepo {
 
   async createSession(route: SessionRoute): Promise<SessionRoute> {
     const source = route.source ?? "unknown";
-    const runtime =
-      route.runtime ?? (route.metadata?.runtime as string | undefined) ?? "unknown";
+    const runtime = route.runtime ?? (route.metadata?.runtime as string | undefined) ?? "unknown";
     const metadata = { ...(route.metadata ?? {}), runtime };
     const cursors = route.cursors ?? {};
     const now = new Date();
@@ -93,9 +92,7 @@ export class PostgresSessionRepo {
         cursors: route.cursors ?? {},
         metadata,
         ...(route.workspacePath !== undefined ? { workspacePath: route.workspacePath } : {}),
-        ...(route.externalChannel !== undefined
-          ? { externalChannel: route.externalChannel }
-          : {}),
+        ...(route.externalChannel !== undefined ? { externalChannel: route.externalChannel } : {}),
         ...(route.externalConversationId !== undefined
           ? { externalConversationId: route.externalConversationId }
           : {}),
@@ -105,9 +102,7 @@ export class PostgresSessionRepo {
         ...(route.source !== undefined ? { source: route.source } : {}),
         ...(route.runtime !== undefined ? { runtime: route.runtime } : {}),
         ...(route.model !== undefined ? { model: route.model } : {}),
-        ...(route.reasoningEffort !== undefined
-          ? { reasoningEffort: route.reasoningEffort }
-          : {}),
+        ...(route.reasoningEffort !== undefined ? { reasoningEffort: route.reasoningEffort } : {}),
         updatedAt: new Date(),
       })
       .where(and(eq(sessions.sessionId, route.sessionId), eq(sessions.deletedAt, NOT_DELETED)));
@@ -127,7 +122,11 @@ export class PostgresSessionRepo {
       .update(sessions)
       .set({ title, updatedAt: new Date() })
       .where(
-        and(eq(sessions.sessionId, sessionId), isNull(sessions.title), eq(sessions.deletedAt, NOT_DELETED)),
+        and(
+          eq(sessions.sessionId, sessionId),
+          isNull(sessions.title),
+          eq(sessions.deletedAt, NOT_DELETED),
+        ),
       )
       .returning({ id: sessions.id });
     return updated.length > 0;
@@ -190,7 +189,9 @@ export class PostgresSessionRepo {
       await tx
         .update(scheduledJobs)
         .set({ deletedAt: nowTs, updatedAt: now })
-        .where(and(eq(scheduledJobs.sessionId, sessionId), eq(scheduledJobs.deletedAt, NOT_DELETED)));
+        .where(
+          and(eq(scheduledJobs.sessionId, sessionId), eq(scheduledJobs.deletedAt, NOT_DELETED)),
+        );
 
       await tx
         .update(sessions)

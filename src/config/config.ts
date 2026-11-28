@@ -140,11 +140,14 @@ function normalizeProjectRaw(
   fallbackId: string,
 ): Record<string, unknown> | null {
   const p = { ...raw };
-  const parent = (p.project ?? p.meta ?? p.metadata ?? p.info) as Record<string, unknown> | undefined;
+  const parent = (p.project ?? p.meta ?? p.metadata ?? p.info) as
+    Record<string, unknown> | undefined;
   if (parent && typeof parent === "object" && !Array.isArray(parent)) {
     if (p.id === undefined && parent.id !== undefined) p.id = parent.id;
-    if (p.displayName === undefined && parent.displayName !== undefined) p.displayName = parent.displayName;
-    if (p.description === undefined && parent.description !== undefined) p.description = parent.description;
+    if (p.displayName === undefined && parent.displayName !== undefined)
+      p.displayName = parent.displayName;
+    if (p.description === undefined && parent.description !== undefined)
+      p.description = parent.description;
     if (p.tags === undefined && parent.tags !== undefined) p.tags = parent.tags;
     if (p.enabled === undefined && parent.enabled !== undefined) p.enabled = parent.enabled;
   }

@@ -43,8 +43,7 @@ export interface RuntimeModelOption {
 
 /** Function implemented by each runtime adapter to expose its own selectable models. */
 export type RuntimeModelLister = () =>
-  | Promise<readonly RuntimeModelOption[]>
-  | readonly RuntimeModelOption[];
+  Promise<readonly RuntimeModelOption[]> | readonly RuntimeModelOption[];
 
 /** Deduplicates and trims a list of reasoning effort identifiers. */
 export function uniqueEfforts(efforts: readonly string[]): string[] {

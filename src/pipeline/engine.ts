@@ -231,7 +231,9 @@ export class PipelineEngine {
         currentVersion,
         currentTopologyHash: def.topologyHash,
         nodes: toNodesSnapshot(def.nodes),
-        ...(def.nodes[0]?.inputJsonSchema ? { entryInputSchema: def.nodes[0].inputJsonSchema } : {}),
+        ...(def.nodes[0]?.inputJsonSchema
+          ? { entryInputSchema: def.nodes[0].inputJsonSchema }
+          : {}),
         notifyOn: def.notifyOn,
         activeVersions: revisions
           .filter((rev) => rev.version === currentVersion || countsByVersion.has(rev.version))

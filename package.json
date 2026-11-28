@@ -14,8 +14,8 @@
     "test": "bun test",
     "check": "bun run typecheck && bun run lint && bun test",
     "generate:codex": "codex app-server generate-ts --out src/runtime/codex/generated",
-    "format": "prettier --write src tests",
-    "formatCheck": "prettier --check src tests"
+    "format": "prettier --write src scripts tests",
+    "formatCheck": "prettier --check src scripts tests"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.8.0",

@@ -40,10 +40,7 @@ class CapturingRuntime implements AgentRuntime {
     return this.inner.startSession(context);
   }
 
-  async resumeSession(
-    context: RuntimeContext,
-    runtimeSessionId: string,
-  ): Promise<RuntimeSession> {
+  async resumeSession(context: RuntimeContext, runtimeSessionId: string): Promise<RuntimeSession> {
     this.resumedContexts.push({ id: runtimeSessionId, context });
     return this.inner.resumeSession(context, runtimeSessionId);
   }

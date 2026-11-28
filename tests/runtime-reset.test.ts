@@ -114,9 +114,7 @@ describe("runtime session binding", () => {
     agent.resumeError = new Error("runtime unavailable");
     const turn = await runTurn(route.sessionId, "hello");
     expect(turn?.status).toBe("failed");
-    expect((await store.getSession(route.sessionId))?.runtimeSessionId).toBe(
-      "old-runtime-session",
-    );
+    expect((await store.getSession(route.sessionId))?.runtimeSessionId).toBe("old-runtime-session");
   });
 
   test("a session from another runtime is not handed to this one", async () => {

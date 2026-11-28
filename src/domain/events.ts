@@ -4,7 +4,7 @@ import type { BaseLogRecord, TurnUsage } from "./types.ts";
  * ============================================================================
  * Canonical Domain Event Protocol
  * ============================================================================
- * 
+ *
  * Core Design Principles:
  * 1. Discriminated Union: Each event `type` strictly binds to a typed `payload`.
  * 2. Canonical Dot-Notation: Follows `{domain}.{object}.{action/state}` naming pattern.
@@ -463,11 +463,7 @@ export function isCanonicalEventType<T extends CanonicalEventType>(
 /**
  * Legacy event names retained for backward compatibility
  */
-export type LegacyEventType =
-  | "thought"
-  | "item.reasoning"
-  | "item.started"
-  | "command.execution";
+export type LegacyEventType = "thought" | "item.reasoning" | "item.started" | "command.execution";
 
 /**
  * Union of canonical, legacy, and custom event types
@@ -477,8 +473,10 @@ export type EventType = CanonicalEventType | LegacyEventType | (string & {});
 /**
  * Universal persistence and memory record structure for events
  */
-export interface EventRecord<T extends string = EventType, P = unknown>
-  extends BaseLogRecord<string> {
+export interface EventRecord<
+  T extends string = EventType,
+  P = unknown,
+> extends BaseLogRecord<string> {
   id: string;
   projectId: string;
   sessionId: string;

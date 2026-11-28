@@ -60,7 +60,10 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
       project: dummyProject,
       store,
       agentRuntime: new FakeRuntime(),
-      workspaces: new WorkspaceManager(path.join(tempRoot, "ws_tools"), path.join(tempRoot, "bases_tools")),
+      workspaces: new WorkspaceManager(
+        path.join(tempRoot, "ws_tools"),
+        path.join(tempRoot, "bases_tools"),
+      ),
       artifacts: new ArtifactStore(path.join(tempRoot, "art_tools"), store),
     });
     const origin: SessionOrigin = { kind: "session", sessionId, ...(turnId ? { turnId } : {}) };
@@ -280,7 +283,10 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     });
 
     // User sends Turn 2 before timer expires
-    const turn2 = await projectRuntime.turns.submit(sessionId, "第二轮新指令：别管刚才的事了，先看这个新需求");
+    const turn2 = await projectRuntime.turns.submit(
+      sessionId,
+      "第二轮新指令：别管刚才的事了，先看这个新需求",
+    );
     await projectRuntime.turns.waitForIdle(sessionId);
 
     // Poll 10 minutes later

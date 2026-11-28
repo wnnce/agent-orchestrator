@@ -90,9 +90,7 @@ export interface DefinePipelineConfig {
  * Define a reusable, strongly-typed external code node handler.
  * Pass the returned spec to `node.code({ id, name, handler })`.
  */
-export function defineHandler<
-  TInput extends PipelineInputSchema | undefined = undefined,
->(spec: {
+export function defineHandler<TInput extends PipelineInputSchema | undefined = undefined>(spec: {
   readonly input?: TInput;
   readonly run: PipelineTsHandler<InferNodeData<TInput>>;
 }): TsHandlerSpec<TInput> {

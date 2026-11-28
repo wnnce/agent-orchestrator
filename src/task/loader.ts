@@ -328,9 +328,7 @@ export class TaskLoader {
 
     const handler = loaded.handlers.get(task.taskKey);
     if (!handler) {
-      throw new Error(
-        `TS task "${task.taskKey}" is no longer registered in ${absPath}`,
-      );
+      throw new Error(`TS task "${task.taskKey}" is no longer registered in ${absPath}`);
     }
     return handler;
   }

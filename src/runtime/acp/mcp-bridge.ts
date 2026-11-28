@@ -97,7 +97,11 @@ export class ACPMcpBridge {
     const body = (await req.json().catch(() => undefined)) as JsonRpcRequest | undefined;
     if (!body || typeof body.method !== "string") {
       return Response.json(
-        { jsonrpc: "2.0", id: body?.id ?? null, error: { code: -32600, message: "Invalid request" } },
+        {
+          jsonrpc: "2.0",
+          id: body?.id ?? null,
+          error: { code: -32600, message: "Invalid request" },
+        },
         { status: 400 },
       );
     }

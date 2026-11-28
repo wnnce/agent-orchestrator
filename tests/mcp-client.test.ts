@@ -83,7 +83,9 @@ describe("ProjectMcpClientPool", () => {
       const client: McpClientLike = {
         async callTool(params, options) {
           callRecords.push({ server: server.name, tool: params.name, timeout: options?.timeout });
-          return { structuredContent: { server: server.name, tool: params.name, args: params.arguments } };
+          return {
+            structuredContent: { server: server.name, tool: params.name, args: params.arguments },
+          };
         },
         async listTools() {
           return {

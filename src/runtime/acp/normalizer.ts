@@ -24,7 +24,9 @@ interface TrackedToolCall {
 
 const MCP_TOOL_PREFIX = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/;
 
-function parseMcpToolName(name: string | null | undefined): { serverName: string; toolName: string } | undefined {
+function parseMcpToolName(
+  name: string | null | undefined,
+): { serverName: string; toolName: string } | undefined {
   if (!name) return undefined;
   const match = MCP_TOOL_PREFIX.exec(name);
   if (!match?.[1] || !match[2]) return undefined;
@@ -345,7 +347,11 @@ export class ACPNormalizer {
             serverName: tracked.mcp.serverName,
             toolName: tracked.mcp.toolName,
             status: isFailure ? "failure" : "success",
-            ...(outputText ? { result: outputText } : update.rawOutput !== undefined ? { result: update.rawOutput } : {}),
+            ...(outputText
+              ? { result: outputText }
+              : update.rawOutput !== undefined
+                ? { result: update.rawOutput }
+                : {}),
             ...(isFailure && outputText ? { error: outputText } : {}),
           },
         });
@@ -377,7 +383,8 @@ export class ACPNormalizer {
           turnId,
           payload: {
             itemId: id,
-            path: tracked.filePath ?? extractFilePath(update.locations, update.content, args, title),
+            path:
+              tracked.filePath ?? extractFilePath(update.locations, update.content, args, title),
             kind: tracked.fileKind ?? mapFileChangeKind(kind),
             ...(diff !== undefined ? { diff } : {}),
           },
@@ -392,7 +399,11 @@ export class ACPNormalizer {
             toolName: name,
             args,
             status: isFailure ? "failure" : "success",
-            ...(outputText ? { result: outputText } : update.rawOutput !== undefined ? { result: update.rawOutput } : {}),
+            ...(outputText
+              ? { result: outputText }
+              : update.rawOutput !== undefined
+                ? { result: update.rawOutput }
+                : {}),
             ...(isFailure && outputText ? { error: outputText } : {}),
           },
         });

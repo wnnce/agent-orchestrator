@@ -134,10 +134,10 @@ fake-test-key-content
       repository: {
         url: "",
         baseBranch: "main",
-          auth: {
-            type: "ssh-key",
-            key: rawKey,
-          },
+        auth: {
+          type: "ssh-key",
+          key: rawKey,
+        },
       },
     };
 
@@ -167,10 +167,10 @@ fake-test-key-content
       repository: {
         url: "",
         baseBranch: "main",
-          auth: {
-            type: "ssh-key",
-            key: base64Key,
-          },
+        auth: {
+          type: "ssh-key",
+          key: base64Key,
+        },
       },
     };
 
@@ -190,10 +190,10 @@ fake-test-key-content
       repository: {
         url: "",
         baseBranch: "main",
-          auth: {
-            type: "ssh-key",
-            key: "{env:UNDEFINED_DEPLOY_KEY}",
-          },
+        auth: {
+          type: "ssh-key",
+          key: "{env:UNDEFINED_DEPLOY_KEY}",
+        },
       },
     };
 

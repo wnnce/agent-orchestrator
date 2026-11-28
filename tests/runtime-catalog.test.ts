@@ -163,7 +163,11 @@ describe("RuntimeRegistry per-runtime discovery + RuntimeModelCatalog merge & /r
             display_name: "GPT-6.2-Sol",
             visibility: "list",
             default_reasoning_level: "low",
-            supported_reasoning_levels: [{ effort: "low" }, { effort: "high" }, { effort: "ultra" }],
+            supported_reasoning_levels: [
+              { effort: "low" },
+              { effort: "high" },
+              { effort: "ultra" },
+            ],
             context_window: 500000,
           },
           {
@@ -171,7 +175,11 @@ describe("RuntimeRegistry per-runtime discovery + RuntimeModelCatalog merge & /r
             display_name: "GPT-5.6-Terra",
             visibility: "list",
             default_reasoning_level: "medium",
-            supported_reasoning_levels: [{ effort: "low" }, { effort: "medium" }, { effort: "high" }],
+            supported_reasoning_levels: [
+              { effort: "low" },
+              { effort: "medium" },
+              { effort: "high" },
+            ],
             context_window: 272000,
           },
         ],

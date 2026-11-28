@@ -314,7 +314,9 @@ export class WorkspaceManager {
       } else if (auth?.type === "token") {
         const token =
           auth.token ??
-          (auth.tokenEnv ? (project.env?.[auth.tokenEnv] ?? process.env[auth.tokenEnv]) : undefined);
+          (auth.tokenEnv
+            ? (project.env?.[auth.tokenEnv] ?? process.env[auth.tokenEnv])
+            : undefined);
         if (token) {
           await run(
             "git",
@@ -437,9 +439,7 @@ export class WorkspaceManager {
       if (existsSync(path.join(workspace, ".git"))) return;
       await mkdir(path.dirname(workspace), { recursive: true, mode: 0o750 });
       const originRef = `origin/${repository.baseBranch}`;
-      const startPoint = (await refExists(basePath, originRef))
-        ? originRef
-        : repository.baseBranch;
+      const startPoint = (await refExists(basePath, originRef)) ? originRef : repository.baseBranch;
       await run("git", ["worktree", "add", "-B", branchName, workspace, startPoint], basePath);
     });
     return true;

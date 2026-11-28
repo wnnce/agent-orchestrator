@@ -72,9 +72,7 @@ export function buildWeComMarkdown(options: BuildWeComMarkdownOptions): string {
 }
 
 export function buildWeComCancelMessage(hasActiveSession: boolean): string {
-  return hasActiveSession
-    ? `⚠️ **当前任务已取消**`
-    : `ℹ️ **当前无活跃会话**`;
+  return hasActiveSession ? `⚠️ **当前任务已取消**` : `ℹ️ **当前无活跃会话**`;
 }
 
 export function buildWeComCloseMessage(): string {

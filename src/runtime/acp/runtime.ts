@@ -24,11 +24,7 @@ import {
 import { ACPClient } from "./client.ts";
 import { ACPMcpBridge, ACP_TOOL_SERVER_NAME } from "./mcp-bridge.ts";
 import { ACPNormalizer } from "./normalizer.ts";
-import {
-  resolveStandardConfigUpdates,
-  toACPMcpServers,
-  type ACPProfile,
-} from "./profile.ts";
+import { resolveStandardConfigUpdates, toACPMcpServers, type ACPProfile } from "./profile.ts";
 import { prepareACPSkillDirectories } from "./skills.ts";
 import {
   extractACPActiveModel,
@@ -171,10 +167,7 @@ export class ACPRuntime implements AgentRuntime {
     }
   }
 
-  async resumeSession(
-    context: RuntimeContext,
-    runtimeSessionId: string,
-  ): Promise<RuntimeSession> {
+  async resumeSession(context: RuntimeContext, runtimeSessionId: string): Promise<RuntimeSession> {
     const existing = this.sessions.get(runtimeSessionId);
     if (existing) {
       existing.context = context;

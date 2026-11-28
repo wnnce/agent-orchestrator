@@ -129,7 +129,11 @@ export class ClaudeUsageTracker {
         this.prevModelUsage = currentSnapshot;
         if (perTurnUsage.totalTokens > 0) {
           if (primaryFromMap) {
-            this.turnEntries.push({ model: primaryFromMap, provider: "anthropic", ...perTurnUsage });
+            this.turnEntries.push({
+              model: primaryFromMap,
+              provider: "anthropic",
+              ...perTurnUsage,
+            });
           } else {
             this.turnUnattributed = addTokenUsage(this.turnUnattributed, perTurnUsage);
           }

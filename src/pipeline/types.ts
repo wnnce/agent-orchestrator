@@ -5,30 +5,19 @@ import type { ReasoningEffort, TaskExecutionLogLevel } from "../domain/types.ts"
 
 export type PipelineInputSchema = z.ZodObject<z.ZodRawShape>;
 
-export type InferNodeData<TInput> = TInput extends z.ZodObject<z.ZodRawShape>
-  ? Readonly<z.infer<TInput>>
-  : Readonly<Record<string, never>>;
+export type InferNodeData<TInput> =
+  TInput extends z.ZodObject<z.ZodRawShape>
+    ? Readonly<z.infer<TInput>>
+    : Readonly<Record<string, never>>;
 
 export type PipelineNodeExecutorType = "agent" | "ts" | "human" | "terminal";
 export type PipelineNodeGate = "auto" | "manual";
 
 export type PipelineRunStatus =
-  | "queued"
-  | "running"
-  | "waiting"
-  | "waiting_confirmation"
-  | "failed"
-  | "completed"
-  | "cancelled";
+  "queued" | "running" | "waiting" | "waiting_confirmation" | "failed" | "completed" | "cancelled";
 
 export type PipelineNodeRunStatus =
-  | "queued"
-  | "running"
-  | "waiting"
-  | "waiting_confirmation"
-  | "completed"
-  | "failed"
-  | "cancelled";
+  "queued" | "running" | "waiting" | "waiting_confirmation" | "completed" | "failed" | "cancelled";
 
 /** A run that has not been completed or cancelled. A failed run is still active: it can be retried. */
 export function isActivePipelineRunStatus(status: PipelineRunStatus): boolean {
@@ -181,10 +170,7 @@ export interface PipelineStepState {
 }
 
 export type PipelineFlowActionName =
-  | "pipeline_next"
-  | "pipeline_prev"
-  | "pipeline_request_confirmation"
-  | "pipeline_fail";
+  "pipeline_next" | "pipeline_prev" | "pipeline_request_confirmation" | "pipeline_fail";
 
 /** A flow action an agent called during a turn; it takes effect when that turn finishes. */
 export interface PipelineAgentDecision {

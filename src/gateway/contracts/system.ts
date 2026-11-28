@@ -57,13 +57,9 @@ export const listRuntimesRoute = createRoute({
   security: [],
   request: {
     query: z.object({
-      includeInternal: z
-        .enum(["true", "false", "0", "1"])
-        .optional()
-        .openapi({
-          description:
-            'Set to `"false"` or `"0"` to exclude internal/test runtimes (default: true).',
-        }),
+      includeInternal: z.enum(["true", "false", "0", "1"]).optional().openapi({
+        description: 'Set to `"false"` or `"0"` to exclude internal/test runtimes (default: true).',
+      }),
     }),
   },
   responses: {

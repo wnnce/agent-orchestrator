@@ -12,8 +12,7 @@ export interface MockTaskExecutorOptions {
   readonly error?: string | undefined;
   readonly actionsSummary?: Record<string, unknown> | undefined;
   readonly handler?:
-    | ((context: TaskExecutionContext) => Promise<TaskRunResult> | TaskRunResult)
-    | undefined;
+    ((context: TaskExecutionContext) => Promise<TaskRunResult> | TaskRunResult) | undefined;
 }
 
 /**
@@ -59,7 +58,7 @@ export class MockTaskExecutor implements ITaskExecutor {
     }
 
     const durationMs = Date.now() - started;
-    const success = this.options.success ?? (this.options.error === undefined);
+    const success = this.options.success ?? this.options.error === undefined;
     const stateAfter = this.options.stateAfter ?? context.stateBefore;
 
     if (context.updateState && this.options.stateAfter) {

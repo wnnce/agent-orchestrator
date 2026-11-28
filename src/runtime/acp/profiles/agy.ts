@@ -16,7 +16,8 @@ export const AGY_CAPABILITIES: RuntimeCapabilities = {
 };
 
 function isAgySessionNotFoundError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const message =
+    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
   if (
     message.includes("failed to read session") ||
     message.includes("session not found") ||

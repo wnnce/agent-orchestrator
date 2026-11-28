@@ -118,14 +118,12 @@ export const projectConfigSchema = z
         const obj = { ...(val as Record<string, unknown>) };
         const parent = obj.project as Record<string, unknown> | undefined;
         if (parent && typeof parent === "object" && !Array.isArray(parent)) {
-          if (obj.id === undefined && parent.id !== undefined)
-            obj.id = parent.id;
+          if (obj.id === undefined && parent.id !== undefined) obj.id = parent.id;
           if (obj.displayName === undefined && parent.displayName !== undefined)
             obj.displayName = parent.displayName;
           if (obj.description === undefined && parent.description !== undefined)
             obj.description = parent.description;
-          if (obj.tags === undefined && parent.tags !== undefined)
-            obj.tags = parent.tags;
+          if (obj.tags === undefined && parent.tags !== undefined) obj.tags = parent.tags;
           if (obj.enabled === undefined && parent.enabled !== undefined)
             obj.enabled = parent.enabled;
         }
@@ -135,11 +133,7 @@ export const projectConfigSchema = z
             displayName: obj.displayName ?? obj.id,
             summary: obj.description ?? obj.displayName ?? obj.id,
           };
-        } else if (
-          typeof obj.routing === "object" &&
-          obj.routing !== null &&
-          obj.id
-        ) {
+        } else if (typeof obj.routing === "object" && obj.routing !== null && obj.id) {
           const routing = { ...(obj.routing as Record<string, unknown>) };
           if (!routing.projectId) routing.projectId = obj.id;
           obj.routing = routing;

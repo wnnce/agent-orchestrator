@@ -14,9 +14,16 @@ export function formatFeishuMarkdown(markdown: string, title?: string): string {
   if (title) {
     const match = content.match(/^#{1,6}\s+(.+?)(?:\n|$)/);
     if (match) {
-      const normHeading = (match[1] ?? "").replace(/[*_`~]/g, "").replace(/\s+/g, "").toLowerCase();
+      const normHeading = (match[1] ?? "")
+        .replace(/[*_`~]/g, "")
+        .replace(/\s+/g, "")
+        .toLowerCase();
       const normTitle = title.replace(/\s+/g, "").toLowerCase();
-      if (normHeading === normTitle || normHeading.includes(normTitle) || normTitle.includes(normHeading)) {
+      if (
+        normHeading === normTitle ||
+        normHeading.includes(normTitle) ||
+        normTitle.includes(normHeading)
+      ) {
         content = content.slice(match[0].length).trimStart();
       }
     }

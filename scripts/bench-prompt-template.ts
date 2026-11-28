@@ -248,8 +248,6 @@ console.table(
 
 const failed = results.filter((r) => !r.pass);
 if (failed.length > 0) {
-  console.error(
-    `\nBenchmark thresholds failed for: ${failed.map((f) => f.name).join(", ")}`,
-  );
+  console.error(`\nBenchmark thresholds failed for: ${failed.map((f) => f.name).join(", ")}`);
   process.exit(1);
 }

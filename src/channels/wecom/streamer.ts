@@ -279,12 +279,7 @@ export class WeComSessionStreamer {
     const sendAction = async () => {
       try {
         if (stream.reqId) {
-          await this.client.replyStream(
-            stream.reqId,
-            stream.streamId,
-            markdown,
-            stream.finished,
-          );
+          await this.client.replyStream(stream.reqId, stream.streamId, markdown, stream.finished);
         } else if (stream.finished) {
           // If no reqId (e.g. background proactive turn), deliver via sendMessage
           await this.client.sendMessage(stream.chatId, {

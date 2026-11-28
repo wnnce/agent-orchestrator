@@ -462,8 +462,7 @@ function isNothingToCompact(error: unknown): boolean {
 
 function recordPiAssistantUsage(wrapper: PiSessionWrapper, message: AssistantMessage): void {
   const raw = message.usage as
-    | (AssistantMessage["usage"] & { reasoning?: number | undefined })
-    | undefined;
+    (AssistantMessage["usage"] & { reasoning?: number | undefined }) | undefined;
   if (!raw) return;
   const normalized = normalizeTokenUsage({
     inputTokens: raw.input,

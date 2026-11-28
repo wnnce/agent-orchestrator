@@ -44,9 +44,7 @@ const overrideEntrySchema = z.object({
 const rawObjectSchema = z.record(z.string(), z.unknown());
 
 /** Parses a `runtime-models.json` override file (flat or `{ runtimes: { ... } }` format). */
-export function parseRuntimeModelsFile(
-  raw: unknown,
-): Map<string, readonly RuntimeModelOverride[]> {
+export function parseRuntimeModelsFile(raw: unknown): Map<string, readonly RuntimeModelOverride[]> {
   const map = new Map<string, readonly RuntimeModelOverride[]>();
   const root = rawObjectSchema.safeParse(raw);
   if (!root.success) return map;

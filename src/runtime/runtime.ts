@@ -1,9 +1,6 @@
 import type { ProjectConfig } from "../domain/types.ts";
 import type { SessionTools } from "../tools/types.ts";
-import type {
-  CanonicalEventType,
-  CanonicalEventPayloadMap,
-} from "../domain/events.ts";
+import type { CanonicalEventType, CanonicalEventPayloadMap } from "../domain/events.ts";
 
 export type RuntimeEvent = {
   sessionId: string;
@@ -96,10 +93,7 @@ export interface AgentRuntime {
   readonly type: string;
   readonly capabilities: RuntimeCapabilities;
   startSession(context: RuntimeContext): Promise<RuntimeSession>;
-  resumeSession(
-    context: RuntimeContext,
-    runtimeSessionId: string,
-  ): Promise<RuntimeSession>;
+  resumeSession(context: RuntimeContext, runtimeSessionId: string): Promise<RuntimeSession>;
   startTurn(
     context: RuntimeContext,
     sessionId: string,
@@ -112,11 +106,7 @@ export interface AgentRuntime {
     runtimeTurnId: string,
     input: string,
   ): Promise<void>;
-  interruptTurn(
-    context: RuntimeContext,
-    sessionId: string,
-    runtimeTurnId: string,
-  ): Promise<void>;
+  interruptTurn(context: RuntimeContext, sessionId: string, runtimeTurnId: string): Promise<void>;
   compactSession(context: RuntimeContext, sessionId: string): Promise<void>;
   respondToApproval(
     context: RuntimeContext,
@@ -138,10 +128,7 @@ export class FakeRuntime implements AgentRuntime {
       workspacePath: context.workspacePath,
     };
   }
-  async resumeSession(
-    context: RuntimeContext,
-    runtimeSessionId: string,
-  ): Promise<RuntimeSession> {
+  async resumeSession(context: RuntimeContext, runtimeSessionId: string): Promise<RuntimeSession> {
     return { id: runtimeSessionId, workspacePath: context.workspacePath };
   }
   async startTurn(
@@ -194,10 +181,7 @@ export class FakeRuntime implements AgentRuntime {
     const turn = this.turns.get(runtimeTurnId);
     if (turn) turn.canceled = true;
   }
-  async compactSession(
-    context: RuntimeContext,
-    sessionId: string,
-  ): Promise<void> {
+  async compactSession(context: RuntimeContext, sessionId: string): Promise<void> {
     await context.onEvent({
       type: "compaction.completed",
       sessionId,
@@ -209,9 +193,6 @@ export class FakeRuntime implements AgentRuntime {
     _requestId: string,
     _decision: ApprovalDecision,
   ): Promise<void> {}
-  async releaseSession(
-    _context: RuntimeContext,
-    _sessionId: string,
-  ): Promise<void> {}
+  async releaseSession(_context: RuntimeContext, _sessionId: string): Promise<void> {}
   async stop(): Promise<void> {}
 }

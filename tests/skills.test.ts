@@ -138,7 +138,9 @@ Be careful.`;
     const projectManager = new ProjectManager([project], store, appConfig, logger);
     const gateway = createGateway(appConfig, store, projectManager, logger);
 
-    const res = await gateway.handle(new Request("http://localhost/api/v1/projects/proj-api/skills"));
+    const res = await gateway.handle(
+      new Request("http://localhost/api/v1/projects/proj-api/skills"),
+    );
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.projectId).toBe("proj-api");

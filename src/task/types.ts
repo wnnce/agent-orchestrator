@@ -31,10 +31,17 @@ export interface TaskRuntimeConfig {
  * Task markdown YAML frontmatter validation schema.
  */
 export const taskFrontmatterSchema = z.object({
-  id: z.string().min(1).optional().describe("Unique task short identifier (defaults to filename without extension)"),
+  id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Unique task short identifier (defaults to filename without extension)"),
   name: z.string().min(1).describe("Human-readable task name"),
   cron: z.string().min(1).describe("Standard 5-field cron expression (e.g. '*/10 * * * *')"),
-  timezone: z.string().optional().describe("Schedule timezone (e.g. 'Asia/Shanghai', defaults to system timezone)"),
+  timezone: z
+    .string()
+    .optional()
+    .describe("Schedule timezone (e.g. 'Asia/Shanghai', defaults to system timezone)"),
   enabled: z.boolean().optional().default(true).describe("Whether task scheduling is enabled"),
   description: z.string().optional().describe("Task description and business purpose"),
   timeoutMs: z.number().positive().optional().describe("Task execution timeout in milliseconds"),

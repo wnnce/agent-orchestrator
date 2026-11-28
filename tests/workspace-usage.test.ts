@@ -66,9 +66,7 @@ describe("session workspace usage", () => {
   test("only session creation prepares the workspace", async () => {
     const session = await runtime.sessions.create();
     expect(workspaces.prepared).toBe(1);
-    expect(session.workspacePath).toBe(
-      path.join(root, "workspaces", "usage", session.sessionId),
-    );
+    expect(session.workspacePath).toBe(path.join(root, "workspaces", "usage", session.sessionId));
 
     await runtime.turns.submit(session.sessionId, "first");
     await runtime.turns.submit(session.sessionId, "second");

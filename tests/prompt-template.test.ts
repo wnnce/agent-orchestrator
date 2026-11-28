@@ -48,7 +48,9 @@ describe("Prompt template variable engine", () => {
     expect(result.missingVars).toEqual([]);
     expect(result.rendered).toContain("Project: example-service (example/example-service @ main)");
     expect(result.rendered).toContain("Author: alice, Limit: 20, DryRun: false");
-    expect(result.rendered).toContain("Task: issue-triage / example-service:issue-triage / Issue Triage");
+    expect(result.rendered).toContain(
+      "Task: issue-triage / example-service:issue-triage / Issue Triage",
+    );
     expect(result.rendered).toContain('Nested cursor: 3, Meta: {"ok":true}');
     expect(result.rendered).toContain('"page": 3');
   });

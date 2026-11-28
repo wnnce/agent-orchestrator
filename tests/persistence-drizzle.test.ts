@@ -20,11 +20,10 @@ function createMockDrizzlePool(responder?: (sql: string, values: unknown[]) => u
 
   const exec = (inTx: boolean) => async (queryOrSql: unknown, values?: unknown[]) => {
     const sql =
-      typeof queryOrSql === "string"
-        ? queryOrSql
-        : ((queryOrSql as { text?: string }).text ?? "");
+      typeof queryOrSql === "string" ? queryOrSql : ((queryOrSql as { text?: string }).text ?? "");
     const params =
-      values ?? (typeof queryOrSql === "object" && queryOrSql !== null
+      values ??
+      (typeof queryOrSql === "object" && queryOrSql !== null
         ? ((queryOrSql as { values?: unknown[] }).values ?? [])
         : []);
     captured.push({ sql, values: params, inTx });
@@ -374,7 +373,9 @@ describe("MemoryStore behavior consistency", () => {
       deletedAt: 123456,
     });
 
-    expect(await store.listDueScheduledJobs("proj-mem", new Date("2026-11-20T02:00:00.000Z"))).toEqual([]);
+    expect(
+      await store.listDueScheduledJobs("proj-mem", new Date("2026-11-20T02:00:00.000Z")),
+    ).toEqual([]);
     expect(await store.listScheduledJobs({ projectId: "proj-mem" })).toEqual([]);
     expect(await store.cancelScheduledJobById("job_deleted")).toBe(false);
   });

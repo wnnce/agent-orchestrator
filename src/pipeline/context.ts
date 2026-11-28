@@ -238,9 +238,7 @@ function overviewSection(
     );
   }
   if (Object.keys(nodeMetadata).length > 0) {
-    lines.push(
-      `- **Metadata**:\n\`\`\`json\n${JSON.stringify(nodeMetadata, null, 2)}\n\`\`\``,
-    );
+    lines.push(`- **Metadata**:\n\`\`\`json\n${JSON.stringify(nodeMetadata, null, 2)}\n\`\`\``);
   }
   return lines.join("\n");
 }
