@@ -26,40 +26,35 @@ const STATUS_STYLES: Record<PipelineRunStatus, StatusStyle> = {
   running: {
     label: "Running",
     shortLabel: "Running",
-    badgeClass:
-      "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25",
+    badgeClass: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25",
     dotClass: "bg-blue-500 animate-pulse",
     borderAccentClass: "border-l-blue-500",
   },
   waiting: {
     label: "Waiting",
     shortLabel: "Waiting",
-    badgeClass:
-      "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+    badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
     dotClass: "bg-amber-500 animate-pulse",
     borderAccentClass: "border-l-amber-500",
   },
   waiting_confirmation: {
     label: "Needs Approval",
     shortLabel: "Approval",
-    badgeClass:
-      "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
+    badgeClass: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
     dotClass: "bg-violet-500 animate-pulse",
     borderAccentClass: "border-l-violet-500",
   },
   completed: {
     label: "Completed",
     shortLabel: "Done",
-    badgeClass:
-      "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
     dotClass: "bg-emerald-500",
     borderAccentClass: "border-l-emerald-500",
   },
   failed: {
     label: "Failed",
     shortLabel: "Failed",
-    badgeClass:
-      "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/25",
+    badgeClass: "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/25",
     dotClass: "bg-red-500",
     borderAccentClass: "border-l-red-500",
   },
@@ -87,23 +82,19 @@ export interface ExecutorStyle {
 const EXECUTOR_STYLES: Record<PipelineNodeExecutorType, ExecutorStyle> = {
   agent: {
     label: "Agent",
-    badgeClass:
-      "bg-blue-500/8 text-blue-700 dark:text-blue-300 border-blue-500/20",
+    badgeClass: "bg-blue-500/8 text-blue-700 dark:text-blue-300 border-blue-500/20",
   },
   ts: {
     label: "TS",
-    badgeClass:
-      "bg-cyan-500/8 text-cyan-700 dark:text-cyan-300 border-cyan-500/20",
+    badgeClass: "bg-cyan-500/8 text-cyan-700 dark:text-cyan-300 border-cyan-500/20",
   },
   human: {
     label: "Human",
-    badgeClass:
-      "bg-violet-500/8 text-violet-700 dark:text-violet-300 border-violet-500/20",
+    badgeClass: "bg-violet-500/8 text-violet-700 dark:text-violet-300 border-violet-500/20",
   },
   terminal: {
     label: "Terminal",
-    badgeClass:
-      "bg-emerald-500/8 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+    badgeClass: "bg-emerald-500/8 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
   },
 };
 
@@ -119,18 +110,15 @@ export interface ActionStyle {
 const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
   pipeline_next: {
     label: "Advance",
-    badgeClass:
-      "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
   },
   pipeline_prev: {
     label: "Rework",
-    badgeClass:
-      "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+    badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
   },
   pipeline_request_confirmation: {
     label: "Confirm",
-    badgeClass:
-      "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
+    badgeClass: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
   },
   pipeline_fail: {
     label: "Failed",
@@ -138,18 +126,15 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
   },
   human_approve: {
     label: "Approved",
-    badgeClass:
-      "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
   },
   human_reject: {
     label: "Rejected",
-    badgeClass:
-      "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+    badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
   },
   human_retry: {
     label: "Retried",
-    badgeClass:
-      "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25",
+    badgeClass: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25",
   },
   human_cancel: {
     label: "Cancelled",
@@ -158,13 +143,11 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
   },
   system_fallback: {
     label: "Fallback",
-    badgeClass:
-      "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/25",
+    badgeClass: "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/25",
   },
   system_loop_breaker: {
     label: "Loop Cap",
-    badgeClass:
-      "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
+    badgeClass: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
   },
 };
 

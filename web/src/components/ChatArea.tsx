@@ -262,9 +262,15 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-lg">
                 {[
                   { label: "Check project status", desc: "Run health checks and view recent logs" },
-                  { label: "Inspect modified files", desc: "Review git diff and working tree changes" },
+                  {
+                    label: "Inspect modified files",
+                    desc: "Review git diff and working tree changes",
+                  },
                   { label: "Run test suite", desc: "Execute automated tests and inspect results" },
-                  { label: "Explain project architecture", desc: "Overview of components, services and flow" },
+                  {
+                    label: "Explain project architecture",
+                    desc: "Overview of components, services and flow",
+                  },
                 ].map((item) => (
                   <button
                     key={item.label}
@@ -278,9 +284,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     <div className="text-xs font-medium text-[var(--text-primary)]">
                       {item.label}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      {item.desc}
-                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{item.desc}</div>
                   </button>
                 ))}
               </div>
@@ -337,215 +341,223 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       {msg.parts && msg.parts.length > 0 ? (
                         <>
                           {msg.parts.map((part, pIdx) => {
-                          if (part.type === "reasoning") {
-                            if (!part.content && part.status !== "streaming") return null;
-                            const isCollapsed = collapsedReasoning[part.id] ?? true;
-                            const isStreaming = part.status === "streaming";
+                            if (part.type === "reasoning") {
+                              if (!part.content && part.status !== "streaming") return null;
+                              const isCollapsed = collapsedReasoning[part.id] ?? true;
+                              const isStreaming = part.status === "streaming";
 
-                            return (
-                              <div
-                                key={part.id || `reas_${pIdx}`}
-                                className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] text-xs overflow-hidden"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => toggleReasoning(part.id)}
-                                  className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left font-mono"
+                              return (
+                                <div
+                                  key={part.id || `reas_${pIdx}`}
+                                  className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] text-xs overflow-hidden"
                                 >
-                                  <div className="flex items-center gap-1.5">
-                                    <ChevronRight
-                                      className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
-                                        !isCollapsed ? "rotate-90" : ""
-                                      }`}
-                                    />
-                                    <span className="font-semibold text-xs text-[var(--text-primary)]">Thinking Process</span>
-                                    {isStreaming && (
-                                      <span className="text-[10px] text-amber-500 font-mono animate-pulse">
-                                        [Streaming...]
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleReasoning(part.id)}
+                                    className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left font-mono"
+                                  >
+                                    <div className="flex items-center gap-1.5">
+                                      <ChevronRight
+                                        className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
+                                          !isCollapsed ? "rotate-90" : ""
+                                        }`}
+                                      />
+                                      <span className="font-semibold text-xs text-[var(--text-primary)]">
+                                        Thinking Process
                                       </span>
-                                    )}
-                                  </div>
-                                  <span className="text-[10px] text-[var(--text-muted)] font-mono">
-                                    {isCollapsed ? "Click to expand" : "Fold"}
-                                  </span>
-                                </button>
-                                <div className="collapsible-grid" data-open={!isCollapsed}>
-                                  <div className="collapsible-inner">
-                                    <div className="p-3 border-t border-[var(--border-default)] font-mono text-[11.5px] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto bg-[var(--bg-code)] select-text">
-                                      {part.content || (isStreaming ? "Thinking..." : "")}
+                                      {isStreaming && (
+                                        <span className="text-[10px] text-amber-500 font-mono animate-pulse">
+                                          [Streaming...]
+                                        </span>
+                                      )}
                                     </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          }
-
-                          if (part.type === "command") {
-                            const cmdId = part.id || `cmd_${pIdx}_${part.command}`;
-                            const isCollapsed = collapsedCommands[cmdId] ?? true;
-
-                            return (
-                              <div
-                                key={cmdId}
-                                className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] overflow-hidden text-xs font-mono"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => toggleCommand(cmdId)}
-                                  className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left"
-                                >
-                                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                                    <ChevronRight
-                                      className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
-                                        !isCollapsed ? "rotate-90" : ""
-                                      }`}
-                                    />
-                                    <Terminal className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                                    <span className="font-semibold text-[var(--text-primary)] truncate font-mono text-xs" title={part.command}>
-                                      {part.command}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <span
-                                      className={`text-[10px] px-1.5 py-0.5 rounded-[var(--radius-xs)] font-mono ${
-                                        part.status === "completed"
-                                          ? "text-emerald-500 bg-emerald-500/10 border border-emerald-500/20"
-                                          : part.status === "running"
-                                            ? "text-amber-500 bg-amber-500/10 border border-amber-500/20 animate-pulse"
-                                            : "text-red-500 bg-red-500/10 border border-red-500/20"
-                                      }`}
-                                    >
-                                      {part.status}
-                                    </span>
                                     <span className="text-[10px] text-[var(--text-muted)] font-mono">
-                                      {isCollapsed ? "Expand" : "Fold"}
+                                      {isCollapsed ? "Click to expand" : "Fold"}
                                     </span>
-                                  </div>
-                                </button>
-                                <div className="collapsible-grid" data-open={!isCollapsed}>
-                                  <div className="collapsible-inner">
-                                    <div className="p-3 border-t border-[var(--border-default)] text-[11.5px] text-[var(--text-code)] bg-[var(--bg-code)] whitespace-pre-wrap max-h-60 overflow-y-auto leading-relaxed font-mono select-text">
-                                      {part.output || (part.status === "running" ? "Executing..." : "(No output)")}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          }
-
-                          if (part.type === "tool") {
-                            const toolId = part.id || `tool_${pIdx}`;
-                            const isCollapsed = collapsedTools[toolId] ?? true;
-                            const hasOpened = toolId in collapsedTools;
-                            const toolTitle = part.serverName
-                              ? `${part.serverName}/${part.toolName}`
-                              : part.toolName;
-                            const formattedArgs =
-                              hasOpened && part.args
-                                ? JSON.stringify(part.args, null, 2)
-                                : "";
-                            const formattedResult =
-                              hasOpened && part.result !== undefined
-                                ? typeof part.result === "string"
-                                  ? part.result
-                                  : JSON.stringify(part.result, null, 2)
-                                : "";
-
-                            return (
-                              <div
-                                key={toolId}
-                                className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] overflow-hidden text-xs font-mono"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => toggleTool(toolId)}
-                                  className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left"
-                                >
-                                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                                    <ChevronRight
-                                      className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
-                                        !isCollapsed ? "rotate-90" : ""
-                                      }`}
-                                    />
-                                    <Wrench className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                                    <span
-                                      className="font-semibold text-[var(--text-primary)] truncate font-mono text-xs"
-                                      title={toolTitle}
-                                    >
-                                      {toolTitle}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <span
-                                      className={`text-[10px] px-1.5 py-0.5 rounded-[var(--radius-xs)] font-mono ${
-                                        part.status === "completed"
-                                          ? "text-indigo-500 bg-indigo-500/10 border border-indigo-500/20"
-                                          : part.status === "running"
-                                            ? "text-amber-500 bg-amber-500/10 border border-amber-500/20 animate-pulse"
-                                            : "text-red-500 bg-red-500/10 border border-red-500/20"
-                                      }`}
-                                    >
-                                      {part.status}
-                                    </span>
-                                    <span className="text-[10px] text-[var(--text-muted)] font-mono">
-                                      {isCollapsed ? "Expand" : "Fold"}
-                                    </span>
-                                  </div>
-                                </button>
-                                <div className="collapsible-grid" data-open={!isCollapsed}>
-                                  <div className="collapsible-inner">
-                                    {hasOpened && (
-                                      <div className="p-3 border-t border-[var(--border-default)] text-[11.5px] text-[var(--text-code)] bg-[var(--bg-code)] max-h-72 overflow-y-auto leading-relaxed font-mono space-y-3">
-                                        {formattedArgs && (
-                                          <div>
-                                            <div className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1 select-none">
-                                              Parameters
-                                            </div>
-                                            <pre className="p-2.5 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11.5px] text-[var(--text-code)] font-mono overflow-x-auto whitespace-pre leading-relaxed select-text">
-                                              {formattedArgs}
-                                            </pre>
-                                          </div>
-                                        )}
-                                        {formattedResult && (
-                                          <div>
-                                            <div className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1 select-none">
-                                              Result
-                                            </div>
-                                            <pre className="p-2.5 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11.5px] text-[var(--text-code)] font-mono overflow-x-auto whitespace-pre leading-relaxed select-text">
-                                              {formattedResult}
-                                            </pre>
-                                          </div>
-                                        )}
-                                        {!formattedArgs && !formattedResult && (
-                                          <div className="text-xs text-[var(--text-muted)] italic select-none">
-                                            {part.status === "running" ? "Invoking tool..." : "(No output)"}
-                                          </div>
-                                        )}
+                                  </button>
+                                  <div className="collapsible-grid" data-open={!isCollapsed}>
+                                    <div className="collapsible-inner">
+                                      <div className="p-3 border-t border-[var(--border-default)] font-mono text-[11.5px] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto bg-[var(--bg-code)] select-text">
+                                        {part.content || (isStreaming ? "Thinking..." : "")}
                                       </div>
-                                    )}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            );
-                          }
+                              );
+                            }
 
-                          if (part.type === "text") {
-                            if (!part.content) return null;
-                            return (
-                              <div key={part.id || `txt_${pIdx}`}>
-                                <MarkdownRenderer content={part.content} />
-                              </div>
-                            );
-                          }
+                            if (part.type === "command") {
+                              const cmdId = part.id || `cmd_${pIdx}_${part.command}`;
+                              const isCollapsed = collapsedCommands[cmdId] ?? true;
 
-                          return null;
-                        })}
-                        {!msg.parts.some((p) => p.type === "text") && msg.content && (
-                          <MarkdownRenderer content={msg.content} />
-                        )}
-                      </>
-                    ) : (
-                      /* Fallback legacy rendering */
+                              return (
+                                <div
+                                  key={cmdId}
+                                  className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] overflow-hidden text-xs font-mono"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleCommand(cmdId)}
+                                    className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0 pr-2">
+                                      <ChevronRight
+                                        className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
+                                          !isCollapsed ? "rotate-90" : ""
+                                        }`}
+                                      />
+                                      <Terminal className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                      <span
+                                        className="font-semibold text-[var(--text-primary)] truncate font-mono text-xs"
+                                        title={part.command}
+                                      >
+                                        {part.command}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <span
+                                        className={`text-[10px] px-1.5 py-0.5 rounded-[var(--radius-xs)] font-mono ${
+                                          part.status === "completed"
+                                            ? "text-emerald-500 bg-emerald-500/10 border border-emerald-500/20"
+                                            : part.status === "running"
+                                              ? "text-amber-500 bg-amber-500/10 border border-amber-500/20 animate-pulse"
+                                              : "text-red-500 bg-red-500/10 border border-red-500/20"
+                                        }`}
+                                      >
+                                        {part.status}
+                                      </span>
+                                      <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                                        {isCollapsed ? "Expand" : "Fold"}
+                                      </span>
+                                    </div>
+                                  </button>
+                                  <div className="collapsible-grid" data-open={!isCollapsed}>
+                                    <div className="collapsible-inner">
+                                      <div className="p-3 border-t border-[var(--border-default)] text-[11.5px] text-[var(--text-code)] bg-[var(--bg-code)] whitespace-pre-wrap max-h-60 overflow-y-auto leading-relaxed font-mono select-text">
+                                        {part.output ||
+                                          (part.status === "running"
+                                            ? "Executing..."
+                                            : "(No output)")}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            }
+
+                            if (part.type === "tool") {
+                              const toolId = part.id || `tool_${pIdx}`;
+                              const isCollapsed = collapsedTools[toolId] ?? true;
+                              const hasOpened = toolId in collapsedTools;
+                              const toolTitle = part.serverName
+                                ? `${part.serverName}/${part.toolName}`
+                                : part.toolName;
+                              const formattedArgs =
+                                hasOpened && part.args ? JSON.stringify(part.args, null, 2) : "";
+                              const formattedResult =
+                                hasOpened && part.result !== undefined
+                                  ? typeof part.result === "string"
+                                    ? part.result
+                                    : JSON.stringify(part.result, null, 2)
+                                  : "";
+
+                              return (
+                                <div
+                                  key={toolId}
+                                  className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] overflow-hidden text-xs font-mono"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleTool(toolId)}
+                                    className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0 pr-2">
+                                      <ChevronRight
+                                        className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
+                                          !isCollapsed ? "rotate-90" : ""
+                                        }`}
+                                      />
+                                      <Wrench className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                      <span
+                                        className="font-semibold text-[var(--text-primary)] truncate font-mono text-xs"
+                                        title={toolTitle}
+                                      >
+                                        {toolTitle}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <span
+                                        className={`text-[10px] px-1.5 py-0.5 rounded-[var(--radius-xs)] font-mono ${
+                                          part.status === "completed"
+                                            ? "text-indigo-500 bg-indigo-500/10 border border-indigo-500/20"
+                                            : part.status === "running"
+                                              ? "text-amber-500 bg-amber-500/10 border border-amber-500/20 animate-pulse"
+                                              : "text-red-500 bg-red-500/10 border border-red-500/20"
+                                        }`}
+                                      >
+                                        {part.status}
+                                      </span>
+                                      <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                                        {isCollapsed ? "Expand" : "Fold"}
+                                      </span>
+                                    </div>
+                                  </button>
+                                  <div className="collapsible-grid" data-open={!isCollapsed}>
+                                    <div className="collapsible-inner">
+                                      {hasOpened && (
+                                        <div className="p-3 border-t border-[var(--border-default)] text-[11.5px] text-[var(--text-code)] bg-[var(--bg-code)] max-h-72 overflow-y-auto leading-relaxed font-mono space-y-3">
+                                          {formattedArgs && (
+                                            <div>
+                                              <div className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1 select-none">
+                                                Parameters
+                                              </div>
+                                              <pre className="p-2.5 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11.5px] text-[var(--text-code)] font-mono overflow-x-auto whitespace-pre leading-relaxed select-text">
+                                                {formattedArgs}
+                                              </pre>
+                                            </div>
+                                          )}
+                                          {formattedResult && (
+                                            <div>
+                                              <div className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1 select-none">
+                                                Result
+                                              </div>
+                                              <pre className="p-2.5 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11.5px] text-[var(--text-code)] font-mono overflow-x-auto whitespace-pre leading-relaxed select-text">
+                                                {formattedResult}
+                                              </pre>
+                                            </div>
+                                          )}
+                                          {!formattedArgs && !formattedResult && (
+                                            <div className="text-xs text-[var(--text-muted)] italic select-none">
+                                              {part.status === "running"
+                                                ? "Invoking tool..."
+                                                : "(No output)"}
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            }
+
+                            if (part.type === "text") {
+                              if (!part.content) return null;
+                              return (
+                                <div key={part.id || `txt_${pIdx}`}>
+                                  <MarkdownRenderer content={part.content} />
+                                </div>
+                              );
+                            }
+
+                            return null;
+                          })}
+                          {!msg.parts.some((p) => p.type === "text") && msg.content && (
+                            <MarkdownRenderer content={msg.content} />
+                          )}
+                        </>
+                      ) : (
+                        /* Fallback legacy rendering */
                         <>
                           {msg.thinking && (
                             <div className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] text-xs overflow-hidden">
@@ -576,58 +588,66 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                             </div>
                           )}
 
-                          {msg.commands && msg.commands.length > 0 && msg.commands.map((cmd, cIdx) => {
-                            const cmdId = cmd.id || `legacy_cmd_${msg.id}_${cIdx}`;
-                            const isCollapsed = collapsedCommands[cmdId] ?? true;
+                          {msg.commands &&
+                            msg.commands.length > 0 &&
+                            msg.commands.map((cmd, cIdx) => {
+                              const cmdId = cmd.id || `legacy_cmd_${msg.id}_${cIdx}`;
+                              const isCollapsed = collapsedCommands[cmdId] ?? true;
 
-                            return (
-                              <div
-                                key={cmdId}
-                                className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] overflow-hidden text-xs font-mono"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => toggleCommand(cmdId)}
-                                  className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left"
+                              return (
+                                <div
+                                  key={cmdId}
+                                  className="border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-[var(--bg-surface)] overflow-hidden text-xs font-mono"
                                 >
-                                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                                    <ChevronRight
-                                      className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
-                                        !isCollapsed ? "rotate-90" : ""
-                                      }`}
-                                    />
-                                    <Terminal className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                                    <span className="font-semibold text-[var(--text-primary)] truncate font-mono text-xs" title={cmd.command}>
-                                      {cmd.command}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <span
-                                      className={`text-[10px] px-1.5 py-0.5 rounded-[var(--radius-xs)] font-mono ${
-                                        cmd.status === "completed"
-                                          ? "text-emerald-500 bg-emerald-500/10 border border-emerald-500/20"
-                                          : cmd.status === "running"
-                                            ? "text-amber-500 bg-amber-500/10 border border-amber-500/20 animate-pulse"
-                                            : "text-red-500 bg-red-500/10 border border-red-500/20"
-                                      }`}
-                                    >
-                                      {cmd.status}
-                                    </span>
-                                    <span className="text-[10px] text-[var(--text-muted)] font-mono">
-                                      {isCollapsed ? "Expand" : "Fold"}
-                                    </span>
-                                  </div>
-                                </button>
-                                <div className="collapsible-grid" data-open={!isCollapsed}>
-                                  <div className="collapsible-inner">
-                                    <div className="p-3 border-t border-[var(--border-default)] text-[11.5px] text-[var(--text-code)] bg-[var(--bg-code)] whitespace-pre-wrap max-h-60 overflow-y-auto leading-relaxed font-mono select-text">
-                                      {cmd.output || (cmd.status === "running" ? "Executing..." : "(No output)")}
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleCommand(cmdId)}
+                                    className="w-full px-3 py-1.5 bg-[var(--bg-table-header)] flex items-center justify-between hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer select-none text-left"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0 pr-2">
+                                      <ChevronRight
+                                        className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
+                                          !isCollapsed ? "rotate-90" : ""
+                                        }`}
+                                      />
+                                      <Terminal className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                      <span
+                                        className="font-semibold text-[var(--text-primary)] truncate font-mono text-xs"
+                                        title={cmd.command}
+                                      >
+                                        {cmd.command}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <span
+                                        className={`text-[10px] px-1.5 py-0.5 rounded-[var(--radius-xs)] font-mono ${
+                                          cmd.status === "completed"
+                                            ? "text-emerald-500 bg-emerald-500/10 border border-emerald-500/20"
+                                            : cmd.status === "running"
+                                              ? "text-amber-500 bg-amber-500/10 border border-amber-500/20 animate-pulse"
+                                              : "text-red-500 bg-red-500/10 border border-red-500/20"
+                                        }`}
+                                      >
+                                        {cmd.status}
+                                      </span>
+                                      <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                                        {isCollapsed ? "Expand" : "Fold"}
+                                      </span>
+                                    </div>
+                                  </button>
+                                  <div className="collapsible-grid" data-open={!isCollapsed}>
+                                    <div className="collapsible-inner">
+                                      <div className="p-3 border-t border-[var(--border-default)] text-[11.5px] text-[var(--text-code)] bg-[var(--bg-code)] whitespace-pre-wrap max-h-60 overflow-y-auto leading-relaxed font-mono select-text">
+                                        {cmd.output ||
+                                          (cmd.status === "running"
+                                            ? "Executing..."
+                                            : "(No output)")}
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })}
 
                           {msg.content && <MarkdownRenderer content={msg.content} />}
                         </>
@@ -641,7 +661,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                             <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-secondary)] animate-bounce [animation-delay:-0.15s]" />
                             <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-secondary)] animate-bounce" />
                           </div>
-                          <span className="text-[11px] font-mono thinking-shimmer">Agent is thinking...</span>
+                          <span className="text-[11px] font-mono thinking-shimmer">
+                            Agent is thinking...
+                          </span>
                         </div>
                       )}
 
@@ -649,7 +671,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       {msg.status === "interrupted" && (
                         <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] pt-2 select-none font-mono">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                          <span className="text-[11px] text-[var(--text-muted)]">Generation interrupted</span>
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            Generation interrupted
+                          </span>
                         </div>
                       )}
 
@@ -664,112 +688,135 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       )}
 
                       {/* Per-turn normalized model usage metadata */}
-                      {msg.usage && msg.usage.totalTokens > 0 && (() => {
-                        const u = msg.usage;
-                        const hitRate = calculateCacheHitRate(u);
-                        const isUsageOpen = !!expandedUsage[msg.id];
-                        const hasDetails =
-                          u.cacheWriteTokens > 0 ||
-                          u.reasoningTokens > 0 ||
-                          (u.byModel && u.byModel.length > 1) ||
-                          (u.contextUsedTokens !== undefined && u.contextWindowTokens !== undefined);
-                        const tooltip = [
-                          u.model ? `Model: ${u.model}` : null,
-                          `Input (uncached): ${u.inputTokens.toLocaleString()}`,
-                          `Cache Read: ${u.cacheReadTokens.toLocaleString()}${hitRate !== null ? ` (${hitRate}%)` : ""}`,
-                          u.cacheWriteTokens > 0
-                            ? `Cache Write: ${u.cacheWriteTokens.toLocaleString()}`
-                            : null,
-                          `Output: ${u.outputTokens.toLocaleString()}`,
-                          u.reasoningTokens > 0
-                            ? `Reasoning: ${u.reasoningTokens.toLocaleString()}`
-                            : null,
-                          `Total: ${u.totalTokens.toLocaleString()}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" | ");
+                      {msg.usage &&
+                        msg.usage.totalTokens > 0 &&
+                        (() => {
+                          const u = msg.usage;
+                          const hitRate = calculateCacheHitRate(u);
+                          const isUsageOpen = !!expandedUsage[msg.id];
+                          const hasDetails =
+                            u.cacheWriteTokens > 0 ||
+                            u.reasoningTokens > 0 ||
+                            (u.byModel && u.byModel.length > 1) ||
+                            (u.contextUsedTokens !== undefined &&
+                              u.contextWindowTokens !== undefined);
+                          const tooltip = [
+                            u.model ? `Model: ${u.model}` : null,
+                            `Input (uncached): ${u.inputTokens.toLocaleString()}`,
+                            `Cache Read: ${u.cacheReadTokens.toLocaleString()}${hitRate !== null ? ` (${hitRate}%)` : ""}`,
+                            u.cacheWriteTokens > 0
+                              ? `Cache Write: ${u.cacheWriteTokens.toLocaleString()}`
+                              : null,
+                            `Output: ${u.outputTokens.toLocaleString()}`,
+                            u.reasoningTokens > 0
+                              ? `Reasoning: ${u.reasoningTokens.toLocaleString()}`
+                              : null,
+                            `Total: ${u.totalTokens.toLocaleString()}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" | ");
 
-                        return (
-                          <div className="pt-1 select-none">
-                            <button
-                              type="button"
-                              onClick={() => toggleUsage(msg.id)}
-                              title={tooltip}
-                              className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-0.5 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-default)] text-[10.5px] font-mono text-[var(--text-muted)] transition-colors cursor-pointer"
-                            >
-                              {u.model && (
-                                <span className="text-[var(--text-secondary)] font-medium">
-                                  {u.model}
-                                </span>
-                              )}
-                              <span>In {formatTokenCount(u.inputTokens)}</span>
-                              {u.cacheReadTokens > 0 && (
-                                <span className="text-emerald-500">
-                                  Cache {formatTokenCount(u.cacheReadTokens)}
-                                  {hitRate !== null ? ` (${hitRate}%)` : ""}
-                                </span>
-                              )}
-                              {u.cacheWriteTokens > 0 && (
-                                <span>Write {formatTokenCount(u.cacheWriteTokens)}</span>
-                              )}
-                              <span>Out {formatTokenCount(u.outputTokens)}</span>
-                              {u.reasoningTokens > 0 && (
-                                <span>Think {formatTokenCount(u.reasoningTokens)}</span>
-                              )}
-                              {hasDetails && (
-                                <ChevronRight
-                                  className={`w-2.5 h-2.5 opacity-70 transition-transform duration-150 ${
-                                    isUsageOpen ? "rotate-90" : ""
-                                  }`}
-                                />
-                              )}
-                            </button>
+                          return (
+                            <div className="pt-1 select-none">
+                              <button
+                                type="button"
+                                onClick={() => toggleUsage(msg.id)}
+                                title={tooltip}
+                                className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-0.5 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-default)] text-[10.5px] font-mono text-[var(--text-muted)] transition-colors cursor-pointer"
+                              >
+                                {u.model && (
+                                  <span className="text-[var(--text-secondary)] font-medium">
+                                    {u.model}
+                                  </span>
+                                )}
+                                <span>In {formatTokenCount(u.inputTokens)}</span>
+                                {u.cacheReadTokens > 0 && (
+                                  <span className="text-emerald-500">
+                                    Cache {formatTokenCount(u.cacheReadTokens)}
+                                    {hitRate !== null ? ` (${hitRate}%)` : ""}
+                                  </span>
+                                )}
+                                {u.cacheWriteTokens > 0 && (
+                                  <span>Write {formatTokenCount(u.cacheWriteTokens)}</span>
+                                )}
+                                <span>Out {formatTokenCount(u.outputTokens)}</span>
+                                {u.reasoningTokens > 0 && (
+                                  <span>Think {formatTokenCount(u.reasoningTokens)}</span>
+                                )}
+                                {hasDetails && (
+                                  <ChevronRight
+                                    className={`w-2.5 h-2.5 opacity-70 transition-transform duration-150 ${
+                                      isUsageOpen ? "rotate-90" : ""
+                                    }`}
+                                  />
+                                )}
+                              </button>
 
-                            <div className="collapsible-grid" data-open={isUsageOpen}>
-                              <div className="collapsible-inner">
-                                <div className="mt-1.5 p-2.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11px] font-mono text-[var(--text-secondary)] space-y-1.5 select-text">
-                                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10.5px]">
-                                    <span>Total: <strong className="text-[var(--text-primary)]">{u.totalTokens.toLocaleString()}</strong></span>
-                                    <span>Uncached In: {u.inputTokens.toLocaleString()}</span>
-                                    <span>Cache Read: {u.cacheReadTokens.toLocaleString()}{hitRate !== null ? ` (${hitRate}%)` : ""}</span>
-                                    <span>Cache Write: {u.cacheWriteTokens.toLocaleString()}</span>
-                                    <span>Output: {u.outputTokens.toLocaleString()}</span>
-                                    {u.reasoningTokens > 0 && (
-                                      <span>Reasoning: {u.reasoningTokens.toLocaleString()}</span>
-                                    )}
-                                    {u.contextUsedTokens !== undefined && u.contextWindowTokens !== undefined && (
+                              <div className="collapsible-grid" data-open={isUsageOpen}>
+                                <div className="collapsible-inner">
+                                  <div className="mt-1.5 p-2.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11px] font-mono text-[var(--text-secondary)] space-y-1.5 select-text">
+                                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10.5px]">
                                       <span>
-                                        Context: {formatTokenCount(u.contextUsedTokens)} / {formatTokenCount(u.contextWindowTokens)} (
-                                        {Math.min(100, Math.round((u.contextUsedTokens / u.contextWindowTokens) * 100))}%)
+                                        Total:{" "}
+                                        <strong className="text-[var(--text-primary)]">
+                                          {u.totalTokens.toLocaleString()}
+                                        </strong>
                                       </span>
+                                      <span>Uncached In: {u.inputTokens.toLocaleString()}</span>
+                                      <span>
+                                        Cache Read: {u.cacheReadTokens.toLocaleString()}
+                                        {hitRate !== null ? ` (${hitRate}%)` : ""}
+                                      </span>
+                                      <span>
+                                        Cache Write: {u.cacheWriteTokens.toLocaleString()}
+                                      </span>
+                                      <span>Output: {u.outputTokens.toLocaleString()}</span>
+                                      {u.reasoningTokens > 0 && (
+                                        <span>Reasoning: {u.reasoningTokens.toLocaleString()}</span>
+                                      )}
+                                      {u.contextUsedTokens !== undefined &&
+                                        u.contextWindowTokens !== undefined && (
+                                          <span>
+                                            Context: {formatTokenCount(u.contextUsedTokens)} /{" "}
+                                            {formatTokenCount(u.contextWindowTokens)} (
+                                            {Math.min(
+                                              100,
+                                              Math.round(
+                                                (u.contextUsedTokens / u.contextWindowTokens) * 100,
+                                              ),
+                                            )}
+                                            %)
+                                          </span>
+                                        )}
+                                    </div>
+                                    {u.byModel && u.byModel.length > 1 && (
+                                      <div className="pt-1.5 border-t border-[var(--border-subtle)] space-y-1">
+                                        <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                                          By Model
+                                        </div>
+                                        {u.byModel.map((entry) => (
+                                          <div
+                                            key={`${entry.provider ?? ""}:${entry.model}`}
+                                            className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
+                                          >
+                                            <span className="text-[var(--text-primary)]">
+                                              {entry.model}
+                                            </span>
+                                            <span className="text-[var(--text-muted)]">
+                                              In {formatTokenCount(entry.inputTokens)} · Cache{" "}
+                                              {formatTokenCount(entry.cacheReadTokens)} · Out{" "}
+                                              {formatTokenCount(entry.outputTokens)}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
                                     )}
                                   </div>
-                                  {u.byModel && u.byModel.length > 1 && (
-                                    <div className="pt-1.5 border-t border-[var(--border-subtle)] space-y-1">
-                                      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                                        By Model
-                                      </div>
-                                      {u.byModel.map((entry) => (
-                                        <div
-                                          key={`${entry.provider ?? ""}:${entry.model}`}
-                                          className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
-                                        >
-                                          <span className="text-[var(--text-primary)]">
-                                            {entry.model}
-                                          </span>
-                                          <span className="text-[var(--text-muted)]">
-                                            In {formatTokenCount(entry.inputTokens)} · Cache {formatTokenCount(entry.cacheReadTokens)} · Out {formatTokenCount(entry.outputTokens)}
-                                          </span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
                                 </div>
                               </div>
                             </div>
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
                     </div>
                   </div>
                 )}
@@ -817,7 +864,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="max-w-3xl mx-auto px-4 w-full pointer-events-auto">
+          <form
+            onSubmit={handleSubmit}
+            className="max-w-3xl mx-auto px-4 w-full pointer-events-auto"
+          >
             {/* Capsule Card Container */}
             <div className="relative flex flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] focus-within:border-[var(--border-focus)] transition-all duration-200">
               {/* Auto-growing Textarea */}

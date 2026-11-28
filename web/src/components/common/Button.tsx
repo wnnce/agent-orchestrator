@@ -1,8 +1,7 @@
 import React from "react";
 import { Loader2 } from "lucide-react";
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
   size?: "xs" | "sm" | "md" | "lg";
   loading?: boolean;
@@ -48,11 +47,7 @@ export function Button({
       disabled={disabled || loading}
       {...props}
     >
-      {loading ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-      ) : icon ? (
-        icon
-      ) : null}
+      {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : icon ? icon : null}
       {children}
     </button>
   );

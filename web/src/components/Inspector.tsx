@@ -109,9 +109,7 @@ export const Inspector: React.FC<InspectorProps> = ({
     }
   };
 
-  const filteredEvents = events.filter((e) =>
-    e.type.toLowerCase().includes(filter.toLowerCase()),
-  );
+  const filteredEvents = events.filter((e) => e.type.toLowerCase().includes(filter.toLowerCase()));
 
   return (
     <aside className="w-full h-full bg-[var(--bg-inspector)] flex flex-col shrink-0 text-xs">
@@ -191,9 +189,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
             <div className="flex-1 overflow-y-auto p-2 space-y-1.5 font-mono">
               {filteredEvents.length === 0 ? (
-                <div className="text-center py-8 text-[var(--text-muted)]">
-                  暂无匹配事件
-                </div>
+                <div className="text-center py-8 text-[var(--text-muted)]">暂无匹配事件</div>
               ) : (
                 filteredEvents.map((evt, idx) => {
                   const isExpanded = !!expandedEvents[idx];
@@ -245,9 +241,7 @@ export const Inspector: React.FC<InspectorProps> = ({
         {tab === "artifacts" && (
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
             {visibleArtifacts.length === 0 ? (
-              <div className="text-center py-8 text-[var(--text-muted)]">
-                当前会话暂无生成产物
-              </div>
+              <div className="text-center py-8 text-[var(--text-muted)]">当前会话暂无生成产物</div>
             ) : (
               visibleArtifacts.map((art) => (
                 <div
@@ -355,7 +349,10 @@ export const Inspector: React.FC<InspectorProps> = ({
                       {usage.lastModel && (
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[var(--text-muted)]">最近模型</span>
-                          <span className="text-[var(--text-primary)] truncate" title={usage.lastModel}>
+                          <span
+                            className="text-[var(--text-primary)] truncate"
+                            title={usage.lastModel}
+                          >
                             {usage.lastModel}
                           </span>
                         </div>
@@ -408,7 +405,8 @@ export const Inspector: React.FC<InspectorProps> = ({
                               <span className="text-[var(--text-muted)]">上下文水位</span>
                               <span className="text-[var(--text-primary)]">
                                 {formatTokenCount(usage.contextUsedTokens)} /{" "}
-                                {formatTokenCount(usage.contextWindowTokens)} ({ctxRatio.toFixed(1)}%)
+                                {formatTokenCount(usage.contextWindowTokens)} ({ctxRatio.toFixed(1)}
+                                %)
                               </span>
                             </div>
                             <div className="w-full h-1.5 rounded-full bg-[var(--bg-code)] overflow-hidden">
@@ -533,7 +531,10 @@ export const Inspector: React.FC<InspectorProps> = ({
           title="查看会话模型用量详情"
         >
           <span className="truncate">
-            Total <strong className="text-[var(--text-primary)]">{formatTokenCount(usage.totalTokens)}</strong>
+            Total{" "}
+            <strong className="text-[var(--text-primary)]">
+              {formatTokenCount(usage.totalTokens)}
+            </strong>
             {(() => {
               const rate = calculateCacheHitRate(usage);
               return rate !== null && usage.cacheReadTokens > 0 ? (
@@ -545,7 +546,12 @@ export const Inspector: React.FC<InspectorProps> = ({
             usage.contextWindowTokens !== undefined &&
             usage.contextWindowTokens > 0 && (
               <span className="shrink-0 text-[var(--text-secondary)]">
-                Ctx {Math.min(100, Math.round((usage.contextUsedTokens / usage.contextWindowTokens) * 100))}%
+                Ctx{" "}
+                {Math.min(
+                  100,
+                  Math.round((usage.contextUsedTokens / usage.contextWindowTokens) * 100),
+                )}
+                %
               </span>
             )}
         </button>

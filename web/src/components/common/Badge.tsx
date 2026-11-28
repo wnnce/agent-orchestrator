@@ -16,12 +16,17 @@ export function Badge({
   dot = false,
 }: BadgeProps) {
   const variantStyles = {
-    success: "bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]",
-    error: "bg-[var(--status-error-bg)] text-[var(--status-error-text)] border-[var(--status-error-border)]",
-    warning: "bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]",
+    success:
+      "bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]",
+    error:
+      "bg-[var(--status-error-bg)] text-[var(--status-error-text)] border-[var(--status-error-border)]",
+    warning:
+      "bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]",
     info: "bg-[var(--status-info-bg)] text-[var(--status-info-text)] border-[var(--status-info-border)]",
-    pending: "bg-[var(--status-pending-bg)] text-[var(--status-pending-text)] border-[var(--status-pending-border)]",
-    neutral: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-text)] border-[var(--status-neutral-border)]",
+    pending:
+      "bg-[var(--status-pending-bg)] text-[var(--status-pending-text)] border-[var(--status-pending-border)]",
+    neutral:
+      "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-text)] border-[var(--status-neutral-border)]",
   };
 
   const sizeStyles = {
@@ -43,11 +48,7 @@ export function Badge({
     <span
       className={`inline-flex items-center gap-1.5 font-medium border rounded-[var(--radius-sm)] transition-colors ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
     >
-      {dot && (
-        <span
-          className={`w-1.5 h-1.5 rounded-full animate-pulse ${dotStyles[variant]}`}
-        />
-      )}
+      {dot && <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${dotStyles[variant]}`} />}
       {children}
     </span>
   );

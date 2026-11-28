@@ -1,14 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Clock,
-  Database,
-  FileText,
-  Loader2,
-  Radio,
-  Terminal,
-  Zap,
-} from "lucide-react";
+import { Clock, Database, FileText, Loader2, Radio, Terminal, Zap } from "lucide-react";
 import { ApiError, pipelinesApi } from "../../api";
 import { queryKeys } from "../../queries";
 import type { PipelineNodeRunRecord } from "../../types";
@@ -33,9 +25,7 @@ export function PipelineTsNodePanel({
 }: PipelineTsNodePanelProps) {
   const [activeTab, setActiveTab] = useState<TsTab>("logs");
   const isTerminalNode =
-    nodeRun.status === "completed" ||
-    nodeRun.status === "failed" ||
-    nodeRun.status === "cancelled";
+    nodeRun.status === "completed" || nodeRun.status === "failed" || nodeRun.status === "cancelled";
 
   const logsQuery = useQuery({
     queryKey: queryKeys.pipelineNodeLogs(nodeRun.nodeRunId),

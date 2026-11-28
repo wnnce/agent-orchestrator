@@ -24,16 +24,16 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
           bg: "#000000",
           fg: "#ededed",
           muted: "#ededed", // High-contrast readable event/message text (avoids 40% faint gray)
-          line: "#71717a",  // Zinc-500: crisp connector & lifelines
+          line: "#71717a", // Zinc-500: crisp connector & lifelines
           accent: "#60a5fa", // Blue-400: sharp visible arrowheads
           surface: "#111111", // Distinct node card background
-          border: "#333333",  // Clear border stroke
+          border: "#333333", // Clear border stroke
         }
       : {
           bg: "#ffffff",
           fg: "#171717",
           muted: "#171717", // High-contrast deep text for event/messages
-          line: "#a1a1aa",  // Zinc-400
+          line: "#a1a1aa", // Zinc-400
           accent: "#2563eb", // Blue-600
           surface: "#f5f5f5",
           border: "#d4d4d8",
@@ -63,7 +63,7 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
         const nw = (parseFloat(w) * 2).toFixed(1);
         const nh = (parseFloat(h) * 2).toFixed(1);
         return `<svg ${prefix}width="${nw}" height="${nh}" shape-rendering="geometricPrecision" text-rendering="geometricPrecision"`;
-      }
+      },
     );
   }, [svgHtml]);
 
@@ -113,7 +113,11 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
               onClick={handleCopy}
               className="flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer text-[11px]"
             >
-              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+              {copied ? (
+                <Check className="w-3 h-3 text-emerald-400" />
+              ) : (
+                <Copy className="w-3 h-3" />
+              )}
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
           </div>

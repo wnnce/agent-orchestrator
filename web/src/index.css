@@ -14,23 +14,23 @@
 
   /* Spacing Scale */
   --space-2xs: 0.125rem; /* 2px */
-  --space-xs: 0.25rem;   /* 4px */
-  --space-sm: 0.5rem;    /* 8px */
-  --space-md: 0.75rem;   /* 12px */
-  --space-base: 1rem;    /* 16px */
-  --space-lg: 1.25rem;   /* 20px */
-  --space-xl: 1.5rem;    /* 24px */
-  --space-2xl: 2rem;     /* 32px */
+  --space-xs: 0.25rem; /* 4px */
+  --space-sm: 0.5rem; /* 8px */
+  --space-md: 0.75rem; /* 12px */
+  --space-base: 1rem; /* 16px */
+  --space-lg: 1.25rem; /* 20px */
+  --space-xl: 1.5rem; /* 24px */
+  --space-2xl: 2rem; /* 32px */
 
   /* Typography Scale */
   --font-size-2xs: 0.6875rem; /* 11px */
-  --font-size-xs: 0.75rem;    /* 12px */
-  --font-size-sm: 0.8125rem;  /* 13px */
+  --font-size-xs: 0.75rem; /* 12px */
+  --font-size-sm: 0.8125rem; /* 13px */
   --font-size-base: 0.875rem; /* 14px */
-  --font-size-md: 1rem;       /* 16px */
-  --font-size-lg: 1.125rem;   /* 18px */
-  --font-size-xl: 1.25rem;    /* 20px */
-  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-md: 1rem; /* 16px */
+  --font-size-lg: 1.125rem; /* 18px */
+  --font-size-xl: 1.25rem; /* 20px */
+  --font-size-2xl: 1.5rem; /* 24px */
 
   /* Vercel Crisp Radii (Sharp, Precise, Minimal) */
   --radius-xs: 2px;
@@ -190,7 +190,8 @@ body {
   font-size: var(--font-size-base);
   margin: 0;
   padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
@@ -261,16 +262,28 @@ body {
 }
 
 /* Light Mode Syntax Highlighting Overrides */
-html:not(.dark) .shj-syn-cmnt { color: #64748b; }
+html:not(.dark) .shj-syn-cmnt {
+  color: #64748b;
+}
 html:not(.dark) .shj-syn-kwd,
-html:not(.dark) .shj-syn-err { color: #cf222e; }
+html:not(.dark) .shj-syn-err {
+  color: #cf222e;
+}
 html:not(.dark) .shj-syn-num,
-html:not(.dark) .shj-syn-class { color: #d46b08; }
-html:not(.dark) .shj-syn-str { color: #0a3069; }
+html:not(.dark) .shj-syn-class {
+  color: #d46b08;
+}
+html:not(.dark) .shj-syn-str {
+  color: #0a3069;
+}
 html:not(.dark) .shj-syn-bool,
 html:not(.dark) .shj-syn-type,
-html:not(.dark) .shj-syn-oper { color: #0969da; }
-html:not(.dark) .shj-syn-func { color: #8250df; }
+html:not(.dark) .shj-syn-oper {
+  color: #0969da;
+}
+html:not(.dark) .shj-syn-func {
+  color: #8250df;
+}
 
 /* =====================================================================
    Mermaid Diagrams & Flowcharts Readability Enhancements
@@ -282,7 +295,8 @@ html:not(.dark) .shj-syn-func { color: #8250df; }
 }
 
 .mermaid-diagram-viewer svg text {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   letter-spacing: -0.01em;
 }
 
@@ -425,6 +439,3 @@ html:not(.dark) .shj-syn-func { color: #8250df; }
     transition: none !important;
   }
 }
-
-
-

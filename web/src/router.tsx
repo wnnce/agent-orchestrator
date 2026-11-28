@@ -1,5 +1,11 @@
 import React from "react";
-import { createBrowserRouter, generatePath, Navigate, useParams, type RouteObject } from "react-router";
+import {
+  createBrowserRouter,
+  generatePath,
+  Navigate,
+  useParams,
+  type RouteObject,
+} from "react-router";
 import { SessionConversation } from "./components/session/SessionConversation";
 import { NotFoundView } from "./components/views/NotFoundView";
 import { PipelineRunView } from "./components/views/PipelineRunView";
@@ -72,12 +78,20 @@ export const routes: RouteObject[] = [
       {
         path: "pipelines",
         element: <PipelinesView />,
-        handle: { nav: "pipelines", title: "Pipelines", transitionKey: "pipelines" } satisfies RouteHandle,
+        handle: {
+          nav: "pipelines",
+          title: "Pipelines",
+          transitionKey: "pipelines",
+        } satisfies RouteHandle,
       },
       {
         path: "pipelines/:pipelineId",
         element: <PipelinesView />,
-        handle: { nav: "pipelines", title: "Pipelines", transitionKey: "pipelines" } satisfies RouteHandle,
+        handle: {
+          nav: "pipelines",
+          title: "Pipelines",
+          transitionKey: "pipelines",
+        } satisfies RouteHandle,
       },
       {
         path: "pipelines/:pipelineId/runs/:runId",

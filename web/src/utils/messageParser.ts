@@ -51,7 +51,9 @@ export function applyEventToAssistantMessage(msg: ChatMessage, evt: RuntimeEvent
       if (!delta) return;
       const itemId = payload.itemId ? String(payload.itemId) : undefined;
 
-      let target = itemId ? parts.find((p) => p.id === itemId && p.type === "reasoning") : undefined;
+      let target = itemId
+        ? parts.find((p) => p.id === itemId && p.type === "reasoning")
+        : undefined;
       if (!target) {
         target = parts.findLast((p) => p.type === "reasoning" && p.status === "streaming");
       }
@@ -77,7 +79,9 @@ export function applyEventToAssistantMessage(msg: ChatMessage, evt: RuntimeEvent
       const itemId = payload.itemId ? String(payload.itemId) : undefined;
       const text = typeof payload.text === "string" ? payload.text : "";
 
-      let target = itemId ? parts.find((p) => p.id === itemId && p.type === "reasoning") : undefined;
+      let target = itemId
+        ? parts.find((p) => p.id === itemId && p.type === "reasoning")
+        : undefined;
       if (!target) {
         target = parts.findLast((p) => p.type === "reasoning" && p.status === "streaming");
       }
@@ -249,7 +253,9 @@ export function applyEventToAssistantMessage(msg: ChatMessage, evt: RuntimeEvent
     // 8. Tool Call Started
     case "mcp_call.started":
     case "tool.call.started": {
-      const itemId = String(payload.itemId || payload.callId || `tool_${evt.sequence || Date.now()}`);
+      const itemId = String(
+        payload.itemId || payload.callId || `tool_${evt.sequence || Date.now()}`,
+      );
       const toolName = String(payload.toolName || "tool");
       const serverName = payload.serverName ? String(payload.serverName) : undefined;
       const args = payload.args || payload.parameters;
@@ -271,7 +277,9 @@ export function applyEventToAssistantMessage(msg: ChatMessage, evt: RuntimeEvent
     // 9. Tool Call Completed
     case "mcp_call.completed":
     case "tool.called": {
-      const itemId = String(payload.itemId || payload.callId || `tool_${evt.sequence || Date.now()}`);
+      const itemId = String(
+        payload.itemId || payload.callId || `tool_${evt.sequence || Date.now()}`,
+      );
       const toolName = String(payload.toolName || "tool");
       const serverName = payload.serverName ? String(payload.serverName) : undefined;
       const status = payload.status === "failure" || payload.error ? "failed" : "completed";

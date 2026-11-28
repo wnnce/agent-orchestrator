@@ -50,7 +50,7 @@ export function StudioHeader({ project }: StudioHeaderProps) {
   const sectionTitle = handle?.title ?? "Sessions";
 
   const activeSession = useMemo(
-    () => (sessionId ? sessions.find((s) => s.sessionId === sessionId) ?? null : null),
+    () => (sessionId ? (sessions.find((s) => s.sessionId === sessionId) ?? null) : null),
     [sessions, sessionId],
   );
 
@@ -174,9 +174,7 @@ export function StudioHeader({ project }: StudioHeaderProps) {
             </span>
             <span
               className="font-medium text-[var(--text-primary)] leading-none max-w-[240px] truncate"
-              title={
-                activeSession?.title ? `${activeSession.title} (${sessionId})` : sessionId
-              }
+              title={activeSession?.title ? `${activeSession.title} (${sessionId})` : sessionId}
             >
               {activeSession?.title ||
                 (sessionId.length > 20 ? `${sessionId.slice(0, 16)}...` : sessionId)}

@@ -1,10 +1,6 @@
 import { test, expect } from "bun:test";
 import { reconstructMessagesFromEvents, applyEventToAssistantMessage } from "./messageParser";
-import {
-  calculateCacheHitRate,
-  formatTokenCount,
-  mergeTurnUsageIntoSummary,
-} from "./formatters";
+import { calculateCacheHitRate, formatTokenCount, mergeTurnUsageIntoSummary } from "./formatters";
 import type { ChatMessage, RuntimeEvent } from "../types";
 
 test("reconstructMessagesFromEvents properly interleaves canonical reasoning, commands, and text parts chronologically", () => {
@@ -98,7 +94,11 @@ test("reconstructMessagesFromEvents properly interleaves canonical reasoning, co
     {
       sequence: 15,
       type: "turn.completed",
-      payload: { turnId: "turn_1", status: "completed", finalText: "Analysis completed successfully." },
+      payload: {
+        turnId: "turn_1",
+        status: "completed",
+        finalText: "Analysis completed successfully.",
+      },
     },
   ];
 
@@ -280,12 +280,23 @@ test("tool calls (mcp_call and tool.call) are recorded and rendered as tool part
     {
       sequence: 3,
       type: "mcp_call.started",
-      payload: { itemId: "mcp_1", toolName: "search_issues", serverName: "jira", args: { jql: "assignee = currentUser()" } },
+      payload: {
+        itemId: "mcp_1",
+        toolName: "search_issues",
+        serverName: "jira",
+        args: { jql: "assignee = currentUser()" },
+      },
     },
     {
       sequence: 4,
       type: "mcp_call.completed",
-      payload: { itemId: "mcp_1", toolName: "search_issues", serverName: "jira", status: "success", result: { total: 5 } },
+      payload: {
+        itemId: "mcp_1",
+        toolName: "search_issues",
+        serverName: "jira",
+        status: "success",
+        result: { total: 5 },
+      },
     },
     {
       sequence: 5,
@@ -360,7 +371,11 @@ test("preserves chronological ordering when assistant outputs preliminary text, 
     {
       sequence: 8,
       type: "turn.completed",
-      payload: { turnId: "turn_multi", status: "completed", finalText: "Everything looks good in the database." },
+      payload: {
+        turnId: "turn_multi",
+        status: "completed",
+        finalText: "Everything looks good in the database.",
+      },
     },
   ];
 

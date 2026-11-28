@@ -22,9 +22,7 @@ export function NotFoundView() {
           <div className="text-4xl font-mono font-bold tracking-tight text-[var(--text-primary)]">
             404
           </div>
-          <h1 className="text-sm font-semibold text-[var(--text-primary)]">
-            页面不存在
-          </h1>
+          <h1 className="text-sm font-semibold text-[var(--text-primary)]">页面不存在</h1>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
             未找到路径{" "}
             <code className="px-1.5 py-0.5 rounded-[var(--radius-xs)] bg-[var(--bg-surface-elevated)] border border-[var(--border-default)] font-mono text-[11px] text-[var(--text-primary)] break-all">

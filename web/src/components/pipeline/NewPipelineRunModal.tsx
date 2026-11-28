@@ -255,7 +255,9 @@ export function NewPipelineRunModal({
                       {requiredFields.length > 0 ? (
                         <span className="text-red-500">*</span>
                       ) : (
-                        <span className="text-[var(--text-muted)] font-normal">(optional JSON)</span>
+                        <span className="text-[var(--text-muted)] font-normal">
+                          (optional JSON)
+                        </span>
                       )}
                     </label>
                     <p className="text-[11px] font-mono text-[var(--text-muted)] mb-1.5">
@@ -284,7 +286,10 @@ export function NewPipelineRunModal({
 
                 <div>
                   <label className="block text-xs font-medium text-[var(--text-primary)] mb-1.5">
-                    Metadata <span className="text-[var(--text-muted)] font-normal">(optional free-form JSON)</span>
+                    Metadata{" "}
+                    <span className="text-[var(--text-muted)] font-normal">
+                      (optional free-form JSON)
+                    </span>
                   </label>
                   <textarea
                     rows={2}

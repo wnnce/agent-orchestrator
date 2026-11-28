@@ -1,10 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  RotateCw,
-  ArrowRight,
-} from "lucide-react";
+import { RotateCw, ArrowRight } from "lucide-react";
 import { generatePath, useNavigate } from "react-router";
 import { jobsApi } from "../../api";
 import { useConfirm } from "../../context/ConfirmContext";
@@ -151,7 +148,10 @@ export function ScheduledJobsView() {
                     const isPending = job.status === 0;
 
                     return (
-                      <tr key={job.jobId} className="hover:bg-[var(--bg-table-row-hover)] transition-colors">
+                      <tr
+                        key={job.jobId}
+                        className="hover:bg-[var(--bg-table-row-hover)] transition-colors"
+                      >
                         <td className="py-2.5 px-3">
                           <span
                             className={`inline-flex px-1.5 py-0.2 rounded-[var(--radius-xs)] text-[10px] border ${

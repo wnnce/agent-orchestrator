@@ -267,11 +267,7 @@ export function PipelinesView() {
     const q = searchQuery.trim().toLowerCase();
     return runs.filter((run) => {
       if (statusFilter === "active") {
-        if (
-          run.status !== "queued" &&
-          run.status !== "running" &&
-          run.status !== "waiting"
-        ) {
+        if (run.status !== "queued" && run.status !== "running" && run.status !== "waiting") {
           return false;
         }
       } else if (statusFilter === "attention") {
@@ -507,9 +503,7 @@ export function PipelinesView() {
               >
                 <span className="font-semibold">v{selectedVersion}</span>
                 {selectedVersion === activePipeline.currentVersion && (
-                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
-                    latest
-                  </span>
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400">latest</span>
                 )}
                 <ChevronDown
                   className={`w-3 h-3 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${

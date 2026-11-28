@@ -20,9 +20,7 @@ import { ApiError, pipelinesApi } from "../../api";
 import { useCurrentProject } from "../../layouts/ProjectLayout";
 import { queryKeys } from "../../queries";
 import { ROUTES } from "../../routes";
-import type {
-  PipelineNodeSnapshot,
-} from "../../types";
+import type { PipelineNodeSnapshot } from "../../types";
 import { EmptyState } from "../common/EmptyState";
 import { ResizablePane } from "../common/ResizablePane";
 import {
@@ -35,10 +33,7 @@ import { PipelineRunSidebar } from "../pipeline/PipelineRunSidebar";
 import { PipelineStagesSidebar } from "../pipeline/PipelineStagesSidebar";
 import { PipelineTsNodePanel } from "../pipeline/PipelineTsNodePanel";
 import { getPipelineStatusStyle, isTerminalRunStatus } from "../pipeline/pipelineStatus";
-import {
-  SessionConversation,
-  type SessionInspectorData,
-} from "../session/SessionConversation";
+import { SessionConversation, type SessionInspectorData } from "../session/SessionConversation";
 
 type SelectedView =
   | { kind: "overview" }
@@ -255,9 +250,7 @@ export function PipelineRunView() {
 
   const baseBoardHref = generatePath(
     pipelineId ? ROUTES.pipeline : ROUTES.pipelines,
-    pipelineId
-      ? { projectId: project.projectId, pipelineId }
-      : { projectId: project.projectId },
+    pipelineId ? { projectId: project.projectId, pipelineId } : { projectId: project.projectId },
   );
   const boardHref =
     pipelineId && detail?.run.pipelineVersion !== undefined
@@ -307,8 +300,8 @@ export function PipelineRunView() {
 
   const isSelectedActive = Boolean(
     selectedNodeRun &&
-      effectiveView.kind === "nodeRun" &&
-      selectedNodeRun.nodeRunId === run.activeNodeRunId,
+    effectiveView.kind === "nodeRun" &&
+    selectedNodeRun.nodeRunId === run.activeNodeRunId,
   );
 
   const agentReadOnly = !(
@@ -464,9 +457,7 @@ export function PipelineRunView() {
             currentNodeId={run.currentNodeId}
             activeNodeRunId={run.activeNodeRunId}
             isOverviewSelected={isOverviewMode}
-            selectedNodeRunId={
-              effectiveView.kind === "nodeRun" ? effectiveView.nodeRunId : null
-            }
+            selectedNodeRunId={effectiveView.kind === "nodeRun" ? effectiveView.nodeRunId : null}
             selectedUnreachedNodeId={
               effectiveView.kind === "unreached" ? effectiveView.nodeId : null
             }
@@ -474,9 +465,7 @@ export function PipelineRunView() {
             totalDurationMs={totalDurationMs}
             onSelectOverview={() => setSelectedView({ kind: "overview" })}
             onSelectNodeRun={(id) => setSelectedView({ kind: "nodeRun", nodeRunId: id })}
-            onSelectUnreachedNode={(nodeId) =>
-              setSelectedView({ kind: "unreached", nodeId })
-            }
+            onSelectUnreachedNode={(nodeId) => setSelectedView({ kind: "unreached", nodeId })}
           />
         </ResizablePane>
 
@@ -562,13 +551,10 @@ export function PipelineRunView() {
                   <EmptyState
                     icon={<Clock className="w-7 h-7 text-[var(--text-muted)]" />}
                     title={
-                      selectedNodeRun.status === "queued"
-                        ? "排队等待执行"
-                        : "未关联 Agent 会话"
+                      selectedNodeRun.status === "queued" ? "排队等待执行" : "未关联 Agent 会话"
                     }
                     description={
-                      selectedNodeRun.errorMessage ||
-                      "正在等待节点并发配额以启动 Agent 会话。"
+                      selectedNodeRun.errorMessage || "正在等待节点并发配额以启动 Agent 会话。"
                     }
                   />
                 </div>

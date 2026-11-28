@@ -67,7 +67,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 }
 
 export const http = {
-  get<T>(path: string, query?: QueryParams, options?: Omit<RequestOptions, "method" | "query" | "body">) {
+  get<T>(
+    path: string,
+    query?: QueryParams,
+    options?: Omit<RequestOptions, "method" | "query" | "body">,
+  ) {
     return request<T>(path, { ...options, method: "GET", query });
   },
   post<T>(path: string, body?: unknown, options?: Omit<RequestOptions, "method" | "body">) {

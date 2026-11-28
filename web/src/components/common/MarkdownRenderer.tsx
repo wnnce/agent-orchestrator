@@ -157,9 +157,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
     <div
       className={`prose prose-sm max-w-none text-[var(--text-primary)] leading-relaxed break-words dark:prose-invert font-sans ${className}`}
     >
-      <Streamdown components={customComponents}>
-        {content || ""}
-      </Streamdown>
+      <Streamdown components={customComponents}>{content || ""}</Streamdown>
     </div>
   );
 }

@@ -36,11 +36,7 @@ import {
 } from "../../utils/formatters";
 import type { SessionInspectorData } from "../session/SessionConversation";
 import { extractDerivedRunLinks } from "./PipelineOverviewPanel";
-import {
-  getActionStyle,
-  getPipelineStatusStyle,
-  getWorkspaceStatusLabel,
-} from "./pipelineStatus";
+import { getActionStyle, getPipelineStatusStyle, getWorkspaceStatusLabel } from "./pipelineStatus";
 
 interface PipelineRunSidebarProps {
   run: PipelineRunRecord;
@@ -148,9 +144,7 @@ export function PipelineRunSidebar({
           >
             <History className="w-3 h-3" />
             <span>流转</span>
-            <span className="text-[10px] font-mono text-[var(--text-muted)]">
-              {actions.length}
-            </span>
+            <span className="text-[10px] font-mono text-[var(--text-muted)]">{actions.length}</span>
           </button>
 
           {sessionData && (
@@ -217,7 +211,9 @@ export function PipelineRunSidebar({
             </div>
 
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">版本 / 触发</dt>
+              <dt className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">
+                版本 / 触发
+              </dt>
               <dd className="font-mono text-[11px] text-[var(--text-primary)]">
                 v{run.pipelineVersion} · {run.createdBy}
               </dd>
@@ -239,7 +235,9 @@ export function PipelineRunSidebar({
 
             {run.finishedAt && (
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">结束时间</dt>
+                <dt className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">
+                  结束时间
+                </dt>
                 <dd className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
                   {formatDateTime(run.finishedAt)}
                 </dd>
@@ -252,9 +250,7 @@ export function PipelineRunSidebar({
                 <dd className="min-w-0">
                   <button
                     type="button"
-                    onClick={() =>
-                      void handleCopy("branch", derived.workingBranch!, "分支名")
-                    }
+                    onClick={() => void handleCopy("branch", derived.workingBranch!, "分支名")}
                     title={derived.workingBranch}
                     className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-primary)] hover:underline cursor-pointer max-w-[180px]"
                   >
@@ -563,9 +559,7 @@ export function PipelineRunSidebar({
           </div>
           <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 font-mono">
             {filteredEvents.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[var(--text-muted)]">
-                暂无匹配事件
-              </div>
+              <div className="py-10 text-center text-xs text-[var(--text-muted)]">暂无匹配事件</div>
             ) : (
               filteredEvents.map((evt, idx) => {
                 const isExpanded = !!expandedEvents[idx];

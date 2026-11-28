@@ -1,23 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Loader2,
-  RotateCcw,
-  Undo2,
-  X,
-  XOctagon,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, RotateCcw, Undo2, X, XOctagon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, pipelinesApi } from "../../api";
 import { queryKeys } from "../../queries";
-import type {
-  PipelineNodeRunRecord,
-  PipelineNodeSnapshot,
-  PipelineRunRecord,
-} from "../../types";
+import type { PipelineNodeRunRecord, PipelineNodeSnapshot, PipelineRunRecord } from "../../types";
 import { EASE_OUT_EXPO } from "../../utils/motion";
 
 export type PipelineActionModalKind = "approve" | "reject" | "retry" | "cancel";

@@ -1,16 +1,8 @@
 import React from "react";
 import { CheckCircle2, Clock, FileText, ShieldAlert } from "lucide-react";
-import type {
-  PipelineNodeRunRecord,
-  PipelineNodeSnapshot,
-  PipelineRunStatus,
-} from "../../types";
+import type { PipelineNodeRunRecord, PipelineNodeSnapshot, PipelineRunStatus } from "../../types";
 import { formatDuration } from "../../utils/formatters";
-import {
-  getActionStyle,
-  getExecutorStyle,
-  getPipelineStatusStyle,
-} from "./pipelineStatus";
+import { getActionStyle, getExecutorStyle, getPipelineStatusStyle } from "./pipelineStatus";
 
 interface PipelineStagesSidebarProps {
   nodes: PipelineNodeSnapshot[];
@@ -101,9 +93,7 @@ export function PipelineStagesSidebar({
             !isOverviewSelected &&
             (selectedUnreachedNodeId
               ? selectedUnreachedNodeId === node.id
-              : Boolean(
-                  latestAttempt && attempts.some((a) => a.nodeRunId === selectedNodeRunId),
-                ));
+              : Boolean(latestAttempt && attempts.some((a) => a.nodeRunId === selectedNodeRunId)));
 
           const stageStatus = latestAttempt?.status;
           const dotClass = stageStatus
@@ -248,11 +238,7 @@ export function PipelineStagesSidebar({
               <span className="text-xs truncate">{terminalNode.name}</span>
             </div>
             <span className="text-[9.5px] font-mono">
-              {runStatus === "completed"
-                ? "Done"
-                : runStatus === "cancelled"
-                  ? "Cancelled"
-                  : "End"}
+              {runStatus === "completed" ? "Done" : runStatus === "cancelled" ? "Cancelled" : "End"}
             </span>
           </button>
         )}

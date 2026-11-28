@@ -66,10 +66,6 @@ export function EChart({ option, height = 240, className = "" }: EChartProps) {
   }, [option, theme]);
 
   return (
-    <div
-      ref={containerRef}
-      style={{ height }}
-      className={`w-full select-none ${className}`}
-    />
+    <div ref={containerRef} style={{ height }} className={`w-full select-none ${className}`} />
   );
 }

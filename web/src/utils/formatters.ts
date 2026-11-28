@@ -1,9 +1,4 @@
-import type {
-  ScheduledJobStatusCode,
-  SessionUsageSummary,
-  TokenUsage,
-  TurnUsage,
-} from "../types";
+import type { ScheduledJobStatusCode, SessionUsageSummary, TokenUsage, TurnUsage } from "../types";
 
 export function formatTokenCount(count?: number): string {
   if (count === undefined || count === null || !Number.isFinite(count)) return "0";

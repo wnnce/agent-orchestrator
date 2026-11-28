@@ -137,11 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => onNewSession(selectedProjectId || projects[0]?.projectId)}
               disabled={isCreatingSession}
               className="p-1 px-1.5 rounded hover:bg-[var(--bg-surface-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-50 transition cursor-pointer flex items-center gap-1"
-              title={
-                selectedProjectId
-                  ? `在当前项目 (${selectedProjectId}) 新建会话`
-                  : "新建会话"
-              }
+              title={selectedProjectId ? `在当前项目 (${selectedProjectId}) 新建会话` : "新建会话"}
             >
               {isCreatingSession ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" />
@@ -275,9 +271,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           >
                             <MessageSquare
                               className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
-                                isActive
-                                  ? "text-[var(--primary-text)]"
-                                  : "text-[var(--text-muted)]"
+                                isActive ? "text-[var(--primary-text)]" : "text-[var(--text-muted)]"
                               }`}
                             />
                             <div className="flex-1 min-w-0">

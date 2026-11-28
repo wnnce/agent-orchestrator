@@ -115,10 +115,7 @@ function SessionCard({
     }
   };
 
-  const channel =
-    s.externalChannel ||
-    (s.metadata as any)?.channel ||
-    (s.metadata as any)?.source;
+  const channel = s.externalChannel || (s.metadata as any)?.channel || (s.metadata as any)?.source;
   const isGlobal = s.projectId === "global" || s.projectId === "_global";
 
   return (
@@ -279,9 +276,7 @@ function SessionCard({
         </div>
 
         <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors">
-          <span className="opacity-0 group-hover:opacity-100 transition-opacity">
-            进入会话
-          </span>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">进入会话</span>
           <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
         </div>
       </div>
@@ -391,10 +386,7 @@ export function SessionBoard() {
       id: "closed",
       title: "CLOSED / ARCHIVED",
       dotColor: "bg-neutral-500",
-      filter: (s) =>
-        s.status === "closing" ||
-        s.status === "archived" ||
-        s.status === "failed",
+      filter: (s) => s.status === "closing" || s.status === "archived" || s.status === "failed",
     },
   ];
 
@@ -410,7 +402,7 @@ export function SessionBoard() {
         s.sessionId.toLowerCase().includes(q) ||
         (s.projectId && s.projectId.toLowerCase().includes(q)) ||
         (s.status && s.status.toLowerCase().includes(q)) ||
-        (s.externalChannel && s.externalChannel.toLowerCase().includes(q))
+        (s.externalChannel && s.externalChannel.toLowerCase().includes(q)),
     );
   }, [sessions, searchQuery]);
 
@@ -427,10 +419,7 @@ export function SessionBoard() {
     return activeRuntimeInfo?.defaultReasoningEfforts ?? [];
   }, [activeModelInfo, activeRuntimeInfo]);
 
-  const applyRuntimeSelection = (
-    runtimeType: string,
-    runtimeList: RuntimeInfo[],
-  ) => {
+  const applyRuntimeSelection = (runtimeType: string, runtimeList: RuntimeInfo[]) => {
     setSelectedRuntime(runtimeType);
     const rtInfo = runtimeList.find((r) => r.type === runtimeType);
     const projectDefault = activeProject?.runtime;
@@ -511,10 +500,7 @@ export function SessionBoard() {
     createSessionMutation.mutate();
   };
 
-  const handleDeleteSession = async (
-    e: React.MouseEvent,
-    sessionId: string
-  ) => {
+  const handleDeleteSession = async (e: React.MouseEvent, sessionId: string) => {
     e.stopPropagation();
     const ok = await confirm({
       title: "Archive / Delete Session",
@@ -540,10 +526,7 @@ export function SessionBoard() {
     setEditTitle(s.title ?? "");
   };
 
-  const handleSaveRename = async (
-    e: React.MouseEvent | React.FormEvent,
-    sessionId: string
-  ) => {
+  const handleSaveRename = async (e: React.MouseEvent | React.FormEvent, sessionId: string) => {
     e.stopPropagation();
     if (e.type === "submit") e.preventDefault();
     const clean = editTitle.trim();
@@ -604,10 +587,7 @@ export function SessionBoard() {
             const colSessions = filteredSessions.filter(col.filter);
 
             return (
-              <div
-                key={col.id}
-                className="flex flex-col h-full min-h-0"
-              >
+              <div key={col.id} className="flex flex-col h-full min-h-0">
                 {/* Column Plain Text Header */}
                 <div className="flex items-center justify-between pb-3 px-1 shrink-0 select-none">
                   <div className="flex items-center gap-2">

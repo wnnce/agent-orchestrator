@@ -23,13 +23,9 @@ export function EmptyState({
       <div className="mb-3 p-3 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-xs">
         {icon}
       </div>
-      <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">
-        {title}
-      </h3>
+      <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">{title}</h3>
       {description && (
-        <p className="text-xs text-[var(--text-muted)] max-w-sm mb-4">
-          {description}
-        </p>
+        <p className="text-xs text-[var(--text-muted)] max-w-sm mb-4">{description}</p>
       )}
       {action && <div>{action}</div>}
     </div>

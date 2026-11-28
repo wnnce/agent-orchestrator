@@ -106,7 +106,10 @@ export function CodeBlock({ language = "", code }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
   const [highlightedHtml, setHighlightedHtml] = useState<string>("");
 
-  const rawLang = (language || "").toLowerCase().trim().replace(/^language-/, "");
+  const rawLang = (language || "")
+    .toLowerCase()
+    .trim()
+    .replace(/^language-/, "");
   const resolvedLang = LANGUAGE_ALIASES[rawLang] || rawLang || "plain";
 
   useEffect(() => {
@@ -160,11 +163,7 @@ export function CodeBlock({ language = "", code }: CodeBlockProps) {
           onClick={handleCopy}
           className="flex items-center gap-1 hover:text-[var(--text-primary)] transition-colors cursor-pointer"
         >
-          {copied ? (
-            <Check className="w-3 h-3 text-emerald-400" />
-          ) : (
-            <Copy className="w-3 h-3" />
-          )}
+          {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>

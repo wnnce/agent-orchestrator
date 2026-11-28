@@ -434,22 +434,10 @@ export type PipelineNodeExecutorType = "agent" | "ts" | "human" | "terminal";
 export type PipelineNodeGate = "auto" | "manual";
 
 export type PipelineRunStatus =
-  | "queued"
-  | "running"
-  | "waiting"
-  | "waiting_confirmation"
-  | "failed"
-  | "completed"
-  | "cancelled";
+  "queued" | "running" | "waiting" | "waiting_confirmation" | "failed" | "completed" | "cancelled";
 
 export type PipelineNodeRunStatus =
-  | "queued"
-  | "running"
-  | "waiting"
-  | "waiting_confirmation"
-  | "completed"
-  | "failed"
-  | "cancelled";
+  "queued" | "running" | "waiting" | "waiting_confirmation" | "completed" | "failed" | "cancelled";
 
 export type PipelineWorkspaceStatus = "none" | "active" | "cleaned";
 

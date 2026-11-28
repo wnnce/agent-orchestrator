@@ -214,9 +214,7 @@ export function ResizablePane({
           animate={animatedDimension.animate}
           exit={animatedDimension.exit}
           transition={{ duration: isDragging ? 0 : 0.22, ease: EASE_OUT_EXPO }}
-          className={`relative shrink-0 overflow-hidden flex ${
-            isHorizontal ? "h-full" : "w-full"
-          }`}
+          className={`relative shrink-0 overflow-hidden flex ${isHorizontal ? "h-full" : "w-full"}`}
         >
           <div
             style={innerStyle}

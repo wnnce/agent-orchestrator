@@ -313,7 +313,9 @@ export function ProjectInfoView() {
 
             <button
               type="button"
-              onClick={() => navigate(generatePath(ROUTES.sessions, { projectId: activeProjectId }))}
+              onClick={() =>
+                navigate(generatePath(ROUTES.sessions, { projectId: activeProjectId }))
+              }
               className="px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium bg-[var(--primary)] text-[var(--text-inverted)] hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center gap-1.5"
             >
               <span>View Sessions</span>
@@ -350,7 +352,9 @@ export function ProjectInfoView() {
             </div>
             <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]">
               <span>
-                {overview ? `${overview.sessions.idle} idle · ${overview.sessions.total} total` : "加载中..."}
+                {overview
+                  ? `${overview.sessions.idle} idle · ${overview.sessions.total} total`
+                  : "加载中..."}
               </span>
               {metrics && <span>{metrics.summary.turnCount} turns</span>}
             </div>
@@ -385,9 +389,7 @@ export function ProjectInfoView() {
             </div>
             <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]">
               <span>
-                {metrics
-                  ? `${range}: ${metrics.summary.pipelineCompleted} 完成`
-                  : "加载中..."}
+                {metrics ? `${range}: ${metrics.summary.pipelineCompleted} 完成` : "加载中..."}
               </span>
               {metrics && metrics.summary.pipelineFailed > 0 ? (
                 <span className="text-red-600 dark:text-red-400">
@@ -426,13 +428,13 @@ export function ProjectInfoView() {
             </div>
             <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]">
               <span>
-                {overview ? `${overview.tasks.enabled}/${overview.tasks.total} enabled` : "加载中..."}
+                {overview
+                  ? `${overview.tasks.enabled}/${overview.tasks.total} enabled`
+                  : "加载中..."}
               </span>
               {metrics && (
                 <span
-                  className={
-                    metrics.summary.taskFailed > 0 ? "text-red-600 dark:text-red-400" : ""
-                  }
+                  className={metrics.summary.taskFailed > 0 ? "text-red-600 dark:text-red-400" : ""}
                 >
                   {metrics.summary.taskTotal} 次
                   {metrics.summary.taskFailed > 0 ? ` · ${metrics.summary.taskFailed} 失败` : ""}
@@ -448,11 +450,12 @@ export function ProjectInfoView() {
                 <Sparkles className="w-3.5 h-3.5" />
                 Token Usage ({range})
               </span>
-              {metrics?.summary.cacheHitRate !== null && metrics?.summary.cacheHitRate !== undefined && (
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                  Hit {metrics.summary.cacheHitRate}%
-                </span>
-              )}
+              {metrics?.summary.cacheHitRate !== null &&
+                metrics?.summary.cacheHitRate !== undefined && (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                    Hit {metrics.summary.cacheHitRate}%
+                  </span>
+                )}
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-bold font-mono tabular-nums text-[var(--text-primary)]">
@@ -604,7 +607,9 @@ export function ProjectInfoView() {
                       <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
                         {exec.errorMessage || exec.status}
                         {exec.startedAt ? ` · ${formatTimeAgo(exec.startedAt)}` : ""}
-                        {exec.durationMs !== undefined ? ` · ${formatDuration(exec.durationMs)}` : ""}
+                        {exec.durationMs !== undefined
+                          ? ` · ${formatDuration(exec.durationMs)}`
+                          : ""}
                       </div>
                     </div>
                     <span className="text-[11px] font-mono text-[var(--text-secondary)] shrink-0 inline-flex items-center gap-1">
@@ -629,7 +634,9 @@ export function ProjectInfoView() {
               {overview && overview.scheduledJobs.pending > 0 && (
                 <button
                   type="button"
-                  onClick={() => navigate(generatePath(ROUTES.jobs, { projectId: activeProjectId }))}
+                  onClick={() =>
+                    navigate(generatePath(ROUTES.jobs, { projectId: activeProjectId }))
+                  }
                   className="font-mono text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                 >
                   {overview.scheduledJobs.pending} pending jobs →
@@ -727,7 +734,9 @@ export function ProjectInfoView() {
                   <button
                     key={`job:${job.jobId}`}
                     type="button"
-                    onClick={() => navigate(generatePath(ROUTES.jobs, { projectId: activeProjectId }))}
+                    onClick={() =>
+                      navigate(generatePath(ROUTES.jobs, { projectId: activeProjectId }))
+                    }
                     className="w-full text-left px-4 py-3 hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0 space-y-0.5">

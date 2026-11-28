@@ -291,17 +291,16 @@ export function PipelineOverviewPanel({
             <div className="relative pl-5 space-y-3 before:content-[''] before:absolute before:left-[7px] before:top-3 before:bottom-3 before:w-px before:bg-[var(--border-default)]">
               {actions.map((act) => {
                 const actStyle = getActionStyle(act.action);
-                const isRework =
-                  act.action === "pipeline_prev" || act.action === "human_reject";
+                const isRework = act.action === "pipeline_prev" || act.action === "human_reject";
                 const isFail = act.action === "pipeline_fail";
                 const isExpanded = !!expandedActions[act.recordId];
                 const canInspect = Boolean(act.nodeRunId && nodeRunIdSet.has(act.nodeRunId));
 
                 const hasExpandableBody = Boolean(
                   act.context.content ||
-                    act.context.feedback ||
-                    act.context.humanNote ||
-                    (act.context.artifacts && act.context.artifacts.length > 0),
+                  act.context.feedback ||
+                  act.context.humanNote ||
+                  (act.context.artifacts && act.context.artifacts.length > 0),
                 );
 
                 const headline =
@@ -315,11 +314,7 @@ export function PipelineOverviewPanel({
                     {/* Timeline Node Dot */}
                     <span
                       className={`absolute -left-5 top-4 w-3.5 h-3.5 rounded-full border-2 border-[var(--bg-canvas)] ${
-                        isFail
-                          ? "bg-red-500"
-                          : isRework
-                            ? "bg-amber-500"
-                            : "bg-emerald-500"
+                        isFail ? "bg-red-500" : isRework ? "bg-amber-500" : "bg-emerald-500"
                       }`}
                     />
 
@@ -361,9 +356,7 @@ export function PipelineOverviewPanel({
                           </div>
 
                           <div className="flex items-center gap-2.5 text-[11px] font-mono text-[var(--text-muted)]">
-                            <span className="tabular-nums">
-                              {formatDateTime(act.createdAt)}
-                            </span>
+                            <span className="tabular-nums">{formatDateTime(act.createdAt)}</span>
                             {canInspect && act.nodeRunId && (
                               <button
                                 type="button"
