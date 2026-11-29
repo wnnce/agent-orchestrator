@@ -15,7 +15,6 @@ export { jobsApi } from "./jobs";
 export type { ListJobsParams } from "./jobs";
 export { sessionsApi } from "./sessions";
 export type { CreateSessionParams, GetSessionResult } from "./sessions";
-export { systemApi } from "./system";
 export { tasksApi } from "./tasks";
 export type {
   ListTaskExecutionLogsParams,

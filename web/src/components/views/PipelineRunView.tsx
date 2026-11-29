@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { generatePath, Link, useParams } from "react-router";
 import {
   AlertCircle,
@@ -16,9 +16,10 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError, pipelinesApi } from "../../api";
+import { pipelinesApi } from "../../api";
+import { refreshPipelineRun } from "../../hooks/pipelineRunSync";
+import { usePipelineRunData } from "../../hooks/usePipelineRunData";
 import { useCurrentProject } from "../../layouts/ProjectLayout";
-import { queryKeys } from "../../queries";
 import { ROUTES } from "../../routes";
 import type { PipelineNodeSnapshot } from "../../types";
 import { EmptyState } from "../common/EmptyState";
@@ -43,7 +44,11 @@ type SelectedView =
 export function PipelineRunView() {
   const project = useCurrentProject();
   const { pipelineId, runId } = useParams<{ pipelineId: string; runId: string }>();
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
+  const { detail, actions, loading, error, sseConnected } = usePipelineRunData(
+    project.projectId,
+    runId ?? "",
+  );
 
   const [selectedView, setSelectedView] = useState<SelectedView | null>(null);
 
@@ -53,42 +58,9 @@ export function PipelineRunView() {
     null,
   );
 
-  const [sseConnected, setSseConnected] = useState(false);
   const [modalKind, setModalKind] = useState<PipelineActionModalKind | null>(null);
 
   const prevActiveNodeRunIdRef = useRef<string | undefined>(undefined);
-  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const detailQuery = useQuery({
-    queryKey: queryKeys.pipelineRun(runId ?? ""),
-    queryFn: () => pipelinesApi.getRunDetail(runId!),
-    enabled: Boolean(runId),
-  });
-
-  const actionsQuery = useQuery({
-    queryKey: queryKeys.pipelineRunActions(runId ?? ""),
-    queryFn: () => pipelinesApi.listRunActions(runId!, { limit: 500 }),
-    enabled: Boolean(runId),
-  });
-
-  const detail = detailQuery.data ?? null;
-  const actions = actionsQuery.data ?? [];
-  const loading = detailQuery.isPending;
-  const error = detailQuery.error
-    ? detailQuery.error instanceof ApiError
-      ? detailQuery.error.message
-      : detailQuery.error instanceof Error
-        ? detailQuery.error.message
-        : "Failed to load pipeline run"
-    : null;
-
-  const loadRunData = useCallback(async () => {
-    if (!runId) return;
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: queryKeys.pipelineRun(runId) }),
-      qc.invalidateQueries({ queryKey: queryKeys.pipelineRunActions(runId) }),
-    ]);
-  }, [qc, runId]);
 
   useEffect(() => {
     setSelectedView(null);
@@ -98,6 +70,7 @@ export function PipelineRunView() {
 
   useEffect(() => {
     if (!detail) return;
+    const previousActiveId = prevActiveNodeRunIdRef.current;
     const nextActiveId = detail.run.activeNodeRunId;
     const isTerminal = isTerminalRunStatus(detail.run.status);
 
@@ -112,50 +85,20 @@ export function PipelineRunView() {
       // Follow active stage progression when user was watching the previously active stage
       if (
         prev.kind === "nodeRun" &&
-        prev.nodeRunId === prevActiveNodeRunIdRef.current &&
+        prev.nodeRunId === previousActiveId &&
         nextActiveId &&
         nextActiveId !== prev.nodeRunId
       ) {
         return { kind: "nodeRun", nodeRunId: nextActiveId };
       }
       // If the run just finished while user was watching the active stage, move to Overview
-      if (
-        prev.kind === "nodeRun" &&
-        prev.nodeRunId === prevActiveNodeRunIdRef.current &&
-        isTerminal
-      ) {
+      if (prev.kind === "nodeRun" && prev.nodeRunId === previousActiveId && isTerminal) {
         return { kind: "overview" };
       }
       return prev;
     });
     prevActiveNodeRunIdRef.current = nextActiveId;
   }, [detail]);
-
-  // Live SSE stream scoped to this run
-  useEffect(() => {
-    if (!runId) return;
-    const unsubscribe = pipelinesApi.subscribeEvents(
-      project.projectId,
-      () => {
-        if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-        refreshTimerRef.current = setTimeout(() => {
-          void qc.invalidateQueries({ queryKey: queryKeys.pipelineRun(runId) });
-          void qc.invalidateQueries({ queryKey: queryKeys.pipelineRunActions(runId) });
-          if (pipelineId) {
-            void qc.invalidateQueries({
-              queryKey: queryKeys.pipelineRunsScope(project.projectId, pipelineId),
-            });
-          }
-        }, 250);
-      },
-      { runId },
-      setSseConnected,
-    );
-    return () => {
-      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-      unsubscribe();
-    };
-  }, [project.projectId, pipelineId, runId, qc]);
 
   const nodes: PipelineNodeSnapshot[] = useMemo(() => {
     if (detail?.revision?.nodesSnapshot && detail.revision.nodesSnapshot.length > 0) {
@@ -234,7 +177,7 @@ export function PipelineRunView() {
       toast.success(
         res.woken ? "Signal sent — re-evaluating wait condition" : "Signal acknowledged",
       );
-      await loadRunData();
+      await refreshPipelineRun(queryClient, res.run.runId);
     },
     onError: (err: unknown) => {
       toast.error(err instanceof Error ? err.message : "Failed to signal waiting node");
@@ -266,13 +209,13 @@ export function PipelineRunView() {
     );
   }
 
-  if (error || !detail) {
+  if (!detail) {
     return (
       <div className="flex-1 w-full h-full min-w-0 flex items-center justify-center p-6 bg-[var(--bg-canvas)]">
         <EmptyState
           icon={<AlertCircle className="w-7 h-7 text-red-500" />}
           title="Pipeline run unavailable"
-          description={error ?? "Run not found"}
+          description={error?.message ?? "Run not found"}
           action={
             <Link
               to={boardHref}
@@ -610,9 +553,6 @@ export function PipelineRunView() {
         activeNodeRun={activeNodeRun}
         nodes={nodes}
         onClose={() => setModalKind(null)}
-        onSuccess={() => {
-          void loadRunData();
-        }}
       />
     </div>
   );

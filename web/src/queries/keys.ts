@@ -1,5 +1,4 @@
 export const queryKeys = {
-  systemReady: ["system", "ready"] as const,
   projects: ["projects"] as const,
   runtimes: ["runtimes"] as const,
   projectSkills: (projectId: string) => ["projects", projectId, "skills"] as const,

@@ -5,7 +5,6 @@ import {
   ChevronDown,
   PanelRightClose,
   PanelRightOpen,
-  RotateCw,
   FolderKanban,
   Sun,
   Moon,
@@ -24,15 +23,7 @@ interface StudioHeaderProps {
 }
 
 export function StudioHeader({ project }: StudioHeaderProps) {
-  const {
-    projects,
-    sessions,
-    showInspector,
-    toggleInspector,
-    refreshProjects,
-    refreshSessions,
-    isReady,
-  } = useStudio();
+  const { projects, sessions, showInspector, toggleInspector } = useStudio();
   const { sessionId, pipelineId, runId } = useParams<{
     sessionId?: string;
     pipelineId?: string;
@@ -43,7 +34,6 @@ export function StudioHeader({ project }: StudioHeaderProps) {
 
   const { theme, cycleTheme } = useTheme();
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
-  const [refreshSpinKey, setRefreshSpinKey] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const activeNav = handle?.nav ?? "sessions";
@@ -64,12 +54,6 @@ export function StudioHeader({ project }: StudioHeaderProps) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const handleRefresh = () => {
-    setRefreshSpinKey((k) => k + 1);
-    refreshProjects();
-    refreshSessions(project.projectId);
-  };
 
   const handleSelectProject = (nextProjectId: string) => {
     setProjectDropdownOpen(false);
@@ -234,41 +218,7 @@ export function StudioHeader({ project }: StudioHeaderProps) {
         )}
       </div>
 
-      {/* Right: Actions, Health Dot & Theme Switcher */}
       <div className="flex items-center gap-1.5 h-7">
-        {/* System Health Dot */}
-        <div
-          title={isReady ? "Ready (Online)" : "Offline"}
-          className="h-7 flex items-center gap-1.5 px-2 rounded-[var(--radius-sm)] text-xs text-[var(--text-muted)] leading-none"
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              isReady ? "bg-emerald-500" : "bg-red-500"
-            }`}
-          />
-          <span className="text-[11px] font-mono hidden sm:inline leading-none">
-            {isReady ? "Ready" : "Offline"}
-          </span>
-        </div>
-
-        {/* Data Refresh button */}
-        <m.button
-          whileTap={{ scale: 0.9 }}
-          onClick={handleRefresh}
-          title="Refresh"
-          className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
-        >
-          <m.span
-            key={refreshSpinKey}
-            initial={refreshSpinKey > 0 ? { rotate: 0 } : false}
-            animate={refreshSpinKey > 0 ? { rotate: 360 } : undefined}
-            transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-            className="inline-flex"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-          </m.span>
-        </m.button>
-
         {/* Dark Mode / Theme Cycler in Header */}
         <button
           onClick={cycleTheme}

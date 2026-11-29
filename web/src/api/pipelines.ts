@@ -102,13 +102,14 @@ export const pipelinesApi = {
     );
   },
 
-  getRunDetail(runId: string): Promise<PipelineRunDetail> {
-    return http.get(`/pipeline-runs/${encodeURIComponent(runId)}`);
+  getRunDetail(runId: string, signal?: AbortSignal): Promise<PipelineRunDetail> {
+    return http.get(`/pipeline-runs/${encodeURIComponent(runId)}`, undefined, { signal });
   },
 
   async listRunActions(
     runId: string,
     params?: ListPipelineActionsParams,
+    signal?: AbortSignal,
   ): Promise<PipelineActionRecord[]> {
     const data = await http.get<{
       runId: string;
@@ -123,6 +124,7 @@ export const pipelinesApi = {
             limit: params.limit,
           }
         : undefined,
+      { signal },
     );
     return data.actions ?? [];
   },
