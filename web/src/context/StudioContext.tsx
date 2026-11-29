@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectsApi, sessionsApi, systemApi } from "../api";
+import { projectsApi, sessionsApi } from "../api";
 import { queryKeys } from "../queries";
 import type { ProjectRouting, SessionRoute } from "../types";
 
@@ -9,11 +9,9 @@ interface StudioContextType {
   projectsLoaded: boolean;
   sessions: SessionRoute[];
   setSessions: React.Dispatch<React.SetStateAction<SessionRoute[]>>;
-  isReady: boolean;
   showInspector: boolean;
   setShowInspector: (show: boolean) => void;
   toggleInspector: () => void;
-  refreshProjects: () => Promise<void>;
   /** Bind active project for cached session queries (no forced refetch if cache is fresh). */
   bindProjectSessions: (projectId: string) => void;
   refreshSessions: (projectId: string) => Promise<void>;
@@ -33,12 +31,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     staleTime: 60_000,
   });
 
-  const readyQuery = useQuery({
-    queryKey: queryKeys.systemReady,
-    queryFn: systemApi.checkReady,
-    staleTime: 60_000,
-  });
-
   const sessionsQuery = useQuery({
     queryKey: queryKeys.sessions(activeSessionsProjectId),
     queryFn: () => sessionsApi.list(activeSessionsProjectId),
@@ -48,7 +40,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const projects = projectsQuery.data ?? [];
   const projectsLoaded = !projectsQuery.isPending;
   const sessions = sessionsQuery.data ?? [];
-  const isReady = readyQuery.data ?? false;
 
   const resolveDefaultProjectId = useCallback((): string | undefined => {
     try {
@@ -61,10 +52,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
     return projects[0]?.projectId;
   }, [projects]);
-
-  const refreshProjects = useCallback(async () => {
-    await qc.invalidateQueries({ queryKey: queryKeys.projects });
-  }, [qc]);
 
   const bindProjectSessions = useCallback((projectId: string) => {
     if (!projectId) return;
@@ -100,11 +87,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         projectsLoaded,
         sessions,
         setSessions,
-        isReady,
         showInspector,
         setShowInspector,
         toggleInspector,
-        refreshProjects,
         bindProjectSessions,
         refreshSessions,
         resolveDefaultProjectId,
