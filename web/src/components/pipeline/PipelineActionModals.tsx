@@ -4,6 +4,7 @@ import { AnimatePresence, m } from "motion/react";
 import { AlertTriangle, CheckCircle2, Loader2, RotateCcw, Undo2, X, XOctagon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, pipelinesApi } from "../../api";
+import { refreshPipelineRun } from "../../hooks/pipelineRunSync";
 import { queryKeys } from "../../queries";
 import type { PipelineNodeRunRecord, PipelineNodeSnapshot, PipelineRunRecord } from "../../types";
 import { EASE_OUT_EXPO } from "../../utils/motion";
@@ -17,7 +18,6 @@ interface PipelineActionModalProps {
   activeNodeRun?: PipelineNodeRunRecord;
   nodes: PipelineNodeSnapshot[];
   onClose: () => void;
-  onSuccess: (updatedRun: PipelineRunRecord) => void;
 }
 
 export function PipelineActionModal({
@@ -27,7 +27,6 @@ export function PipelineActionModal({
   activeNodeRun,
   nodes,
   onClose,
-  onSuccess,
 }: PipelineActionModalProps) {
   const qc = useQueryClient();
   const [humanNote, setHumanNote] = useState("");
@@ -73,14 +72,12 @@ export function PipelineActionModal({
       else toast.success("Pipeline run cancelled");
 
       await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.pipelineRun(run.runId) }),
-        qc.invalidateQueries({ queryKey: queryKeys.pipelineRunActions(run.runId) }),
+        refreshPipelineRun(qc, updated.runId),
         qc.invalidateQueries({
-          queryKey: queryKeys.pipelineRunsScope(run.projectId, run.pipelineId),
+          queryKey: queryKeys.pipelineRunsScope(updated.projectId, updated.pipelineId),
         }),
-        qc.invalidateQueries({ queryKey: queryKeys.pipelines(run.projectId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.pipelines(updated.projectId) }),
       ]);
-      onSuccess(updated);
       onClose();
     },
     onError: (err: unknown) => {
