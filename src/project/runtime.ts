@@ -283,6 +283,7 @@ export class ProjectRuntime {
           signal: (runId) => this.pipelines.signalRun(runId),
           list: () => this.pipelines.listPipelinesWithVersions(),
         },
+        events: this.deps.eventBus,
         mcpClientFactory: this.deps.mcpClientFactory,
       },
       origin,

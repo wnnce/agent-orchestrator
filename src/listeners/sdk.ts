@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ProjectContext } from "../context/types.ts";
 import type { ListenerOrigin } from "../domain/origin.ts";
 import {
+  CUSTOM_EVENT_TYPE_RE,
   DOMAIN_EVENT_TYPES,
   EVENT_WHERE_KEYS,
   type DomainEvent,
@@ -78,7 +79,10 @@ export function isDefinedListener(value: unknown): value is DefinedListener {
 
 export const LISTENER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/;
 
-const eventType = z.enum(DOMAIN_EVENT_TYPES);
+const eventType = z.union([
+  z.enum(DOMAIN_EVENT_TYPES),
+  z.string().regex(CUSTOM_EVENT_TYPE_RE, "unknown event type"),
+]);
 const isFunction = (value: unknown) => typeof value === "function";
 
 /** Validates what `defineListener` was given. */

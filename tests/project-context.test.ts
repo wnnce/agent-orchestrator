@@ -9,6 +9,7 @@ import type { ArtifactRecord, ProjectConfig } from "../src/domain/types.ts";
 import type { McpClientLike } from "../src/mcp/index.ts";
 import { Logger } from "../src/observability/logger.ts";
 import type { PipelineRunRecord, StartPipelineRunParams } from "../src/pipeline/types.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 const project: ProjectConfig = {
   id: "shop",
@@ -49,6 +50,7 @@ function harness() {
 
   const services: ProjectContextServices = {
     project,
+    events: testEventBus(),
     logger: new Logger({ sink: (line) => lines.push(line) }),
     notifications: {
       queue: async (...args: unknown[]) => {

@@ -1,5 +1,6 @@
 import type { ArtifactRecord, ProjectVarValue } from "../domain/types.ts";
 import type { Origin } from "../domain/origin.ts";
+import type { CustomEventType } from "../events/types.ts";
 import type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../mcp/index.ts";
 import type { NotificationMessage, NotificationOptions } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
@@ -28,6 +29,7 @@ export interface ProjectContext {
   readonly mcp: ProjectMcp;
   readonly sessions: ProjectSessions;
   readonly pipelines: ProjectPipelines;
+  readonly events: ProjectEvents;
 
   /** Renders a prompt template with `project`, `vars`, `now` and the origin's own variables. */
   render(template: string, extra?: Readonly<Record<string, unknown>>): string;
@@ -40,6 +42,17 @@ export interface TaskState<S extends object = Record<string, unknown>> {
   set(next: S): void;
   /** Shallow-merges `patch` into the state. */
   merge(patch: Partial<S>): void;
+}
+
+export interface ProjectEvents {
+  /**
+   * Publishes one of the project's own events (`x.*`) for its listeners, and for global ones.
+   * Events of the same `subject` are handled in order; without one, each event stands alone.
+   *
+   * Events are not stored: one still unhandled when the service stops is lost. Something that
+   * must happen should not depend on an event alone.
+   */
+  publish(type: CustomEventType, data: unknown, subject?: { readonly id: string }): void;
 }
 
 export interface ProjectInfo {

@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { ProjectConfig } from "../domain/types.ts";
 import { type Origin, originLabel, originLogFields, originRef } from "../domain/origin.ts";
-import { listenerCause } from "../events/index.ts";
+import { CUSTOM_EVENT_TYPE_RE, listenerCause, type EventPublisher } from "../events/index.ts";
 import type { ArtifactStore } from "../artifacts/store.ts";
 import { type McpClientFactory, ProjectMcpClientPool } from "../mcp/index.ts";
 import type { NotificationOutbox } from "../notifications/index.ts";
@@ -33,6 +34,8 @@ export interface ProjectContextServices {
     list(): Promise<PipelineSummaryWithVersions[]>;
     signal(runId: string): Promise<{ woken: boolean }>;
   };
+  /** Where the project's custom events are published. */
+  readonly events: EventPublisher;
   readonly mcpClientFactory?: McpClientFactory | undefined;
 }
 
@@ -128,6 +131,23 @@ export function createProjectContext(
       async start(params) {
         signal.throwIfAborted();
         return services.sessions.start(params, origin);
+      },
+    },
+
+    events: {
+      publish(type, data, subject) {
+        signal.throwIfAborted();
+        if (!CUSTOM_EVENT_TYPE_RE.test(type)) {
+          throw new Error(`invalid custom event type "${type}"; expected x.<name>`);
+        }
+        const cause = listenerCause(origin);
+        services.events.publish({
+          type,
+          projectId: project.id,
+          subject: { kind: "custom", id: subject?.id ?? `evs_${randomUUID()}` },
+          ...(cause ? { cause } : {}),
+          data,
+        });
       },
     },
 

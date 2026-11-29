@@ -89,9 +89,9 @@ HTTP `Gateway`, and owns startup and shutdown order.
 
 ### Project context and project code
 
-- `src/context/`: an explicit `Origin` (`session` | `task` | `pipeline` | `hook`) and the
-  `ProjectContext` that acts for it: `notify`, `artifacts`, `mcp`, `sessions`, `pipelines`,
-  `render`, `logger`, `signal`. `ProjectRuntime.createContext` is the only factory. Origin decides
+- `src/context/`: an explicit `Origin` (`session` | `task` | `pipeline` | `hook` | `listener`)
+  and the `ProjectContext` that acts for it: `notify`, `artifacts`, `mcp`, `sessions`,
+  `pipelines`, `events` (custom `x.*` events), `render`, `logger`, `signal`. `ProjectRuntime.createContext` is the only factory. Origin decides
   ownership, audit fields, log fields, and span attributes; never fake a session ID to attribute
   something.
 - Specialized contexts (`TaskContext`, `NodeContext`, `ToolContext`, `HookContext`,

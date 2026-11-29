@@ -2,7 +2,7 @@
 
 | Field             | Value                                                                                                                                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Status**        | Draft                                                                                                                                                                                                        |
+| **Status**        | Accepted                                                                                                                                                                                                     |
 | **Target Module** | `src/events/`（新增 `bus.ts`）、`src/listeners/`（新增）、`src/session/`、`src/pipeline/`、`src/task/`、`src/context/`、`src/domain/origin.ts`、`src/project/`、`src/gateway/routes/`、`src/main.ts`、`web/` |
 | **Date**          | 2026-11-28                                                                                                                                                                                                   |
 
@@ -467,6 +467,24 @@ projects/
 | 默认屏蔽 Listener 自己引起的事件                         | 改为深度限制                 | 会误伤“我启动的 Pipeline 完成时通知我”                                                                               |
 | 保留 `notifyOn` / `notifyOnTurnCompleted` 作为默认订阅者 | 不做                         | 两种写法并存；模板函数一行即可得到原行为                                                                             |
 | 在 `project.yaml` 声明通知规则                           | 不做                         | 与 Listener 重复，表达力有限                                                                                         |
+
+## 9. 实现说明
+
+按第 7 节的 5 个阶段实现（`884b88f`、`8f0c83b`、`57e010c`、`da4a85f` 与本节所在的提交），第 8 节的待确认项都按“做”处理。与上文的出入如下，以实现为准：
+
+| 项                         | 上文                     | 实现                                                                                                                                  |
+| -------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `EventBus` 由谁创建        | `main.ts` 创建           | `ProjectManager` 创建并持有（与原 `PipelineEventHub` 相同）；Gateway 经 `projects.eventBus` 取用                                      |
+| `session.*` 的 `data`      | `SessionView` 平铺       | 与 `turn.finished` 一致，放在 `data.session` 下                                                                                       |
+| `TaskEngine` 的发布依赖    | 必填                     | `TaskEngineOptions.events`，与它可选的 `store` 一致；`ProjectTasks` 总是传入                                                          |
+| 全局 Listener 的加载       | 随 `_global_` 运行时启动 | `_global_` 运行时从不 `start()`；`ProjectManager.start()` 在启动其他项目前直接加载 `projects/.listeners/`，`stop()` 最后停 `_global_` |
+| 深度限制                   | `depth > 3` 的事件不派发 | 连续最多 3 个 Listener：`cause.depth ≥ 3` 的事件不派发（处理它的 Listener 会是第 4 层）                                               |
+| Listener 的注册            | 只从目录加载             | 另有 `ProjectListeners.add(listener)` 与 `toLoadedListener`，`load(dir)` 基于它们；测试直接注册                                       |
+| 自定义事件的 `subject`     | 可选                     | 不传时每个事件一个 `evs_<uuid>`；`where` 对自定义事件不适用，只能用 `filter`                                                          |
+| Pipeline 的 `notifyOn`     | 删除                     | 删除，并且 loader 拒绝 `definePipeline` 不认识的顶层字段，残留的 `notifyOn` 加载时报错而不是静默失效                                  |
+| 工具审计契约的 `ownerKind` | —                        | 改用 `ORIGIN_KINDS`，与领域类型一致                                                                                                   |
+
+后续可做：五个项目模块加载器（pipeline、tools、tasks、hooks、listeners）各有一份相同的文件过滤与导入超时，可以抽成一个共享的加载器。
 
 ### 待确认
 

@@ -88,6 +88,9 @@ function fieldOf(event: DomainEvent, key: EventWhereKey): string | undefined {
     case "task.execution.finished":
       if (key === "taskId") return event.data.taskId;
       return key === "status" ? event.data.status : undefined;
+    default:
+      // Custom events carry the project's own data, which none of these fields describe.
+      return undefined;
   }
 }
 

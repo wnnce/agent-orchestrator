@@ -50,7 +50,7 @@ async function until(condition: () => boolean): Promise<void> {
 
 function setup(scope = "demo", servicesOverrides = {}) {
   const bus = testEventBus();
-  const services = testContextServices(testProject(), servicesOverrides);
+  const services = testContextServices(testProject(), { events: bus, ...servicesOverrides });
   const contexts = { created: 0, disposed: 0, origins: [] as ListenerOrigin[] };
   const logs: string[] = [];
   const registry = new ProjectListeners({
@@ -353,6 +353,76 @@ describe("listener origin", () => {
   });
 });
 
+describe("custom events", () => {
+  test("a project's custom events reach its listeners, in order per subject", async () => {
+    const { bus, add, registry, services } = setup();
+    const received: Array<{ subject: string; data: unknown }> = [];
+    add({
+      name: "Issue ready",
+      on: "x.github.issue_ready",
+      handle: (event) => {
+        received.push({ subject: event.subject.id, data: event.data });
+      },
+    });
+    const hook = createProjectContext(
+      services,
+      { kind: "hook", hookId: "github" },
+      { signal: new AbortController().signal },
+    );
+    const published = recordEvents(bus, "demo", ["x.github.issue_ready"]);
+    hook.context.events.publish("x.github.issue_ready", { number: 7 }, { id: "issue-7" });
+    hook.context.events.publish(
+      "x.github.issue_ready",
+      { number: 7, again: true },
+      { id: "issue-7" },
+    );
+    await registry.stop();
+
+    expect(received).toEqual([
+      { subject: "issue-7", data: { number: 7 } },
+      { subject: "issue-7", data: { number: 7, again: true } },
+    ]);
+    expect(published[0]).toMatchObject({
+      projectId: "demo",
+      subject: { kind: "custom", id: "issue-7" },
+    });
+    expect(published[0]?.cause).toBeUndefined();
+  });
+
+  test("a listener's custom events carry it as their cause", async () => {
+    const { bus, add, registry } = setup();
+    const causes: unknown[] = [];
+    add({
+      id: "relay",
+      name: "Relay",
+      on: "task.execution.finished",
+      handle: (event, ctx) => ctx.events.publish("x.task.failed", { taskId: event.data.taskId }),
+    });
+    add({
+      id: "sink",
+      name: "Sink",
+      on: "x.task.failed",
+      handle: (event) => void causes.push(event.cause),
+    });
+    const trigger = bus.publish(taskFinished("e1"));
+    await until(() => causes.length === 1);
+    await registry.stop();
+    expect(causes).toEqual([{ listenerId: "relay", eventId: trigger.id, depth: 1 }]);
+  });
+
+  test("only x.* types can be published", () => {
+    const { services } = setup();
+    const { context } = createProjectContext(
+      services,
+      { kind: "hook", hookId: "github" },
+      { signal: new AbortController().signal },
+    );
+    expect(() => context.events.publish("turn.finished" as never, {})).toThrow(
+      'invalid custom event type "turn.finished"',
+    );
+  });
+});
+
 describe("listener lifecycle", () => {
   test("stop waits for the handling already queued", async () => {
     const { bus, add, registry } = setup();
@@ -489,6 +559,14 @@ describe("listener loading", () => {
     );
     await writeFile(path.join(dir, "e-plain.ts"), `export default { name: "Plain" };\n`);
     await writeFile(
+      path.join(dir, "f-custom.ts"),
+      listener(`{ name: "Custom", on: "x.deploy.finished", handle() {} }`),
+    );
+    await writeFile(
+      path.join(dir, "g-not-custom.ts"),
+      listener(`{ name: "Not custom", on: "y.deploy" as never, handle() {} }`),
+    );
+    await writeFile(
       path.join(dir, "_helper.ts"),
       listener(`{ name: "Helper", on: "turn.finished", handle() {} }`),
     );
@@ -503,10 +581,12 @@ describe("listener loading", () => {
     expect(loaded.map((l) => [l.id, l.types])).toEqual([
       ["alerts", ["turn.finished"]],
       ["named", ["session.created"]],
+      ["f-custom", ["x.deploy.finished"]],
     ]);
     const output = logs.join("\n");
     expect(output).toContain("duplicate listener skipped");
     expect(output).toContain("d-unknown-type.ts");
+    expect(output).toContain("g-not-custom.ts");
     expect(output).toContain("expected a default export created with defineListener");
   });
 

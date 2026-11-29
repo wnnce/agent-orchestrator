@@ -1,5 +1,4 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { DOMAIN_EVENT_TYPES } from "../../events/index.ts";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
 import { isValidTimeZone } from "../../persistence/stats-helpers.ts";
 import {
@@ -69,8 +68,8 @@ export const projectListenerSchema = z
     id: z.string(),
     name: z.string(),
     description: z.string().optional(),
-    /** The domain event types the listener handles. */
-    on: z.array(z.enum(DOMAIN_EVENT_TYPES)),
+    /** The domain event types the listener handles, built-in or custom (`x.*`). */
+    on: z.array(z.string()),
     where: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
     stats: z.object({
       delivered: z.number().int(),

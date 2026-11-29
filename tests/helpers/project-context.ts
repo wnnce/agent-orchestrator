@@ -4,6 +4,7 @@ import type { ArtifactRecord, ProjectConfig } from "../../src/domain/types.ts";
 import { Logger } from "../../src/observability/logger.ts";
 import type { PipelineRunRecord } from "../../src/pipeline/types.ts";
 import type { ContextOptions, ScopedContext } from "../../src/context/index.ts";
+import { testEventBus } from "./events.ts";
 
 export function testProject(overrides: Partial<ProjectConfig> = {}): ProjectConfig {
   return {
@@ -27,6 +28,7 @@ export function testContextServices(
     startedSessions,
     project,
     logger: new Logger({ sink: () => {} }),
+    events: testEventBus(),
     notifications: {
       queue: async (...args: unknown[]) => {
         notified.push(args);

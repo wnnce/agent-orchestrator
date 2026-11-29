@@ -12,7 +12,7 @@ export type Unsubscribe = () => void;
 
 /** The entity an event is about. Ordering, merging and de-duplication go by it. */
 export interface EventSubject {
-  readonly kind: "session" | "turn" | "pipeline_run" | "task_execution";
+  readonly kind: "session" | "turn" | "pipeline_run" | "task_execution" | "custom";
   readonly id: string;
 }
 
@@ -92,8 +92,20 @@ export interface DomainEventData {
   };
 }
 
-export type DomainEventType = keyof DomainEventData;
+/** The events the orchestrator itself publishes. */
+export type BuiltinEventType = keyof DomainEventData;
 
+/** Events project code publishes with `ctx.events.publish`; their data is the project's own. */
+export type CustomEventType = `x.${string}`;
+
+/** `x.` followed by letters, digits, `.`, `_` or `-`, e.g. `x.github.issue_ready`. */
+export const CUSTOM_EVENT_TYPE_RE = /^x\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+export type DomainEventType = BuiltinEventType | CustomEventType;
+
+type DataOf<T extends DomainEventType> = T extends BuiltinEventType ? DomainEventData[T] : unknown;
+
+/** Every built-in event type. */
 export const DOMAIN_EVENT_TYPES = [
   "session.created",
   "session.ended",
@@ -101,7 +113,7 @@ export const DOMAIN_EVENT_TYPES = [
   "pipeline.run.changed",
   "pipeline.node.finished",
   "task.execution.finished",
-] as const satisfies readonly DomainEventType[];
+] as const satisfies readonly BuiltinEventType[];
 
 /**
  * Events that carry their subject's whole current state, so a newer one makes an older one of
@@ -118,7 +130,7 @@ interface Envelope<T extends DomainEventType> {
   readonly cause?: EventCause | undefined;
   /** The W3C traceparent active when the event was published, for consumers to link to. */
   readonly traceparent?: string | undefined;
-  readonly data: DomainEventData[T];
+  readonly data: DataOf<T>;
 }
 
 /** An event of one of the types `T`; a union over `T`, so `event.type` narrows `event.data`. */

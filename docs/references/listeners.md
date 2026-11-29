@@ -73,12 +73,51 @@ externalUrl?, createdBy, data, metadata }`. Every event also has `id`, `at`, `pr
 
 `ctx` is the project context acting as this event's handling, the same capabilities hooks, tasks
 and code nodes get: `ctx.project` (`env`, `vars`, `dir`), `ctx.notify`, `ctx.sessions.start`,
-`ctx.pipelines.start / find / list / signal`, `ctx.mcp`, `ctx.artifacts.create`, `ctx.render`,
-`ctx.logger` and `ctx.signal`. Everything it does is attributed to the listener.
+`ctx.pipelines.start / find / list / signal`, `ctx.events.publish`, `ctx.mcp`,
+`ctx.artifacts.create`, `ctx.render`, `ctx.logger` and `ctx.signal`. Everything it does is
+attributed to the listener.
 
 - Keep handling short; hand long work to `ctx.sessions.start` or `ctx.pipelines.start`.
 - A global listener gets the global project's context: notifications use the global config,
   sessions are read-only global sessions, and `ctx.pipelines` fails.
+
+## Custom events
+
+Project code can publish its own events, and listeners subscribe to them like built-in ones:
+
+```ts
+// projects/<id>/hooks/github.ts: the hook only says what happened
+ctx.events.publish(
+  "x.github.issue_ready",
+  { number: issue.number },
+  { id: `issue-${issue.number}` },
+);
+
+// projects/<id>/listeners/start-delivery.ts: what to do about it lives here
+export default defineListener({
+  name: "Start delivery",
+  on: "x.github.issue_ready",
+  async handle(event, ctx) {
+    const { number } = z.object({ number: z.number() }).parse(event.data);
+    await ctx.pipelines.start({
+      pipelineId: "issue-to-pr",
+      title: `#${number}`,
+      externalKey: `#${number}`,
+    });
+  },
+});
+```
+
+- The type is `x.` followed by letters, digits, `.`, `_` or `-`. `event.data` is `unknown`:
+  validate it, for example with zod.
+- `subject` groups events for ordering; without one, each event stands alone. `where` does not
+  apply to custom events; use `filter`.
+- A project's custom events reach its own listeners and the global ones, not other projects'.
+- Every context has `ctx.events`: hooks, tasks, pipeline code nodes, agent tools and listeners.
+  An event a listener publishes carries it as `cause`.
+- Custom events are delivered at most once, like all events. Do not make something that must
+  happen depend on one alone: in the example above, a restart between the hook and the listener
+  loses the delivery, so the hook should also be safe to resend.
 
 ## Delivery
 

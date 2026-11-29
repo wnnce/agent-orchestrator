@@ -17,6 +17,7 @@ import {
   type ToolContext,
   ToolRegistry,
 } from "../src/tools/index.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 const project: ProjectConfig = {
   id: "shop",
@@ -56,6 +57,7 @@ function harness(owner?: SessionOwner): Harness {
   let taskState: Record<string, unknown> = { cursor: 1 };
   const services: ProjectContextServices = {
     project,
+    events: testEventBus(),
     logger: new Logger({ sink: () => {} }),
     notifications: {
       queue: async (...args: unknown[]) => {
