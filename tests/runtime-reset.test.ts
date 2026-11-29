@@ -13,6 +13,7 @@ import {
   type RuntimeSession,
 } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 class ResumableRuntime extends FakeRuntime {
   resumed: string[] = [];
@@ -46,6 +47,7 @@ describe("runtime session binding", () => {
       runtime: { type: "fake" },
     };
     runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: agent,

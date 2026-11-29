@@ -2,6 +2,7 @@ import type { ContextOptions, ScopedContext } from "../context/index.ts";
 import { ErrorCode, NotFoundError } from "../domain/errors.ts";
 import type { TaskOrigin } from "../domain/origin.ts";
 import type { ProjectConfig } from "../domain/types.ts";
+import type { EventPublisher } from "../events/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import type { Store } from "../persistence/store.ts";
 import {
@@ -24,6 +25,7 @@ export interface ProjectTasksDeps {
   readonly project: ProjectConfig;
   readonly store: Store;
   readonly logger: Logger;
+  readonly events: EventPublisher;
   /** How agent tasks get a session and run their turn in it. */
   readonly sessions: Pick<AgentSessionRunner, "createSession" | "runTurn" | "cleanupSession">;
   /** The project's capabilities acting as a TS task. */
@@ -41,7 +43,7 @@ export class ProjectTasks {
 
   constructor(private readonly deps: ProjectTasksDeps) {
     const { store, logger } = deps;
-    this.engine = new TaskEngine(store, logger);
+    this.engine = new TaskEngine(store, logger, { events: deps.events });
     this.scheduler = new TaskScheduler(this.engine, logger);
     this.loader = new TaskLoader(logger);
 

@@ -24,6 +24,7 @@ import {
   ToolRegistry,
 } from "../src/tools/index.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 const TOOLS_SDK_PATH = path.resolve(import.meta.dir, "../src/tools/index.ts");
 const cleanups: Array<() => Promise<void>> = [];
@@ -264,6 +265,7 @@ export default [
       runtime: { type: "fake" },
     };
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: agent,
@@ -313,6 +315,7 @@ export default defineTool({
 
     const store = new MemoryStore();
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: {
         id: GLOBAL_PROJECT_ID,
         displayName: "Global",

@@ -14,7 +14,8 @@ import type { McpClientFactory } from "../mcp/index.ts";
 import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
 import { Logger } from "../observability/logger.ts";
 import type { Store } from "../persistence/store.ts";
-import { PipelineEngine, PipelineEventHub } from "../pipeline/index.ts";
+import type { EventBus } from "../events/index.ts";
+import { PipelineEngine } from "../pipeline/index.ts";
 import type { AgentRuntime } from "../runtime/runtime.ts";
 import { AgentRuntimes } from "../session/agents.ts";
 import { SessionEvents } from "../session/events.ts";
@@ -48,8 +49,8 @@ export interface ProjectRuntimeDeps {
   readonly sessionManager?: SessionManager | undefined;
   /** Creates the other runtimes a session may ask for by type. */
   readonly runtimeFactory?: ((runtimeType: string) => AgentRuntime) | undefined;
-  /** Shared by all projects, so pipeline event streams can span them. */
-  readonly pipelineEventHub?: PipelineEventHub | undefined;
+  /** The domain event bus, shared by all projects. */
+  readonly eventBus: EventBus;
   /** Replaces how project contexts connect to MCP servers (tests). */
   readonly mcpClientFactory?: McpClientFactory | undefined;
   /** Replaces the tools the project's agents are offered (tests). */
@@ -107,7 +108,6 @@ export class ProjectRuntime {
   readonly scheduledJobs: ScheduledJobs;
   readonly tasks: ProjectTasks;
   readonly pipelines: PipelineEngine;
-  readonly pipelineEvents: PipelineEventHub;
   readonly hooks: ProjectHooks;
   /** The tools this project's agents are offered. */
   readonly tools: ToolRegistry;
@@ -135,7 +135,11 @@ export class ProjectRuntime {
       store.recordToolExecution(record),
     );
 
-    const events = new SessionEvents(store, deps.sessionStream ?? new MemorySessionStream(store));
+    const events = new SessionEvents(
+      store,
+      deps.sessionStream ?? new MemorySessionStream(store),
+      deps.eventBus,
+    );
     const workspaces = new SessionWorkspaces(project, deps.workspaces, logger);
     const agents = new AgentRuntimes({
       project,
@@ -185,6 +189,7 @@ export class ProjectRuntime {
       project,
       store,
       logger,
+      events: deps.eventBus,
       createContext: (origin, options) => this.createContext(origin, options),
       sessions: {
         createSession: async (task, executionId) => {
@@ -209,13 +214,12 @@ export class ProjectRuntime {
         cleanupSession: (sessionId) => this.sessions.close(sessionId, { retain: true }),
       },
     });
-    this.pipelineEvents = deps.pipelineEventHub ?? new PipelineEventHub();
     this.pipelines = new PipelineEngine({
       project,
       store: store.pipelines,
       workspaces: deps.workspaces,
       notifications: this.notifications,
-      hub: this.pipelineEvents,
+      events: deps.eventBus,
       logger,
       createContext: (origin, options) => this.createContext(origin, options),
       sessions: {

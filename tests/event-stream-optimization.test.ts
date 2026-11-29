@@ -8,6 +8,7 @@ import { MemoryStore } from "../src/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime, type RuntimeContext, type RuntimeTurn } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 class StreamingFakeRuntime extends FakeRuntime {
   override async startTurn(
@@ -112,6 +113,7 @@ describe("Event Stream Optimization: Delta skipping & in-memory sequence", () =>
     store = new MemoryStore();
     sessionStream = new MemorySessionStream(store);
     runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: { ...project, repository: { url: repo, baseBranch: "main" } },
       store,
       agentRuntime: new StreamingFakeRuntime(),

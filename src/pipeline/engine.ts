@@ -4,6 +4,7 @@ import { pipelineNextInput } from "../tools/builtin/pipeline-node.ts";
 import type { PipelineOrigin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
 import type { ContextOptions, ScopedContext } from "../context/index.ts";
+import { readEventCause, type EventPublisher, type PipelineRunView } from "../events/index.ts";
 import type { NotificationOutbox } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import { activeTraceparent, detached, linksTo, withSpan } from "../observability/tracing.ts";
@@ -19,7 +20,6 @@ import {
   type PipelineHistoryQuery,
 } from "./context.ts";
 import { PipelineConflictError, PipelineNotFoundError, PipelineValidationError } from "./errors.ts";
-import type { PipelineEventHub } from "./hub.ts";
 import { loadProjectPipelines, toNodesSnapshot } from "./loader.ts";
 import {
   decide,
@@ -52,7 +52,7 @@ import type {
   PipelineNodeSnapshot,
   PipelineRevisionRecord,
   PipelineRunRecord,
-  PipelineStreamEventType,
+  PipelineRunStatus,
   PipelineSummaryWithVersions,
   StartPipelineRunParams,
   StartPipelineRunResult,
@@ -79,7 +79,8 @@ export interface PipelineEngineDeps {
   readonly workspaces: WorkspaceManager;
   /** Sends the run's own notifications (completion, failure). */
   readonly notifications: NotificationOutbox;
-  readonly hub: PipelineEventHub;
+  /** Where the run and node events are published. */
+  readonly events: EventPublisher;
   readonly logger: Logger;
   readonly sessions: PipelineSessionPort;
   /** The project's capabilities acting as one node run, for code nodes. */
@@ -118,10 +119,6 @@ export class PipelineEngine {
       wake: (nodeRun) =>
         this.transitionQuietly(nodeRun, { kind: "wake", reason: "poll_due" }).then(() => {}),
     });
-  }
-
-  get eventHub(): PipelineEventHub {
-    return this.deps.hub;
   }
 
   /** Loads the project's pipeline definitions, recovers work cut off by a restart, and starts. */
@@ -304,7 +301,7 @@ export class PipelineEngine {
       if (raced) return { created: false, run: raced };
       throw error;
     }
-    this.publish("pipeline.run.created", run, { nodeRunId: run.activeNodeRunId });
+    this.publishRunChanged(run);
     await this.notifyStatus(run);
     this.scheduler.refresh();
     return { created: true, run };
@@ -598,12 +595,8 @@ export class PipelineEngine {
       if (result.status === "conflict") continue;
       if (result.status === "no_capacity") return state.run;
 
-      if (result.record)
-        this.publish("pipeline.action.recorded", result.run, { record: result.record });
-      this.publish(runEventType(result.run), result.run, {
-        nodeRunId: result.run.activeNodeRunId,
-        ...(result.record ? { action: result.record.action } : {}),
-      });
+      if (result.record) this.publishNodeFinished(result.run, result.record);
+      this.publishRunChanged(result.run, state.run.status);
       if (result.record || result.run.status !== state.run.status) {
         await this.notifyStatus(result.run);
       }
@@ -982,22 +975,51 @@ export class PipelineEngine {
     return nodeRun;
   }
 
-  private publish(
-    type: PipelineStreamEventType,
-    run: PipelineRunRecord,
-    payload: Record<string, unknown>,
-  ): void {
-    this.deps.hub.publish({
-      id: `pevt_${randomUUID()}`,
-      type,
-      projectId: run.projectId,
-      pipelineId: run.pipelineId,
-      pipelineVersion: run.pipelineVersion,
+  private runView(run: PipelineRunRecord): PipelineRunView {
+    return {
       runId: run.runId,
-      nodeId: run.currentNodeId,
+      pipelineId: run.pipelineId,
+      pipelineName: this.definitions.get(run.pipelineId)?.name ?? run.pipelineId,
+      title: run.title,
       status: run.status,
-      payload,
-      createdAt: new Date().toISOString(),
+      currentNodeId: run.currentNodeId,
+      ...(run.statusSummary ? { statusSummary: run.statusSummary } : {}),
+      ...(run.externalKey ? { externalKey: run.externalKey } : {}),
+      ...(run.externalUrl ? { externalUrl: run.externalUrl } : {}),
+      createdBy: run.createdBy,
+      data: run.data,
+      metadata: run.metadata,
+    };
+  }
+
+  private publishRunChanged(run: PipelineRunRecord, previousStatus?: PipelineRunStatus): void {
+    const cause = readEventCause(run.metadata.cause);
+    this.deps.events.publish({
+      type: "pipeline.run.changed",
+      projectId: run.projectId,
+      subject: { kind: "pipeline_run", id: run.runId },
+      ...(cause ? { cause } : {}),
+      data: { run: this.runView(run), ...(previousStatus ? { previousStatus } : {}) },
+    });
+  }
+
+  private publishNodeFinished(run: PipelineRunRecord, record: PipelineActionRecord): void {
+    const cause = readEventCause(run.metadata.cause);
+    const { summary, data, metadata } = record.context;
+    this.deps.events.publish({
+      type: "pipeline.node.finished",
+      projectId: run.projectId,
+      subject: { kind: "pipeline_run", id: run.runId },
+      ...(cause ? { cause } : {}),
+      data: {
+        run: this.runView(run),
+        nodeId: record.nodeId,
+        ...(record.nodeRunId ? { nodeRunId: record.nodeRunId } : {}),
+        action: record.action,
+        ...(summary ? { summary } : {}),
+        ...(data ? { data } : {}),
+        ...(metadata ? { metadata } : {}),
+      },
     });
   }
 
@@ -1048,12 +1070,6 @@ export class PipelineEngine {
 function changesSchedule(transition: PipelineTransition): boolean {
   const status = transition.nodeRunPatch?.status;
   return transition.newNodeRun !== undefined || (status !== undefined && status !== "running");
-}
-
-function runEventType(run: PipelineRunRecord): PipelineStreamEventType {
-  if (run.status === "completed") return "pipeline.run.completed";
-  if (run.status === "cancelled") return "pipeline.run.cancelled";
-  return "pipeline.run.updated";
 }
 
 /** Stamps a new node run with the active trace, so launching it can link back to its cause. */

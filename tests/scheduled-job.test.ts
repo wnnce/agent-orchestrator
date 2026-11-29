@@ -15,6 +15,7 @@ import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { ArtifactStore } from "../src/artifacts/store.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 async function createLocalGitRepo(repoDir: string): Promise<void> {
   await mkdir(repoDir, { recursive: true });
@@ -57,6 +58,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
   /** A tool context for a session of a project runtime over `store`, as the session's turn sees it. */
   function toolContext(store: MemoryStore, sessionId: string, turnId?: string) {
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: new FakeRuntime(),
@@ -148,6 +150,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     const artifacts = new ArtifactStore(path.join(tempRoot, "art_test_jobs"), store);
 
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: runtime,
@@ -205,6 +208,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     const artifacts = new ArtifactStore(path.join(tempRoot, "art_test_jobs2"), store);
 
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: runtime,
@@ -254,6 +258,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     const artifacts = new ArtifactStore(path.join(tempRoot, "art_test_jobs3"), store);
 
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: runtime,
@@ -314,6 +319,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     );
     const artifacts = new ArtifactStore(path.join(tempRoot, "art_test_jobs4"), store);
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: runtime,
@@ -366,6 +372,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     );
     const artifacts = new ArtifactStore(path.join(tempRoot, "art_test_jobs5"), store);
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: runtime,
@@ -395,6 +402,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     );
     const artifacts = new ArtifactStore(path.join(tempRoot, "art_test_jobs6"), store);
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: runtime,
@@ -446,6 +454,7 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     );
     const artifacts = new ArtifactStore(path.join(tempRoot, "art_test_jobs7"), store);
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: dummyProject,
       store,
       agentRuntime: runtime,

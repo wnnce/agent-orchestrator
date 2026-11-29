@@ -19,6 +19,7 @@ import {
 import { FakeRuntime } from "../src/runtime/runtime.ts";
 import { TaskLoader } from "../src/task/loader.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 describe("Prompt template variable engine", () => {
   test("renders whitelisted namespaces, deep paths, and serializes objects cleanly", () => {
@@ -297,6 +298,7 @@ Undefined={{vars.notConfigured}}
       );
       const artifacts = new ArtifactStore(path.join(root, "artifacts"), store);
       const runtime = new ProjectRuntime({
+        eventBus: testEventBus(),
         project,
         store,
         agentRuntime: new FakeRuntime(),

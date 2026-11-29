@@ -38,7 +38,6 @@ export {
   type PipelineTransition,
 } from "./machine.ts";
 export { PipelineNodeLogBuffer, type PipelineNodeLogBufferOptions } from "./log-buffer.ts";
-export { PipelineEventHub, type PipelineEventListener } from "./hub.ts";
 export {
   PipelineScheduler,
   type PipelineClaimResult,

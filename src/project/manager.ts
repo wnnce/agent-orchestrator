@@ -13,12 +13,13 @@ import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
 import { SkillManager, type ProjectSkill } from "./skills.ts";
 import { GLOBAL_PROJECT_ID, createGlobalProjectConfig } from "./global.ts";
 import { SessionManager } from "../session/index.ts";
-import { PipelineEventHub } from "../pipeline/index.ts";
+import { MemoryEventBus, type EventBus } from "../events/index.ts";
 
 export class ProjectManager {
   private readonly runtimes = new Map<string, ProjectRuntime>();
   readonly sessionStream: SessionStream;
-  readonly pipelineEventHub = new PipelineEventHub();
+  /** The domain event bus: one for all projects, so streams and listeners can span them. */
+  readonly eventBus: EventBus;
   private readonly globalProject: ProjectConfig;
 
   constructor(
@@ -31,6 +32,7 @@ export class ProjectManager {
     private readonly runtimeRegistry: RuntimeRegistry = defaultRuntimeRegistry,
   ) {
     this.sessionStream = sessionStream ?? new MemorySessionStream(store, sessionManager);
+    this.eventBus = new MemoryEventBus(logger);
     const globalProjectsDir = path.resolve(process.cwd(), "projects");
     this.globalProject = createGlobalProjectConfig(globalProjectsDir, this.defaultRuntime);
   }
@@ -167,7 +169,7 @@ export class ProjectManager {
       sessionStream: this.sessionStream,
       sessionManager: this.sessionManager,
       runtimeFactory: createAgentRuntime,
-      pipelineEventHub: this.pipelineEventHub,
+      eventBus: this.eventBus,
     });
   }
 }

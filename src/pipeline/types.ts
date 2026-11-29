@@ -548,27 +548,6 @@ export interface StartPipelineRunResult {
   readonly run: PipelineRunRecord;
 }
 
-export type PipelineStreamEventType =
-  | "pipeline.run.created"
-  | "pipeline.run.updated"
-  | "pipeline.node.updated"
-  | "pipeline.action.recorded"
-  | "pipeline.run.completed"
-  | "pipeline.run.cancelled";
-
-export interface PipelineStreamEvent {
-  readonly id: string;
-  readonly type: PipelineStreamEventType;
-  readonly projectId: string;
-  readonly pipelineId: string;
-  readonly pipelineVersion: number;
-  readonly runId: string;
-  readonly nodeId: string;
-  readonly status: PipelineRunStatus;
-  readonly payload: Record<string, unknown>;
-  readonly createdAt: string;
-}
-
 export interface PipelineSummaryWithVersions {
   readonly id: string;
   readonly name: string;

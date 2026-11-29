@@ -40,6 +40,7 @@ import {
 import { TaskEngine } from "../src/task/engine.ts";
 import type { TaskDefinition } from "../src/task/types.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
 
@@ -321,6 +322,7 @@ describe("agent turn tracing", () => {
       runtime: { type: "fake", model: "gpt-test" },
     };
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: agent,
@@ -525,6 +527,7 @@ export default definePipeline({
     };
     const dataDir = path.join(root, "data");
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: new AdvancingRuntime(),

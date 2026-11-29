@@ -8,6 +8,7 @@ import { MemorySessionStream } from "../src/session/stream.ts";
 import type { ProjectConfig, EventRecord } from "../src/domain/types.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { testEventBus } from "./helpers/events.ts";
 
 describe("Session Archive & Workspace Release (> 1 hour)", () => {
   it("archives session, releases workspace worktree, and marks session read-only", async () => {
@@ -52,6 +53,7 @@ describe("Session Archive & Workspace Release (> 1 hour)", () => {
     const fakeRuntime = new FakeRuntime();
 
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: fakeRuntime,

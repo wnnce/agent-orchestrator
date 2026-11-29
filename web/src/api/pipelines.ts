@@ -54,12 +54,8 @@ export interface SubscribePipelineEventsFilter {
 }
 
 const PIPELINE_STREAM_EVENT_TYPES: readonly PipelineStreamEventType[] = [
-  "pipeline.run.created",
-  "pipeline.run.updated",
-  "pipeline.node.updated",
-  "pipeline.action.recorded",
-  "pipeline.run.completed",
-  "pipeline.run.cancelled",
+  "pipeline.run.changed",
+  "pipeline.node.finished",
 ];
 
 export const pipelinesApi = {
@@ -224,7 +220,7 @@ export const pipelinesApi = {
     function handleMessage(e: MessageEvent) {
       try {
         const parsed = JSON.parse(e.data) as PipelineStreamEvent;
-        if (parsed && typeof parsed.type === "string" && typeof parsed.runId === "string") {
+        if (parsed && typeof parsed.type === "string" && typeof parsed.subject?.id === "string") {
           onEvent(parsed);
         }
       } catch (err) {

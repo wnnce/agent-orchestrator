@@ -23,6 +23,7 @@ import type { AppConfig } from "../src/config/config.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/observability/logger.ts";
+import { recordEvents, testEventBus } from "./helpers/events.ts";
 
 describe("TaskLoader", () => {
   it("parses valid task markdown with YAML frontmatter and prompt body", () => {
@@ -215,6 +216,51 @@ describe("TaskEngine", () => {
     type: "agent",
     filePath: "/dummy/path.md",
   };
+
+  it("announces each finished execution, successful or not", async () => {
+    const bus = testEventBus();
+    const published = recordEvents(bus, "p1");
+    const engine = new TaskEngine(new MemoryStore(), undefined, { events: bus });
+    let attempt = 0;
+    engine.setExecutor(async () => {
+      attempt++;
+      if (attempt === 2) throw new Error("upstream down");
+      return { success: true, durationMs: 3, stateBefore: {}, stateAfter: {}, sessionId: "ses_1" };
+    });
+
+    engine.dispatch(dummyTask);
+    await engine.drain();
+    engine.dispatch(dummyTask);
+    await engine.drain();
+
+    expect(published).toMatchObject([
+      {
+        type: "task.execution.finished",
+        projectId: "p1",
+        data: {
+          taskId: "sync-issues",
+          taskName: "Sync Issues",
+          status: "success",
+          durationMs: 3,
+          sessionId: "ses_1",
+        },
+      },
+      {
+        type: "task.execution.finished",
+        data: { taskId: "sync-issues", status: "failed", error: "upstream down" },
+      },
+    ]);
+    // Each execution is its own subject, identified by its execution id.
+    const executions = published.flatMap((e) =>
+      e.type === "task.execution.finished"
+        ? [{ subject: e.subject, executionId: e.data.executionId }]
+        : [],
+    );
+    for (const { subject, executionId } of executions) {
+      expect(subject).toEqual({ kind: "task_execution", id: executionId });
+    }
+    expect(new Set(executions.map((e) => e.executionId)).size).toBe(2);
+  });
 
   it("single-flight prevents overlapping execution", () => {
     const engine = new TaskEngine();
@@ -483,6 +529,7 @@ describe("ProjectRuntime Task Integration", () => {
       routing: { projectId: "demo" },
     };
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: new FakeRuntime(),
@@ -543,6 +590,7 @@ Clean up project {{project.id}} with state: {{state}}
     );
 
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: new FakeRuntime(),

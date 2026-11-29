@@ -349,7 +349,8 @@ export const pipelineEventsStreamRoute = createRoute({
   },
   responses: {
     200: {
-      description: "Server-Sent Events stream of PipelineStreamEvent payloads",
+      description:
+        "Server-Sent Events stream of `pipeline.run.changed` and `pipeline.node.finished` domain events",
       content: {
         "text/event-stream": {
           schema: z.string().openapi({

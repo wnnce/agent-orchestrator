@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Logger } from "../observability/logger.ts";
 import { SpanStatusCode, captureTraceContext, withSpan } from "../observability/tracing.ts";
+import type { EventPublisher } from "../events/index.ts";
 import type { Store } from "../persistence/store.ts";
 import type { TaskExecutorRegistry } from "./registry.ts";
 import type {
@@ -20,6 +21,7 @@ export class TaskEngine {
   private readonly maxConcurrency: number;
   private registry?: TaskExecutorRegistry | undefined;
   private executor?: TaskExecutor | undefined;
+  private readonly events?: EventPublisher | undefined;
 
   constructor(
     private readonly store?: Store,
@@ -28,6 +30,33 @@ export class TaskEngine {
   ) {
     this.maxConcurrency = options.maxConcurrency ?? 2;
     this.registry = options.registry;
+    this.events = options.events;
+  }
+
+  private publishFinished(
+    queued: QueuedTask,
+    executionId: string,
+    outcome: {
+      readonly success: boolean;
+      readonly durationMs: number;
+      readonly error?: string | undefined;
+      readonly sessionId?: string | undefined;
+    },
+  ): void {
+    this.events?.publish({
+      type: "task.execution.finished",
+      projectId: queued.projectId,
+      subject: { kind: "task_execution", id: executionId },
+      data: {
+        taskId: queued.taskId,
+        taskName: queued.task.name,
+        executionId,
+        status: outcome.success ? "success" : "failed",
+        durationMs: outcome.durationMs,
+        ...(outcome.error ? { error: outcome.error } : {}),
+        ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
+      },
+    });
   }
 
   setRegistry(registry: TaskExecutorRegistry): this {
@@ -254,6 +283,12 @@ export class TaskEngine {
         });
       }
 
+      this.publishFinished(queued, executionId, {
+        success: result.success,
+        durationMs: result.durationMs,
+        error: result.error,
+        sessionId: result.sessionId,
+      });
       this.logger.info("task execution completed", {
         executionId,
         taskKey: queued.taskKey,
@@ -287,6 +322,11 @@ export class TaskEngine {
           finishedAt: new Date().toISOString(),
         });
       }
+      this.publishFinished(queued, executionId, {
+        success: false,
+        durationMs: Date.now() - startedAt.getTime(),
+        error: msg,
+      });
       return false;
     } finally {
       if (timeoutTimer) clearTimeout(timeoutTimer);

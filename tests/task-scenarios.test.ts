@@ -20,6 +20,7 @@ import { ProjectManager } from "../src/project/manager.ts";
 import { Logger } from "../src/observability/logger.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import type { AppConfig } from "../src/config/config.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 describe("Task Real-World Scenarios Simulation", () => {
   const baseTask: TaskDefinition = {
@@ -557,6 +558,7 @@ Analyze system status.
       );
 
       const runtime = new ProjectRuntime({
+        eventBus: testEventBus(),
         project: projectConfig,
         store,
         agentRuntime: new FakeRuntime(),

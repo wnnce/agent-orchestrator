@@ -8,7 +8,6 @@ import type { ProjectConfig } from "../src/domain/types.ts";
 import { Logger } from "../src/observability/logger.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import {
-  PipelineEventHub,
   PipelineValidationError,
   compilePipelineBlueprint,
   defineHandler,
@@ -29,6 +28,7 @@ import {
 import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
 import { toJsonSchema, type SessionTools, type ToolCallResult } from "../src/tools/index.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 const tempDirs: string[] = [];
 const SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
@@ -463,15 +463,14 @@ export default definePipeline({
 
     const runtime = new InspectableScriptedRuntime();
     const artifacts = new ArtifactStore(artifactDir, store);
-    const pipelineHub = new PipelineEventHub();
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: runtime,
       workspaces,
       artifacts,
       logger,
-      pipelineEventHub: pipelineHub,
     });
     await projectRuntime.start();
 
@@ -704,15 +703,14 @@ export default definePipeline({
 
     const runtime = new InspectableScriptedRuntime();
     const artifacts = new ArtifactStore(artifactDir, store);
-    const pipelineHub = new PipelineEventHub();
     const projectRuntime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: runtime,
       workspaces,
       artifacts,
       logger,
-      pipelineEventHub: pipelineHub,
     });
     await projectRuntime.start();
 

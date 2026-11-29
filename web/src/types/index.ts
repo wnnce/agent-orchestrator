@@ -641,23 +641,26 @@ export interface PipelineRunDetail {
   actionCount: number;
 }
 
-export type PipelineStreamEventType =
-  | "pipeline.run.created"
-  | "pipeline.run.updated"
-  | "pipeline.node.updated"
-  | "pipeline.action.recorded"
-  | "pipeline.run.completed"
-  | "pipeline.run.cancelled";
+/** The domain events the pipeline SSE stream carries (see `src/events/types.ts`). */
+export type PipelineStreamEventType = "pipeline.run.changed" | "pipeline.node.finished";
 
 export interface PipelineStreamEvent {
   id: string;
   type: PipelineStreamEventType;
+  at: string;
   projectId: string;
-  pipelineId: string;
-  pipelineVersion: number;
-  runId: string;
-  nodeId: string;
-  status: PipelineRunStatus;
-  payload: Record<string, unknown>;
-  createdAt: string;
+  subject: { kind: "pipeline_run"; id: string };
+  data: {
+    run: {
+      runId: string;
+      pipelineId: string;
+      pipelineName: string;
+      title: string;
+      status: PipelineRunStatus;
+      currentNodeId: string;
+    };
+    previousStatus?: PipelineRunStatus;
+    nodeId?: string;
+    action?: string;
+  };
 }

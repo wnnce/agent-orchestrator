@@ -18,6 +18,9 @@ import {
 } from "../contracts/pipelines.ts";
 import { createOpenAPIApp } from "../openapi.ts";
 
+/** The events the pipeline views follow. */
+const PIPELINE_EVENT_TYPES = ["pipeline.run.changed", "pipeline.node.finished"] as const;
+
 export interface PipelinesRouteDeps {
   readonly projects: ProjectManager;
 }
@@ -54,8 +57,13 @@ export function createPipelinesRouter(deps: PipelinesRouteDeps): OpenAPIHono {
 
   router.openapi(pipelineEventsStreamRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    const runtime = deps.projects.get(projectId);
-    const filter = c.req.valid("query");
+    deps.projects.get(projectId); // answers 404 for an unknown project
+    const { pipelineId, runId } = c.req.valid("query");
+    const subscription = {
+      projectId,
+      types: PIPELINE_EVENT_TYPES,
+      where: { ...(pipelineId ? { pipelineId } : {}), ...(runId ? { runId } : {}) },
+    };
 
     return streamSSE(c, async (stream) => {
       const ac = new AbortController();
@@ -70,9 +78,9 @@ export function createPipelinesRouter(deps: PipelinesRouteDeps): OpenAPIHono {
           event: "connected",
           data: JSON.stringify({ projectId }),
         });
-        for await (const event of runtime.pipelineEvents.stream(projectId, ac.signal)) {
-          if (filter.pipelineId && event.pipelineId !== filter.pipelineId) continue;
-          if (filter.runId && event.runId !== filter.runId) continue;
+        for await (const event of deps.projects.eventBus.stream(subscription, {
+          signal: ac.signal,
+        })) {
           await stream.writeSSE({
             id: event.id,
             event: event.type,

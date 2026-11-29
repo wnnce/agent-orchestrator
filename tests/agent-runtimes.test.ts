@@ -7,6 +7,7 @@ import { MemoryStore } from "../src/persistence/store.ts";
 import { FakeRuntime, type AgentRuntime } from "../src/runtime/runtime.ts";
 import { AgentRuntimes, normalizeRuntimeName } from "../src/session/agents.ts";
 import { SessionEvents } from "../src/session/events.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 /** A fake runtime under another name, as a runtime factory would create it. */
 function namedRuntime(name: string): AgentRuntime {
@@ -34,7 +35,7 @@ function agentRuntimes(available: string[] = ["other"]) {
       return namedRuntime(type);
     },
     readOnly: false,
-    events: new SessionEvents(store, new MemorySessionStream(store)),
+    events: new SessionEvents(store, new MemorySessionStream(store), testEventBus()),
     logger: new Logger({ sink: () => {} }),
     toolsFor: () => ({ specs: [], call: async () => ({ ok: true, text: "" }) }),
     onEvent: async () => {},

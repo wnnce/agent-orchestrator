@@ -122,8 +122,8 @@ export interface DomainEventEnvelope<T extends string, D> {
 
 | 事件                      | 类别 | `subject`      | `data`                                                                                                                        | 发出点                                                                               |
 | ------------------------- | ---- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `session.created`         | 发生 | session        | `SessionView`                                                                                                                 | `SessionEvents` 写入 `session.started` 时                                            |
-| `session.ended`           | 发生 | session        | `SessionView` + `reason: "closed" \| "archived"`、`detail?`                                                                   | 写入 `session.closed` / `session.archived` 时                                        |
+| `session.created`         | 发生 | session        | `session: SessionView`                                                                                                        | `SessionEvents` 写入 `session.started` 时                                            |
+| `session.ended`           | 发生 | session        | `session: SessionView`、`reason: "closed" \| "archived"`、`detail?`                                                           | 写入 `session.closed` / `session.archived` 时                                        |
 | `turn.finished`           | 发生 | turn           | `session: SessionView`、`turnId`、`status: "completed" \| "failed" \| "interrupted"`、`error?`、`outputPreview?`（前 500 字） | 写入 `turn.completed` / `turn.failed` / `turn.interrupted` 时                        |
 | `pipeline.run.changed`    | 状态 | pipeline_run   | `run: PipelineRunView`、`previousStatus?`                                                                                     | 创建 run 与每次状态转换后（替代 `pipeline.run.created/updated/completed/cancelled`） |
 | `pipeline.node.finished`  | 发生 | pipeline_run   | `run: PipelineRunView`、`nodeId`、`nodeRunId`、`action`、`summary?`、`data?`、`metadata?`                                     | 写入节点动作记录后（替代 `pipeline.action.recorded`）                                |
@@ -196,7 +196,7 @@ export type EventPublisher = Pick<EventBus, "publish">;
 2. **`where` 只做等值 / 包含判断**，在索引命中之后执行，代价是几次属性比较。`where` 的键对应各事件 `data` 上的固定字段（`pipelineId` 取 `run.pipelineId`、`status` 取各事件的状态字段，以此类推），映射写在 `bus.ts` 一处。
 3. **订阅者必须立刻返回**。`handler` 只负责入队（Listener 的队列、SSE 的缓冲区），不做 I/O。同步抛出的异常被捕获并记 `warn`，不影响其他订阅者和生产者。
 4. **不复制事件**：所有订阅者拿到同一个只读对象。
-5. **依赖必填**：`EventBus` 由 `main.ts` 创建，经 `ProjectManager` 传给每个 `ProjectRuntime`，是 `ProjectRuntimeDeps` 的必填项；测试显式传入 `new MemoryEventBus()`。生产者依赖 `EventPublisher`。
+5. **依赖必填**：`EventBus` 由 `ProjectManager` 创建并持有（与原来的 `PipelineEventHub` 一样，全进程一个），传给每个 `ProjectRuntime`，是 `ProjectRuntimeDeps` 的必填项；Gateway 通过 `projects.eventBus` 拿到它；测试显式传入 `new MemoryEventBus()`。生产者依赖 `EventPublisher`。
 
 ### 4.4 发出点
 
@@ -267,17 +267,17 @@ export default defineListener({
 
 `ListenerContext` 就是 `ProjectContext` 加上 `listener`，与 Hook、Task、Pipeline 代码节点拿到的是同一套能力：
 
-| 能力 | 用途 |
-| --- | --- |
-| `ctx.project`（`id`、`dir`、`env`、`vars`） | 读项目配置，例如用 `env.GITHUB_TOKEN` 直接 `fetch` 外部 API |
-| `ctx.notify` | 按项目通知配置发送，来源记为该 Listener |
-| `ctx.sessions.start` | 开一个 Agent 会话，可指定 runtime 与模型 |
+| 能力                                         | 用途                                                            |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| `ctx.project`（`id`、`dir`、`env`、`vars`）  | 读项目配置，例如用 `env.GITHUB_TOKEN` 直接 `fetch` 外部 API     |
+| `ctx.notify`                                 | 按项目通知配置发送，来源记为该 Listener                         |
+| `ctx.sessions.start`                         | 开一个 Agent 会话，可指定 runtime 与模型                        |
 | `ctx.pipelines.start / find / list / signal` | 启动 Pipeline、按 `externalKey` 查找、唤醒 `waitUntil` 中的节点 |
-| `ctx.mcp.call / list` | 调用项目的 MCP 工具 |
-| `ctx.artifacts.create` | 产物归属到这次处理 |
-| `ctx.render` | 用与 Agent 提示词相同的变量渲染模板 |
-| `ctx.logger`、`ctx.signal` | 带 Listener 与事件字段的日志；超时或停机时中断 |
-| `ctx.events.publish` | 发布自定义事件（4.8） |
+| `ctx.mcp.call / list`                        | 调用项目的 MCP 工具                                             |
+| `ctx.artifacts.create`                       | 产物归属到这次处理                                              |
+| `ctx.render`                                 | 用与 Agent 提示词相同的变量渲染模板                             |
+| `ctx.logger`、`ctx.signal`                   | 带 Listener 与事件字段的日志；超时或停机时中断                  |
+| `ctx.events.publish`                         | 发布自定义事件（4.8）                                           |
 
 约束：
 

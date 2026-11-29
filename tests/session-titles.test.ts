@@ -9,6 +9,7 @@ import { MemoryStore } from "../src/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 const quiet = new Logger({ sink: () => {} });
 
@@ -55,6 +56,7 @@ describe("session titles", () => {
       runtime: { type: "fake" },
     };
     runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: new FakeRuntime(),

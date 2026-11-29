@@ -12,6 +12,8 @@ import { createGlobalProjectConfig } from "../src/project/global.ts";
 import { MemorySessionStream } from "../src/session/stream.ts";
 import { SessionEvents } from "../src/session/events.ts";
 import { NotificationHub, NotificationOutbox } from "../src/notifications/index.ts";
+import { recordEvents, testEventBus } from "./helpers/events.ts";
+import type { DomainEvent } from "../src/events/index.ts";
 
 class ControlledRuntime extends FakeRuntime {
   starts: Array<{ context: RuntimeContext; session: string; id: string; input: string }> = [];
@@ -70,6 +72,7 @@ describe("global project", () => {
     const store = new MemoryStore();
     const agent = new ControlledRuntime();
     const runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: createGlobalProjectConfig(path.join(root, "projects"), "fake"),
       store,
       agentRuntime: agent,
@@ -99,9 +102,12 @@ describe("session execution and control", () => {
   let agent: ControlledRuntime;
   let runtime: ProjectRuntime;
   let sessionId: string;
+  let published: DomainEvent[];
   beforeEach(async () => {
     root = await mkdtemp("/tmp/session-execution-");
     store = new MemoryStore();
+    const bus = testEventBus();
+    published = recordEvents(bus, "execution");
     hub = new MemorySessionStream(store);
     const logger = new Logger({ sink: () => {} });
     notificationHub = new NotificationHub(logger);
@@ -117,6 +123,7 @@ describe("session execution and control", () => {
       session: { idleTimeoutMs: 1000, archiveTimeoutMs: 2000 },
     };
     runtime = new ProjectRuntime({
+      eventBus: bus,
       project,
       store,
       sessionStream: hub,
@@ -316,6 +323,57 @@ describe("session execution and control", () => {
     expect(await store.getTurn(turn.id)).toMatchObject({
       status: "failed",
       error: "Not logged in",
+    });
+    expect(published.filter((e) => e.type === "turn.finished")).toMatchObject([
+      { data: { turnId: turn.id, status: "failed", error: "Not logged in" } },
+    ]);
+  });
+
+  test("announces each session's creation and its end", async () => {
+    expect(published).toMatchObject([
+      { type: "session.created", subject: { kind: "session", id: sessionId } },
+    ]);
+    const created = published[0]!;
+    expect(created.type === "session.created" && created.data.session.source).toBe("api");
+
+    await runtime.sessions.close(sessionId);
+    expect(published.filter((e) => e.type === "session.ended")).toMatchObject([
+      { data: { session: { sessionId }, reason: "closed" } },
+    ]);
+  });
+
+  test("announces why an archived session was archived", async () => {
+    await runtime.sessions.archive(sessionId, "pipeline_node_completed");
+    expect(published.filter((e) => e.type === "session.ended")).toMatchObject([
+      { data: { reason: "archived", detail: "pipeline_node_completed" } },
+    ]);
+  });
+
+  test("announces each finished turn once, with the start of the agent's last message", async () => {
+    const turn = await runtime.turns.submit(sessionId, "write a summary");
+    await agent.started(1);
+    const start = agent.starts[0]!;
+    const message = "x".repeat(600);
+    await start.context.onEvent({
+      type: "agent.message.completed",
+      sessionId: start.session,
+      turnId: start.id,
+      payload: { text: message },
+    });
+    await agent.finish(0);
+    await runtime.turns.waitForIdle(sessionId);
+
+    const finished = published.filter((e) => e.type === "turn.finished");
+    expect(finished).toHaveLength(1);
+    expect(finished[0]).toMatchObject({
+      projectId: "execution",
+      subject: { kind: "turn", id: turn.id },
+      data: {
+        session: { sessionId },
+        turnId: turn.id,
+        status: "completed",
+        outputPreview: message.slice(0, 500),
+      },
     });
   });
   test("canceling a queued turn does not cancel the active turn", async () => {

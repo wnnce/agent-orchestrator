@@ -12,12 +12,10 @@ import { MemoryStore } from "../src/persistence/store.ts";
 import {
   PipelineConflictError,
   PipelineEngine,
-  PipelineEventHub,
   computeTopologyHash,
   loadProjectPipelines,
   loadSinglePipelineFile,
   toNodesSnapshot,
-  type PipelineStreamEvent,
 } from "../src/pipeline/index.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
@@ -31,6 +29,8 @@ import {
 } from "../src/runtime/runtime.ts";
 import type { ToolCallResult } from "../src/tools/types.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
+import type { DomainEvent } from "../src/events/index.ts";
 
 const tempDirs: string[] = [];
 const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
@@ -477,15 +477,15 @@ describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & F
 
     const runtime = new ScriptedAgentRuntime();
     const artifacts = new ArtifactStore(artifactDir, store);
-    const pipelineHub = new PipelineEventHub();
+    const eventBus = testEventBus();
     const projectRuntime = new ProjectRuntime({
+      eventBus,
       project,
       store,
       agentRuntime: runtime,
       workspaces,
       artifacts,
       logger,
-      pipelineEventHub: pipelineHub,
     });
     await projectRuntime.start();
     return {
@@ -497,7 +497,7 @@ describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & F
       store,
       workspaces,
       runtime,
-      pipelineHub,
+      eventBus,
       projectRuntime,
     };
   }
@@ -563,8 +563,11 @@ export default definePipeline({
 `;
 
     const env = await createTestProjectRuntime({ pipelineCode, tsHandlerCode });
-    const events: PipelineStreamEvent[] = [];
-    const unsubscribe = env.pipelineHub.subscribe("demo", (e) => events.push(e));
+    const events: DomainEvent[] = [];
+    const unsubscribe = env.eventBus.subscribe(
+      { projectId: "demo", types: ["pipeline.run.changed", "pipeline.node.finished"] },
+      (e) => events.push(e),
+    );
 
     // Turn 1 (design): verifies single-turn decision lock (invalid call does NOT lock; 2nd valid call rejected)
     env.runtime.enqueueTurnHandler(async ({ callAction }) => {
@@ -755,9 +758,18 @@ export default definePipeline({
       expect(logs.length).toBeGreaterThanOrEqual(2);
       expect(logs.map((l) => l.sequence)).toEqual([1, 2]);
 
-      // Confirm SSE hub emitted lifecycle events including completion
-      expect(events.some((e) => e.type === "pipeline.run.created")).toBe(true);
-      expect(events.some((e) => e.type === "pipeline.run.completed")).toBe(true);
+      // The run's lifecycle reached the event bus: created, each node finishing, completion
+      const runEvents = events.filter((e) => e.type === "pipeline.run.changed");
+      expect(runEvents[0]?.data.previousStatus).toBeUndefined();
+      expect(runEvents.at(-1)?.data.run.status).toBe("completed");
+      expect(new Set(runEvents.map((e) => e.data.run.pipelineName))).toEqual(
+        new Set([runEvents[0]!.data.run.pipelineName]),
+      );
+      const finishedNodes = events.flatMap((e) =>
+        e.type === "pipeline.node.finished" ? [e.data.nodeId] : [],
+      );
+      expect(finishedNodes).toContain("design");
+      expect(finishedNodes).toContain("ci");
     } finally {
       unsubscribe();
       await env.projectRuntime.stop();
@@ -928,7 +940,7 @@ export default definePipeline({
         workspaces: env.workspaces,
         notifications: env.projectRuntime["notifications"],
         createContext: (origin, options) => env.projectRuntime.createContext(origin, options),
-        hub: env.pipelineHub,
+        events: env.eventBus,
         logger: new Logger({ level: "error" }),
         minPollCoalesceMs: 10,
         sessions: {
@@ -1637,9 +1649,17 @@ export default definePipeline({
       expect(created.run.status).toBe("waiting_confirmation");
       const runId = created.run.runId;
 
-      // SSE receives pipeline.run.created
-      const createdEventChunk = await reader.read();
-      expect(decoder.decode(createdEventChunk.value)).toContain("pipeline.run.created");
+      // SSE receives the new run as a pipeline.run.changed domain event
+      const createdEventChunk = decoder.decode((await reader.read()).value);
+      expect(createdEventChunk).toContain("event: pipeline.run.changed");
+      const data = JSON.parse(createdEventChunk.split("data: ")[1]!.split("\n")[0]!);
+      expect(data).toMatchObject({
+        type: "pipeline.run.changed",
+        projectId: "api-proj",
+        subject: { kind: "pipeline_run", id: runId },
+        data: { run: { runId, pipelineId: "release", status: "waiting_confirmation" } },
+      });
+      expect(data.data.previousStatus).toBeUndefined();
       sseController.abort();
       await reader.cancel().catch(() => {});
 

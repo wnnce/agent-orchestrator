@@ -9,6 +9,7 @@ import { MemoryStore } from "../src/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { testEventBus } from "./helpers/events.ts";
 
 /** Counts the calls that sync base repositories and create worktrees. */
 class CountingWorkspaces extends WorkspaceManager {
@@ -49,6 +50,7 @@ describe("session workspace usage", () => {
       new Logger({ sink: () => {} }),
     );
     runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project,
       store,
       agentRuntime: new FakeRuntime(),

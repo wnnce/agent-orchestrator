@@ -8,6 +8,7 @@ import { ArtifactStore } from "../src/artifacts/store.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
+import { testEventBus } from "./helpers/events.ts";
 
 const project: ProjectConfig = {
   id: "alpha",
@@ -88,6 +89,7 @@ describe("fake project runtime", () => {
     }
     store = new MemoryStore();
     runtime = new ProjectRuntime({
+      eventBus: testEventBus(),
       project: { ...project, repository: { url: repo, baseBranch: "main" } },
       store,
       agentRuntime: new FakeRuntime(),

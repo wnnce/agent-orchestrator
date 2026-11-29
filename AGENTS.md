@@ -54,8 +54,7 @@ HTTP `Gateway`, and owns startup and shutdown order.
   (`runtimeForSession`, `runtimeForPipelineRun`, `runtimeForNodeRun`).
 - `src/project/runtime.ts`: `ProjectRuntime` only assembles a project's parts, builds contexts
   (`createContext`), and starts/stops them. Callers use the parts directly:
-  `sessions`, `turns`, `scheduledJobs`, `tasks`, `pipelines`, `pipelineEvents`, `hooks`, `tools`,
-  `agentTools`. Do not add forwarding methods back onto it.
+  `sessions`, `turns`, `scheduledJobs`, `tasks`, `pipelines`, `hooks`, `tools`, `agentTools`. Do not add forwarding methods back onto it.
 - `src/session/`:
   - `SessionManager` / `SessionEntity`: the persisted session state, observed by channels and the
     event hub. Process-local execution state does not go here.
@@ -112,6 +111,10 @@ HTTP `Gateway`, and owns startup and shutdown order.
 
 - `src/persistence/`: the `Store` interface with `MemoryStore` and `PostgresStore` (Drizzle).
   Schema in `schema.ts`, SQL migrations in `database/migrations/`.
+- `src/events/`: the domain event bus (`EventBus`): discrete state changes of sessions, turns,
+  pipeline runs and task executions, published from one place each, for the pipeline SSE stream
+  and listeners. Engines publish but never react to it; their coordination stays in explicit
+  callbacks.
 - `src/notifications/`: one-way outbound notifications (provider registry + outbox). Keep it
   separate from two-way `channels/`.
 - `src/domain/`: shared types, canonical events, IDs, origins, and the `AppError` hierarchy.
