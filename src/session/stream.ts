@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { EventRecord } from "../domain/types.ts";
 import type { Store } from "../persistence/store.ts";
-import type { SessionManager } from "../session/manager.ts";
+import type { SessionManager } from "./manager.ts";
 
 export type EventCallback = (event: EventRecord) => void;
 export type Unsubscribe = () => void;
@@ -18,7 +18,7 @@ export interface StreamOptions {
   onAck?: (sequence: number) => void;
 }
 
-export interface EventHub {
+export interface SessionStream {
   publish(event: EventRecord): void;
   subscribeSession(sessionId: string, callback: EventCallback): Unsubscribe;
   subscribeProject(projectId: string, callback: EventCallback): Unsubscribe;
@@ -26,7 +26,7 @@ export interface EventHub {
   stream(sessionId: string, options?: StreamOptions): AsyncIterable<EventRecord>;
 }
 
-export class MemoryEventHub implements EventHub {
+export class MemorySessionStream implements SessionStream {
   private readonly emitter = new EventEmitter();
   private readonly streamControllers = new Map<string, Set<AbortController>>();
   private readonly closedSessions = new Set<string>();

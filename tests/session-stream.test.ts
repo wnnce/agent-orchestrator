@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import { SessionManager } from "../src/session/manager.ts";
 import type { EventRecord } from "../src/domain/types.ts";
@@ -23,10 +23,10 @@ function createEvent(
   };
 }
 
-describe("MemoryEventHub", () => {
+describe("MemorySessionStream", () => {
   it("publishes and delivers events to session subscribers", () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
 
     const receivedA: EventRecord[] = [];
     const receivedB: EventRecord[] = [];
@@ -55,7 +55,7 @@ describe("MemoryEventHub", () => {
 
   it("publishes to project subscribers and global subscribers", () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
 
     const projectEvents: EventRecord[] = [];
     const allEvents: EventRecord[] = [];
@@ -78,7 +78,7 @@ describe("MemoryEventHub", () => {
 
   it("streams historical and realtime events via AsyncIterable", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
 
     // Seed historical events in store
     const hist1 = createEvent("ses_stream", 1);
@@ -114,7 +114,7 @@ describe("MemoryEventHub", () => {
 
   it("deduplicates events if already emitted in history", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
 
     const hist1 = createEvent("ses_dedup", 1);
     const hist2 = createEvent("ses_dedup", 2);
@@ -145,7 +145,7 @@ describe("MemoryEventHub", () => {
 
   it("streams only events published after a liveOnly stream starts", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
     await store.appendEvent(createEvent("ses_live", 1));
     await store.appendEvent(createEvent("ses_live", 2));
 
@@ -172,7 +172,7 @@ describe("MemoryEventHub", () => {
     };
     await store.createSession(route);
     manager.loadOrCreate(route);
-    const hub = new MemoryEventHub(store, manager);
+    const hub = new MemorySessionStream(store, manager);
     const iterator = hub.stream(route.sessionId, { after: 0 })[Symbol.asyncIterator]();
     const pending = iterator.next();
     await new Promise((resolve) => setTimeout(resolve, 0));

@@ -1,7 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { TypedResponse } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { EventHub } from "../../events/hub.ts";
+import type { SessionStream } from "../../session/stream.ts";
 import type { Store } from "../../persistence/store.ts";
 import type { ProjectManager } from "../../project/manager.ts";
 import {
@@ -27,7 +27,7 @@ import type { SessionService } from "../../app/sessions.ts";
 export interface SessionsRouteDeps {
   store: Store;
   projects: ProjectManager;
-  eventHub: EventHub;
+  sessionStream: SessionStream;
   sessions: SessionService;
 }
 
@@ -118,7 +118,7 @@ export function createSessionsRouter(deps: SessionsRouteDeps): OpenAPIHono {
 
       try {
         const source = query.source ?? "web";
-        for await (const event of deps.eventHub.stream(sessionId, {
+        for await (const event of deps.sessionStream.stream(sessionId, {
           ...(query.after !== undefined ? { after: query.after } : {}),
           source,
           signal: ac.signal,

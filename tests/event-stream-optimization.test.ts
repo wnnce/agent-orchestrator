@@ -3,7 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { ArtifactStore } from "../src/artifacts/store.ts";
 import type { EventRecord, ProjectConfig } from "../src/domain/types.ts";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime, type RuntimeContext, type RuntimeTurn } from "../src/runtime/runtime.ts";
@@ -78,7 +78,7 @@ class StreamingFakeRuntime extends FakeRuntime {
 describe("Event Stream Optimization: Delta skipping & in-memory sequence", () => {
   let root: string;
   let store: MemoryStore;
-  let eventHub: MemoryEventHub;
+  let sessionStream: MemorySessionStream;
   let runtime: ProjectRuntime;
 
   const project: ProjectConfig = {
@@ -110,14 +110,14 @@ describe("Event Stream Optimization: Delta skipping & in-memory sequence", () =>
     }
 
     store = new MemoryStore();
-    eventHub = new MemoryEventHub(store);
+    sessionStream = new MemorySessionStream(store);
     runtime = new ProjectRuntime({
       project: { ...project, repository: { url: repo, baseBranch: "main" } },
       store,
       agentRuntime: new StreamingFakeRuntime(),
       workspaces: new WorkspaceManager(path.join(root, "workspaces")),
       artifacts: new ArtifactStore(path.join(root, "artifacts"), store),
-      eventHub,
+      sessionStream,
     });
   });
 
@@ -144,10 +144,10 @@ describe("Event Stream Optimization: Delta skipping & in-memory sequence", () =>
     expect(await store.getLatestEventSequence("ses_test")).toBe(5);
   });
 
-  it("broadcasts delta events to eventHub with increasing sequences but skips database persistence", async () => {
+  it("broadcasts delta events to sessionStream with increasing sequences but skips database persistence", async () => {
     const route = await runtime.sessions.create();
     const receivedHubEvents: EventRecord[] = [];
-    const unsub = eventHub.subscribeSession(route.sessionId, (evt) => {
+    const unsub = sessionStream.subscribeSession(route.sessionId, (evt) => {
       receivedHubEvents.push(evt);
     });
 
@@ -165,7 +165,7 @@ describe("Event Stream Optimization: Delta skipping & in-memory sequence", () =>
       }
       expect(completed).toBe(true);
 
-      // Verify sequence monotonicity on EventHub (real-time stream received all events)
+      // Verify sequence monotonicity on SessionStream (real-time stream received all events)
       expect(receivedHubEvents.length).toBeGreaterThan(5);
       const hubSequences = receivedHubEvents.map((e) => e.sequence);
       for (let i = 1; i < hubSequences.length; i++) {
@@ -174,7 +174,7 @@ describe("Event Stream Optimization: Delta skipping & in-memory sequence", () =>
         expect(curr).toBe(prev + 1);
       }
 
-      // Check that delta events WERE received by EventHub subscribers
+      // Check that delta events WERE received by SessionStream subscribers
       const deltaHubEvents = receivedHubEvents.filter((e) => /delta/i.test(e.type));
       expect(deltaHubEvents.length).toBeGreaterThanOrEqual(4); // 2 reasoning deltas + 2 message deltas
 

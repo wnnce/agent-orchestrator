@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isTransientEvent } from "../domain/events.ts";
 import type { EventRecord, SessionRoute } from "../domain/types.ts";
-import type { EventHub } from "../events/hub.ts";
+import type { SessionStream } from "./stream.ts";
 import type { Store } from "../persistence/store.ts";
 
 export type SessionRef = Pick<SessionRoute, "projectId" | "sessionId">;
@@ -16,7 +16,7 @@ export class SessionEvents {
 
   constructor(
     private readonly store: Store,
-    private readonly hub: EventHub,
+    private readonly stream: SessionStream,
   ) {}
 
   emit(
@@ -68,7 +68,7 @@ export class SessionEvents {
       schemaVersion: 1,
     };
     if (!isTransientEvent(type)) await this.store.appendEvent(record);
-    this.hub.publish(record);
+    this.stream.publish(record);
     return record;
   }
 }

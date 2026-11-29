@@ -9,7 +9,7 @@ import { ArtifactStore } from "../src/artifacts/store.ts";
 import { Logger } from "../src/observability/logger.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGlobalProjectConfig } from "../src/project/global.ts";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import { SessionEvents } from "../src/session/events.ts";
 import { NotificationHub, NotificationOutbox } from "../src/notifications/index.ts";
 
@@ -93,7 +93,7 @@ describe("global project", () => {
 describe("session execution and control", () => {
   let root: string;
   let store: MemoryStore;
-  let hub: MemoryEventHub;
+  let hub: MemorySessionStream;
   let notificationHub: NotificationHub;
   let notifications: NotificationOutbox;
   let agent: ControlledRuntime;
@@ -102,7 +102,7 @@ describe("session execution and control", () => {
   beforeEach(async () => {
     root = await mkdtemp("/tmp/session-execution-");
     store = new MemoryStore();
-    hub = new MemoryEventHub(store);
+    hub = new MemorySessionStream(store);
     const logger = new Logger({ sink: () => {} });
     notificationHub = new NotificationHub(logger);
     notifications = new NotificationOutbox(store, notificationHub, logger);
@@ -119,7 +119,7 @@ describe("session execution and control", () => {
     runtime = new ProjectRuntime({
       project,
       store,
-      eventHub: hub,
+      sessionStream: hub,
       notifications,
       agentRuntime: agent,
       workspaces: new WorkspaceManager(path.join(root, "workspaces")),

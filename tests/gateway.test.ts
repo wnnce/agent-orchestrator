@@ -227,7 +227,7 @@ describe("Gateway with Hono", () => {
     expect(unknownRes.status).toBe(404);
   });
 
-  it("streams events via text/event-stream using EventHub", async () => {
+  it("streams events via text/event-stream using SessionStream", async () => {
     const { gateway, projectManager } = createTestGateway();
     await projectManager.start();
 

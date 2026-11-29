@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ValidationError } from "../src/domain/errors.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import { Logger } from "../src/observability/logger.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import { FakeRuntime, type AgentRuntime } from "../src/runtime/runtime.ts";
@@ -34,7 +34,7 @@ function agentRuntimes(available: string[] = ["other"]) {
       return namedRuntime(type);
     },
     readOnly: false,
-    events: new SessionEvents(store, new MemoryEventHub(store)),
+    events: new SessionEvents(store, new MemorySessionStream(store)),
     logger: new Logger({ sink: () => {} }),
     toolsFor: () => ({ specs: [], call: async () => ({ ok: true, text: "" }) }),
     onEvent: async () => {},

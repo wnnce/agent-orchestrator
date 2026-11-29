@@ -29,7 +29,7 @@ It is a personal project. That shapes how changes should be made:
 ## Architecture
 
 `src/main.ts` is the composition root: it loads config and projects, creates the `Store`,
-`SessionManager`, `EventHub`, `ProjectManager`, chat channels, the application services, and the
+`SessionManager`, `SessionStream`, `ProjectManager`, chat channels, the application services, and the
 HTTP `Gateway`, and owns startup and shutdown order.
 
 ### Entry points
@@ -64,8 +64,9 @@ HTTP `Gateway`, and owns startup and shutdown order.
     turns; submit / steer / interrupt / compact / approve.
   - `AgentRuntimes`: the single place that resolves runtime, model, and reasoning effort, and binds
     or releases runtime sessions.
-  - `SessionEvents` (ordered event writes), `SessionWorkspaces`, `ScheduledJobs` (agent-scheduled
-    wake-ups), `TurnTrace`.
+  - `SessionEvents` (ordered event writes), `SessionStream` (each session's live event stream
+    with replay and cursors, read by SSE and the chat channels), `SessionWorkspaces`,
+    `ScheduledJobs` (agent-scheduled wake-ups), `TurnTrace`.
 - Dependencies point one way: lifecycle → turns → agent runtimes → events. The few reverse calls
   are explicit callbacks injected at construction. Do not introduce an event bus between parts.
 - `src/workspace/`: base repository sync and one worktree per session on branch
@@ -111,7 +112,6 @@ HTTP `Gateway`, and owns startup and shutdown order.
 
 - `src/persistence/`: the `Store` interface with `MemoryStore` and `PostgresStore` (Drizzle).
   Schema in `schema.ts`, SQL migrations in `database/migrations/`.
-- `src/events/hub.ts`: `EventHub` pub/sub and replay for SSE.
 - `src/notifications/`: one-way outbound notifications (provider registry + outbox). Keep it
   separate from two-way `channels/`.
 - `src/domain/`: shared types, canonical events, IDs, origins, and the `AppError` hierarchy.

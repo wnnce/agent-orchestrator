@@ -126,7 +126,7 @@ export class Gateway {
       createSessionsRouter({
         store: this.store,
         projects: this.projects,
-        eventHub: this.projects.eventHub,
+        sessionStream: this.projects.sessionStream,
         sessions: this.sessions,
       }),
     );

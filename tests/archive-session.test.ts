@@ -4,7 +4,7 @@ import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { ArtifactStore } from "../src/artifacts/store.ts";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import type { ProjectConfig, EventRecord } from "../src/domain/types.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -46,7 +46,7 @@ describe("Session Archive & Workspace Release (> 1 hour)", () => {
     };
 
     const store = new MemoryStore();
-    const eventHub = new MemoryEventHub(store);
+    const sessionStream = new MemorySessionStream(store);
     const workspaces = new WorkspaceManager(workspaceRoot, baseRoot);
     const artifactStore = new ArtifactStore(artifactsDir, store);
     const fakeRuntime = new FakeRuntime();
@@ -57,12 +57,12 @@ describe("Session Archive & Workspace Release (> 1 hour)", () => {
       agentRuntime: fakeRuntime,
       workspaces,
       artifacts: artifactStore,
-      eventHub,
+      sessionStream,
     });
 
     // Track emitted events
     const emittedEvents: EventRecord[] = [];
-    eventHub.subscribeAll((e) => emittedEvents.push(e));
+    sessionStream.subscribeAll((e) => emittedEvents.push(e));
 
     // 1. Create session
     const session = await runtime.sessions.create();

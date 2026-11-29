@@ -8,7 +8,7 @@ import {
 } from "../context/index.ts";
 import type { Origin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRuntimeOverride } from "../domain/types.ts";
-import { MemoryEventHub, type EventHub } from "../events/hub.ts";
+import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
 import { ProjectHooks } from "../hooks/registry.ts";
 import type { McpClientFactory } from "../mcp/index.ts";
 import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
@@ -44,7 +44,7 @@ export interface ProjectRuntimeDeps {
   readonly artifacts: ArtifactStore;
   readonly notifications?: NotificationOutbox | undefined;
   readonly logger?: Logger | undefined;
-  readonly eventHub?: EventHub | undefined;
+  readonly sessionStream?: SessionStream | undefined;
   readonly sessionManager?: SessionManager | undefined;
   /** Creates the other runtimes a session may ask for by type. */
   readonly runtimeFactory?: ((runtimeType: string) => AgentRuntime) | undefined;
@@ -135,7 +135,7 @@ export class ProjectRuntime {
       store.recordToolExecution(record),
     );
 
-    const events = new SessionEvents(store, deps.eventHub ?? new MemoryEventHub(store));
+    const events = new SessionEvents(store, deps.sessionStream ?? new MemorySessionStream(store));
     const workspaces = new SessionWorkspaces(project, deps.workspaces, logger);
     const agents = new AgentRuntimes({
       project,

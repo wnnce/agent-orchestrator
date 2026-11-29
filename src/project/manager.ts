@@ -9,7 +9,7 @@ import type { AppConfig } from "../config/config.ts";
 import path from "node:path";
 import type { Logger } from "../observability/logger.ts";
 import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
-import { MemoryEventHub, type EventHub } from "../events/hub.ts";
+import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
 import { SkillManager, type ProjectSkill } from "./skills.ts";
 import { GLOBAL_PROJECT_ID, createGlobalProjectConfig } from "./global.ts";
 import { SessionManager } from "../session/index.ts";
@@ -17,7 +17,7 @@ import { PipelineEventHub } from "../pipeline/index.ts";
 
 export class ProjectManager {
   private readonly runtimes = new Map<string, ProjectRuntime>();
-  readonly eventHub: EventHub;
+  readonly sessionStream: SessionStream;
   readonly pipelineEventHub = new PipelineEventHub();
   private readonly globalProject: ProjectConfig;
 
@@ -26,11 +26,11 @@ export class ProjectManager {
     private readonly store: Store,
     private readonly config: AppConfig,
     private readonly logger: Logger,
-    eventHub?: EventHub,
+    sessionStream?: SessionStream,
     readonly sessionManager: SessionManager = new SessionManager(store, logger),
     private readonly runtimeRegistry: RuntimeRegistry = defaultRuntimeRegistry,
   ) {
-    this.eventHub = eventHub ?? new MemoryEventHub(store, sessionManager);
+    this.sessionStream = sessionStream ?? new MemorySessionStream(store, sessionManager);
     const globalProjectsDir = path.resolve(process.cwd(), "projects");
     this.globalProject = createGlobalProjectConfig(globalProjectsDir, this.defaultRuntime);
   }
@@ -164,7 +164,7 @@ export class ProjectManager {
         this.logger,
       ),
       logger: this.logger,
-      eventHub: this.eventHub,
+      sessionStream: this.sessionStream,
       sessionManager: this.sessionManager,
       runtimeFactory: createAgentRuntime,
       pipelineEventHub: this.pipelineEventHub,

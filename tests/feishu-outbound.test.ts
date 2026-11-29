@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { FeishuClient } from "../src/channels/feishu/client.ts";
 import { buildFeishuCard, formatQuote } from "../src/channels/feishu/card.ts";
 import { FeishuSessionStreamer } from "../src/channels/feishu/streamer.ts";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import type { EventRecord } from "../src/domain/types.ts";
 
@@ -183,7 +183,7 @@ describe("FeishuClient", () => {
 describe("FeishuSessionStreamer", () => {
   it("keeps one Session subscription and renders one card per Turn", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
     const sentCards: any[] = [];
     const updatedCards: any[] = [];
     const client = new FeishuClient({
@@ -251,7 +251,7 @@ describe("FeishuSessionStreamer", () => {
 
   it("binds a new message to its own Turn when the Session already has earlier Turn events", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
     const sentCards: any[] = [];
     const updates: Array<{ messageId: string; card: any }> = [];
     const client = new FeishuClient({
@@ -318,7 +318,7 @@ describe("FeishuSessionStreamer", () => {
 
   it("streams events, filters thoughts, and updates card to green completed state", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
 
     const updatedCards: any[] = [];
     let initialSent = false;
@@ -447,7 +447,7 @@ describe("FeishuSessionStreamer", () => {
 
   it("updates stage reply (commentary) in quote block without delta typing and mounts final answer in body", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
     const updatedCards: any[] = [];
 
     const mockFetch = async (url: string | URL | Request, init?: RequestInit) => {
@@ -620,7 +620,7 @@ describe("FeishuSessionStreamer", () => {
 
   it("never drops final completed card update even when an update is currently in flight", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
     const updatedCards: any[] = [];
 
     // Mock fetch that artificially delays PATCH calls by 60ms to simulate slow network
@@ -712,7 +712,7 @@ describe("FeishuSessionStreamer", () => {
 describe("Feishu /close Command", () => {
   it("closes active session on /close and subsequent message creates fresh session", async () => {
     const store = new MemoryStore();
-    const hub = new MemoryEventHub(store);
+    const hub = new MemorySessionStream(store);
     const sentCards: any[] = [];
 
     const mockFetch = async (url: string | URL | Request, init?: RequestInit) => {
@@ -782,7 +782,7 @@ describe("Feishu /close Command", () => {
     try {
       const feishu = new FeishuChannel(
         { appId: "cli_app", appSecret: "sec_secret" },
-        { eventHub: hub, sessionManager: projectManager.sessionManager, logger },
+        { sessionStream: hub, sessionManager: projectManager.sessionManager, logger },
         client,
       );
       const { inbound } = createAppServices({

@@ -8,7 +8,7 @@ import {
 } from "../src/channels/wecom/card.ts";
 import { WeComSessionStreamer } from "../src/channels/wecom/streamer.ts";
 import type { EventRecord } from "../src/domain/types.ts";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import { Logger } from "../src/observability/logger.ts";
 
@@ -174,7 +174,7 @@ describe("WeComSessionStreamer", () => {
 
   it("enqueues turn and streams events to WeComClient.replyStream", async () => {
     const store = new MemoryStore();
-    const eventHub = new MemoryEventHub(store);
+    const sessionStream = new MemorySessionStream(store);
     const client = new WeComClient({ botId: "bot123", secret: "sec123" }, logger);
 
     const calls: Array<{ reqId: string; streamId: string; content: string; finish: boolean }> = [];
@@ -187,7 +187,7 @@ describe("WeComSessionStreamer", () => {
       calls.push({ reqId, streamId, content, finish });
     };
 
-    const streamer = new WeComSessionStreamer(eventHub, client, logger, { throttleMs: 10 });
+    const streamer = new WeComSessionStreamer(sessionStream, client, logger, { throttleMs: 10 });
     const sessionId = "sess_wecom_test_1";
 
     eventSeq = 0;
@@ -206,12 +206,12 @@ describe("WeComSessionStreamer", () => {
       streamId: "stream_turn_1",
     });
 
-    eventHub.publish(
+    sessionStream.publish(
       createMockEvent({ type: "turn.queued", sessionId, turnId: "turn_1", payload: {} }),
     );
 
     // 1. Initial tool call
-    eventHub.publish(
+    sessionStream.publish(
       createMockEvent({
         type: "item.started",
         sessionId,
@@ -227,7 +227,7 @@ describe("WeComSessionStreamer", () => {
     );
 
     // 2. Message delta
-    eventHub.publish(
+    sessionStream.publish(
       createMockEvent({
         type: "agent.message.delta",
         sessionId,
@@ -239,7 +239,7 @@ describe("WeComSessionStreamer", () => {
     );
 
     // 3. Turn completed
-    eventHub.publish(
+    sessionStream.publish(
       createMockEvent({
         type: "turn.completed",
         sessionId,
@@ -275,7 +275,7 @@ describe("WeComSessionStreamer", () => {
 
   it("binds a new message to its own Turn when the Session already has earlier Turn events", async () => {
     const store = new MemoryStore();
-    const eventHub = new MemoryEventHub(store);
+    const sessionStream = new MemorySessionStream(store);
     const client = new WeComClient({ botId: "bot123", secret: "sec123" }, logger);
     const calls: Array<{ streamId: string; content: string; finish: boolean }> = [];
     (client as any).replyStream = async (
@@ -298,7 +298,7 @@ describe("WeComSessionStreamer", () => {
       );
     }
 
-    const streamer = new WeComSessionStreamer(eventHub, client, logger, { throttleMs: 10 });
+    const streamer = new WeComSessionStreamer(sessionStream, client, logger, { throttleMs: 10 });
     streamer.ensureSession({ sessionId, chatId: "chat_123", source: "wecom" });
     streamer.enqueueTurn(sessionId, {
       chatId: "chat_123",
@@ -309,7 +309,9 @@ describe("WeComSessionStreamer", () => {
       [4, "turn.queued", {}],
       [5, "turn.completed", { finalText: "新问题的回答" }],
     ] as const) {
-      eventHub.publish(createMockEvent({ type, sessionId, turnId: "turn_new", sequence, payload }));
+      sessionStream.publish(
+        createMockEvent({ type, sessionId, turnId: "turn_new", sequence, payload }),
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
     await streamer.stop();

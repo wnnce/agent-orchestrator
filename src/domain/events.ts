@@ -411,7 +411,7 @@ export type CanonicalEventType = keyof CanonicalEventPayloadMap;
 
 /**
  * Authoritative set of high-frequency transient streaming events that should
- * only be broadcast via EventHub without being appended to persistent store tables.
+ * only be broadcast via SessionStream without being appended to persistent store tables.
  */
 export const TRANSIENT_EVENT_TYPES: ReadonlySet<string> = new Set<string>([
   "agent.message.delta",

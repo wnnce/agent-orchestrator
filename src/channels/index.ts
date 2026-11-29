@@ -1,5 +1,5 @@
 import type { AppConfig } from "../config/config.ts";
-import type { EventHub } from "../events/hub.ts";
+import type { SessionStream } from "../session/stream.ts";
 import type { Logger } from "../observability/logger.ts";
 import type { SessionManager } from "../session/index.ts";
 import { FeishuChannel } from "./feishu/channel.ts";
@@ -7,7 +7,7 @@ import type { Channel } from "./types.ts";
 import { WeComChannel } from "./wecom/channel.ts";
 
 export interface ChannelDeps {
-  readonly eventHub: EventHub;
+  readonly sessionStream: SessionStream;
   readonly sessionManager: SessionManager;
   readonly logger: Logger;
 }

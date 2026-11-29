@@ -1,5 +1,5 @@
 import type { SessionRoute } from "../../domain/types.ts";
-import type { EventHub } from "../../events/hub.ts";
+import type { SessionStream } from "../../session/stream.ts";
 import type { Logger } from "../../observability/logger.ts";
 import type { SessionManager } from "../../session/index.ts";
 import type { Channel, InboundCommand, InboundEnvelope, InboundSink } from "../types.ts";
@@ -9,7 +9,7 @@ import { FeishuSessionStreamer } from "./streamer.ts";
 import { FeishuWSAdapter } from "./ws.ts";
 
 export interface FeishuChannelDeps {
-  readonly eventHub: EventHub;
+  readonly sessionStream: SessionStream;
   readonly sessionManager: SessionManager;
   readonly logger: Logger;
 }
@@ -26,7 +26,7 @@ export class FeishuChannel implements Channel {
     private readonly deps: FeishuChannelDeps,
     private readonly client = new FeishuClient(config, deps.logger),
   ) {
-    this.streamer = new FeishuSessionStreamer(deps.eventHub, client, deps.logger);
+    this.streamer = new FeishuSessionStreamer(deps.sessionStream, client, deps.logger);
   }
 
   beforeTurn(envelope: InboundEnvelope, session: SessionRoute): () => void {

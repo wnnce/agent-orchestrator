@@ -1,4 +1,4 @@
-import type { EventHub } from "../../events/hub.ts";
+import type { SessionStream } from "../../session/stream.ts";
 import type { EventRecord } from "../../domain/types.ts";
 import type { Logger } from "../../observability/logger.ts";
 import { WeComClient } from "./client.ts";
@@ -53,7 +53,7 @@ export class WeComSessionStreamer {
   private readonly sessions = new Map<string, WeComSessionSubscription>();
 
   constructor(
-    private readonly eventHub: EventHub,
+    private readonly sessionStream: SessionStream,
     private readonly client: WeComClient,
     private readonly logger?: Logger,
     config: WeComStreamerConfig = {},
@@ -62,7 +62,7 @@ export class WeComSessionStreamer {
   }
 
   /**
-   * Starts one EventHub subscription for the whole Session. It only sees events published from
+   * Starts one SessionStream subscription for the whole Session. It only sees events published from
    * now on: replies belong to messages received by this process, so replaying history (for
    * example a previous Turn's trailing events after a restart) could only attach a reply to the
    * wrong Turn.
@@ -123,7 +123,7 @@ export class WeComSessionStreamer {
 
   private async runSession(subscription: WeComSessionSubscription): Promise<void> {
     try {
-      for await (const event of this.eventHub.stream(subscription.sessionId, {
+      for await (const event of this.sessionStream.stream(subscription.sessionId, {
         source: subscription.source,
         liveOnly: true,
         signal: subscription.controller.signal,

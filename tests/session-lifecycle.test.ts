@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from "bun:test";
 import { SessionManager } from "../src/session/manager.ts";
 import { MemoryStore, newSessionRoute } from "../src/persistence/store.ts";
-import { MemoryEventHub } from "../src/events/hub.ts";
+import { MemorySessionStream } from "../src/session/stream.ts";
 import { SessionEntity } from "../src/session/entity.ts";
 import type { SessionRoute } from "../src/domain/types.ts";
 import { Logger } from "../src/observability/logger.ts";
@@ -168,7 +168,7 @@ describe("Session Architecture & Lifecycle Management", () => {
   it("stream automatically isolates multi-turn events and prevents Turn 1 event replay in Turn 2", async () => {
     const store = new MemoryStore();
     const manager = new SessionManager(store);
-    const hub = new MemoryEventHub(store, manager);
+    const hub = new MemorySessionStream(store, manager);
 
     const sessionId = "ses_stream_isolation";
     const route: SessionRoute = {

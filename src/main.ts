@@ -11,7 +11,7 @@ import { createChannels } from "./channels/index.ts";
 import { Gateway } from "./gateway/server.ts";
 import { Logger } from "./observability/logger.ts";
 import { setupTracing } from "./observability/tracing-setup.ts";
-import { MemoryEventHub } from "./events/hub.ts";
+import { MemorySessionStream } from "./session/stream.ts";
 import { SessionManager } from "./session/index.ts";
 
 const config = await loadConfig(configPathFromArgs(process.argv.slice(2)));
@@ -29,17 +29,17 @@ let store: Store;
 if (config.databaseUrl) store = PostgresStore.fromUrl(config.databaseUrl);
 else store = new MemoryStore();
 const sessionManager = new SessionManager(store);
-const eventHub = new MemoryEventHub(store, sessionManager);
+const sessionStream = new MemorySessionStream(store, sessionManager);
 const projectManager = new ProjectManager(
   projects,
   store,
   config,
   logger,
-  eventHub,
+  sessionStream,
   sessionManager,
 );
 await projectManager.start();
-const channels = createChannels(config, { eventHub, sessionManager, logger });
+const channels = createChannels(config, { sessionStream, sessionManager, logger });
 const { sessions, inbound } = createAppServices({
   config,
   store,
