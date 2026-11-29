@@ -174,6 +174,13 @@ running instance, make sure no turn is still in progress. Run the service as the
 runtime credentials (`~/.codex`, `~/.claude`, ...) and SSH keys, or sessions silently lose
 authentication. Report which checks were done live and which were only covered by tests.
 
+Before attempting browser-based UI verification for `web/` changes, check what is already available
+in the environment (for example `obscura` — pass `--allow-private-network` when checking
+`localhost` — or an already-installed browser). On a headless Linux server or container where none
+is available, skip browser UI verification: never install or download Chromium, Chrome, Playwright,
+Puppeteer, or other headless browser dependencies just to verify UI changes. Rely on
+`cd web && bun run check` and report that browser verification was skipped.
+
 ## Code Style
 
 - TypeScript with the strict compiler settings in `tsconfig.json` (`noUncheckedIndexedAccess`,

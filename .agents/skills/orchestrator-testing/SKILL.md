@@ -97,8 +97,11 @@ Go through the list that matches the change:
   overwrite unrelated columns; pagination and filters match between the two stores.
 - **HTTP**: status codes and error codes for not-found, validation, and auth; response shape matches
   the OpenAPI contract; public routes (`/hooks/...`) do not leak internals on errors.
-- **Web**: pure logic (parsers, routing, formatting) gets a unit test in `web/src`; UI behavior is
-  verified by running the app when it matters.
+- **Web**: pure logic (parsers, routing, formatting) gets a unit test in `web/src`; verify UI
+  behavior in a browser only when a tool is already available (e.g. `obscura` with
+  `--allow-private-network`, or an installed browser). On headless Linux servers or containers
+  without one, skip browser verification — never install Chromium, Playwright, Puppeteer, or other
+  browser dependencies — and note that it was skipped.
 
 ## Running tests
 
