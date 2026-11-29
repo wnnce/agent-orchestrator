@@ -286,11 +286,11 @@ describe("FeishuSessionStreamer", () => {
       createdAt: new Date().toISOString(),
       schemaVersion: 1,
     });
-    // A Turn that finished before the process restarted, including its trailing notification.
+    // A Turn that finished before the process restarted, followed by another event of its session.
     for (const item of [
       event(1, "turn-old", "turn.queued"),
       event(2, "turn-old", "turn.failed"),
-      event(3, "turn-old", "notification.queued", { kind: "failed" }),
+      event(3, "turn-old", "session.renamed", { title: "Old work" }),
     ]) {
       await store.appendEvent(item);
     }

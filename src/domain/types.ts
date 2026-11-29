@@ -128,7 +128,6 @@ export interface ProjectConfig {
   repository?: RepositoryConfig;
   credentials?: Record<string, string>;
   notifications?: NotificationConfig[];
-  notifyOnTurnCompleted?: boolean | undefined;
 }
 
 export interface NotificationConfig {

@@ -415,7 +415,7 @@ export function reconstructMessagesFromEvents(events: RuntimeEvent[]): {
       }
       applyEventToAssistantMessage(asst, evt);
     }
-    // Meta events (session.*, mcpServer.*, notification.*) do not generate chat messages
+    // Meta events (session.*, mcpServer.*) do not generate chat messages
   }
 
   const last = messages[messages.length - 1];

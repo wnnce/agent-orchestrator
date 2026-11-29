@@ -81,7 +81,6 @@ export const pipelineSummaryWithVersionsSchema = z
     currentTopologyHash: z.string(),
     nodes: z.array(pipelineNodeSnapshotSchema).readonly(),
     entryInputSchema: z.record(z.string(), z.unknown()).optional(),
-    notifyOn: z.array(pipelineRunStatusSchema).readonly(),
     activeVersions: z
       .array(
         z.object({

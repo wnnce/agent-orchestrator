@@ -176,7 +176,6 @@ export const projectConfigSchema = z
       repository: repositoryConfigSchema.optional(),
       credentials: z.record(z.string(), z.string()).optional(),
       notifications: z.array(notificationConfigSchema).optional(),
-      notifyOnTurnCompleted: z.boolean().optional(),
     }),
   )
   .superRefine((project, ctx) => {

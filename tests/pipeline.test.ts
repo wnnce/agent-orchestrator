@@ -938,7 +938,6 @@ export default definePipeline({
         project: env.project,
         store: env.store.pipelines,
         workspaces: env.workspaces,
-        notifications: env.projectRuntime["notifications"],
         createContext: (origin, options) => env.projectRuntime.createContext(origin, options),
         events: env.eventBus,
         logger: new Logger({ level: "error" }),

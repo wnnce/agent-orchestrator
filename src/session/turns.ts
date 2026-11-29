@@ -8,7 +8,6 @@ import {
   ValidationError,
 } from "../domain/errors.ts";
 import type { EventRecord, ProjectConfig, SessionRoute, TurnRecord } from "../domain/types.ts";
-import type { NotificationOutbox } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import {
   captureTraceContext,
@@ -45,7 +44,6 @@ export interface SessionTurnsDeps {
   readonly workspaces: SessionWorkspaces;
   readonly events: SessionEvents;
   readonly artifacts: ArtifactStore;
-  readonly notifications: NotificationOutbox;
   readonly logger: Logger;
   /** How many turns a session may have waiting; 64 by default. */
   readonly queueLimit?: number | undefined;
@@ -522,7 +520,6 @@ export class SessionTurns {
         ...(error ? { error } : {}),
       });
       await entity.notifyTurnCompleted(active.turn.id, status);
-      await this.notifyFinished(entity, active.turn.id, status);
       finished = {
         session: route,
         turnId: active.turn.id,
@@ -536,30 +533,6 @@ export class SessionTurns {
       active.resolve();
     }
     if (finished && !this.stopping) this.deps.onTurnFinished?.(finished);
-  }
-
-  /** Sends the project's turn notification, when the project asks for one. */
-  private async notifyFinished(
-    entity: SessionEntity,
-    turnId: string,
-    status: TurnOutcome,
-  ): Promise<void> {
-    const { project, events, notifications } = this.deps;
-    if (!project.notifyOnTurnCompleted) return;
-    await notifications.queue(
-      entity.projectId,
-      { kind: "session", id: entity.id },
-      project.notifications,
-      {
-        title: `Turn ${status}`,
-        text: `Session ${entity.id} finished with status ${status}.`,
-        metadata: { projectId: project.id, sessionId: entity.id, turnId },
-      },
-    );
-    await events.emit(entity.toRoute(), "notification.queued", "notification", {
-      kind: status,
-      turnId,
-    });
   }
 
   private async finishQueued(route: SessionRoute, turn: TurnRecord): Promise<void> {

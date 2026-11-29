@@ -73,7 +73,6 @@ export interface PipelineBlueprint {
   readonly name: string;
   readonly description?: string | undefined;
   readonly enabled?: boolean | undefined;
-  readonly notifyOn?: readonly PipelineRunStatus[] | undefined;
   readonly nodes: readonly PipelineNodeSpec[];
 }
 
@@ -82,7 +81,6 @@ export interface DefinePipelineConfig {
   readonly name: string;
   readonly description?: string | undefined;
   readonly enabled?: boolean | undefined;
-  readonly notifyOn?: readonly PipelineRunStatus[] | undefined;
   readonly nodes: readonly PipelineNodeSpec[];
 }
 

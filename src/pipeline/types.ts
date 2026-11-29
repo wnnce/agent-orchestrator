@@ -75,7 +75,6 @@ export interface PipelineDefinition {
   readonly name: string;
   readonly description?: string | undefined;
   readonly enabled: boolean;
-  readonly notifyOn: readonly PipelineRunStatus[];
   readonly nodes: readonly PipelineNodeConfig[];
   readonly filePath: string;
   readonly topologyHash: string;
@@ -558,7 +557,6 @@ export interface PipelineSummaryWithVersions {
   readonly nodes: readonly PipelineNodeSnapshot[];
   /** Live JSON Schema of the entry node's declared `input` contract, if any. */
   readonly entryInputSchema?: Record<string, unknown> | undefined;
-  readonly notifyOn: readonly PipelineRunStatus[];
   readonly activeVersions: readonly {
     readonly version: number;
     readonly activeRunCount: number;

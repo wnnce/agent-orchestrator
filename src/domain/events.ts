@@ -301,22 +301,6 @@ export interface ArtifactCreatedPayload {
   readonly metadata?: Record<string, unknown> | undefined;
 }
 
-export interface NotificationQueuedPayload {
-  readonly deliveryId: string;
-  readonly kind: string;
-  readonly title: string;
-  readonly turnId?: string | undefined;
-  readonly metadata?: Record<string, unknown> | undefined;
-}
-
-export interface NotificationSentPayload {
-  readonly deliveryId: string;
-  readonly status: "sent" | "partial" | "failed";
-  readonly sent: number;
-  readonly failed: number;
-  readonly metadata?: Record<string, unknown> | undefined;
-}
-
 export interface CompactionStartedPayload {
   readonly metadata?: Record<string, unknown> | undefined;
 }
@@ -397,8 +381,6 @@ export interface CanonicalEventPayloadMap {
 
   // 7. Artifacts & Notifications
   "artifact.created": ArtifactCreatedPayload;
-  "notification.queued": NotificationQueuedPayload;
-  "notification.sent": NotificationSentPayload;
   "compaction.started": CompactionStartedPayload;
   "compaction.completed": CompactionCompletedPayload;
 

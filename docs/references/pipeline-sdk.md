@@ -16,14 +16,14 @@ Import the authoring primitives from `src/pipeline/index.ts`:
 import { definePipeline, defineHandler, node, z } from "../../../src/pipeline/index.ts";
 ```
 
-| Export | Purpose |
-| --- | --- |
-| `definePipeline(config)` | Declares a pipeline blueprint (`id`, `name`, `description`, `enabled`, `notifyOn`, `nodes`). |
-| `defineHandler({ input?, run })` | Declares a reusable, strongly-typed external handler for `node.code`. |
-| `node.agent(config)` | AI Agent stage backed by a dedicated session and prompt template. |
-| `node.code(config)` | Deterministic TypeScript stage supporting durable `ctx.step` and zero-token `ctx.waitUntil`. |
-| `node.human(config)` | Human review/approval gate (`waiting_confirmation`). |
-| `node.end(config)` | Terminal stage (must be the final node in `nodes`). |
+| Export                           | Purpose                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `definePipeline(config)`         | Declares a pipeline blueprint (`id`, `name`, `description`, `enabled`, `nodes`). Other fields are rejected. Pipelines send no notifications themselves; react to their runs with a [listener](listeners.md). |
+| `defineHandler({ input?, run })` | Declares a reusable, strongly-typed external handler for `node.code`.                                                                                                                                        |
+| `node.agent(config)`             | AI Agent stage backed by a dedicated session and prompt template.                                                                                                                                            |
+| `node.code(config)`              | Deterministic TypeScript stage supporting durable `ctx.step` and zero-token `ctx.waitUntil`.                                                                                                                 |
+| `node.human(config)`             | Human review/approval gate (`waiting_confirmation`).                                                                                                                                                         |
+| `node.end(config)`               | Terminal stage (must be the final node in `nodes`).                                                                                                                                                          |
 
 ## 2. Node Data Contract (`data`) vs Free-Form `metadata`
 
@@ -96,7 +96,7 @@ node.code({
       metadata: { previewUrl: url },
     };
   },
-})
+});
 ```
 
 ### External Reusable Handler (`defineHandler`)
@@ -137,7 +137,7 @@ node.code({
   handler: prWatchHandler,
   allowPrev: true,
   prevTargets: ["implement"],
-})
+});
 ```
 
 > [!NOTE]
@@ -147,17 +147,17 @@ node.code({
 
 `ctx` is the project context acting as this node run (see [design 16](../designs/16-project-context-and-tools/README.md)), plus what belongs to the node:
 
-| Member | Purpose |
-| --- | --- |
-| `ctx.data`, `ctx.metadata`, `ctx.rework` | The node's typed input, free-form metadata, and the rejection that caused this attempt |
-| `ctx.run` (`id`, `pipelineId`, `branchName`), `ctx.node` (`id`, `runId`, `attempt`) | Where the handler runs |
-| `ctx.workspace` | The run's Git worktree |
-| `ctx.step(key, fn)`, `ctx.waitUntil(key, options, check)` | Durable steps and zero-token waits |
-| `ctx.history.context()`, `ctx.history.list(filter)`, `ctx.history.get(query)` | Read the run's overview and recorded actions |
-| `ctx.project` (`id`, `dir`, `env`, `vars`), `ctx.logger`, `ctx.signal` | Project configuration, a logger whose lines are kept with the node run, cancellation |
-| `ctx.notify`, `ctx.artifacts.create`, `ctx.mcp.call` / `ctx.mcp.list` | Notifications, artifacts and MCP tools, attributed to this node run |
-| `ctx.sessions.start`, `ctx.pipelines.start` / `find` / `signal` | Start agent sessions and other pipeline runs (created by `pipeline:<runId>`) |
-| `ctx.render(template, extra?)` | Render a template with the same variables as agent prompts (`project`, `vars`, `now`, `data`, `metadata`, `pipeline`) |
+| Member                                                                              | Purpose                                                                                                               |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ctx.data`, `ctx.metadata`, `ctx.rework`                                            | The node's typed input, free-form metadata, and the rejection that caused this attempt                                |
+| `ctx.run` (`id`, `pipelineId`, `branchName`), `ctx.node` (`id`, `runId`, `attempt`) | Where the handler runs                                                                                                |
+| `ctx.workspace`                                                                     | The run's Git worktree                                                                                                |
+| `ctx.step(key, fn)`, `ctx.waitUntil(key, options, check)`                           | Durable steps and zero-token waits                                                                                    |
+| `ctx.history.context()`, `ctx.history.list(filter)`, `ctx.history.get(query)`       | Read the run's overview and recorded actions                                                                          |
+| `ctx.project` (`id`, `dir`, `env`, `vars`), `ctx.logger`, `ctx.signal`              | Project configuration, a logger whose lines are kept with the node run, cancellation                                  |
+| `ctx.notify`, `ctx.artifacts.create`, `ctx.mcp.call` / `ctx.mcp.list`               | Notifications, artifacts and MCP tools, attributed to this node run                                                   |
+| `ctx.sessions.start`, `ctx.pipelines.start` / `find` / `signal`                     | Start agent sessions and other pipeline runs (created by `pipeline:<runId>`)                                          |
+| `ctx.render(template, extra?)`                                                      | Render a template with the same variables as agent prompts (`project`, `vars`, `now`, `data`, `metadata`, `pipeline`) |
 
 ## 6. Rework (`pipeline_prev` / `rejectRun`) Data Inheritance
 
@@ -181,7 +181,6 @@ export default definePipeline({
   id: "feature-delivery",
   name: "Feature Delivery",
   enabled: true,
-  notifyOn: ["failed", "completed"],
   nodes: [
     node.agent({
       id: "design",
@@ -235,4 +234,3 @@ Two built-in tools are offered to conversation and task sessions (and intentiona
 
 - **`list_project_pipelines({ includeDisabled? })`**: Lists pipelines configured for the current project along with their stages and `entryInputSchema` (JSON Schema of `nodes[0].input`).
 - **`dispatch_pipeline_run({ pipelineId, title, description?, externalKey?, externalUrl?, data?, metadata? })`**: Starts a new run (idempotent on `externalKey`), validates `data` against `nodes[0].input`, and records `createdBy` as `session:<sessionId>` (the session that called the tool).
-

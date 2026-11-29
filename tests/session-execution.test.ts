@@ -14,6 +14,7 @@ import { SessionEvents } from "../src/session/events.ts";
 import { NotificationHub, NotificationOutbox } from "../src/notifications/index.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import type { DomainEvent } from "../src/events/index.ts";
+import { defineListener, toLoadedListener, turnFailureAlerts } from "../src/listeners/index.ts";
 
 class ControlledRuntime extends FakeRuntime {
   starts: Array<{ context: RuntimeContext; session: string; id: string; input: string }> = [];
@@ -196,77 +197,49 @@ describe("session execution and control", () => {
     await runtime.turns.waitForIdle(sessionId);
     expect((await store.getTurn(second.id))?.status).toBe("completed");
   });
-  test("turn completion retains the notification event and project metadata", async () => {
-    runtime.project.notifyOnTurnCompleted = true;
-    runtime.project.notifications = [{ type: "log", name: "completion" }];
-    const turn = await runtime.turns.submit(sessionId, "finish with notification");
-    await agent.started(1);
-    await agent.finish(0);
-    await runtime.turns.waitForIdle(sessionId);
-    const queued = (await runtime.sessions.events(sessionId)).find(
-      (event) => event.type === "notification.queued",
-    );
-    expect(queued?.turnId).toBe(turn.id);
-    const deliveries = await store.listNotificationDeliveries();
-    expect(deliveries).toHaveLength(1);
-    expect(deliveries[0]?.message.metadata).toEqual({
-      projectId: "execution",
-      sessionId,
-      turnId: turn.id,
-    });
-  });
-  test("no notification event is recorded when the project does not notify", async () => {
+  test("turns send no notifications of their own", async () => {
+    runtime.project.notifications = [{ type: "log", name: "alerts" }];
     await runtime.turns.submit(sessionId, "finish quietly");
     await agent.started(1);
     await agent.finish(0);
     await runtime.turns.waitForIdle(sessionId);
     const types = (await runtime.sessions.events(sessionId)).map((event) => event.type);
     expect(types).toContain("turn.completed");
-    expect(types).not.toContain("notification.queued");
+    expect(types.some((type) => type.startsWith("notification."))).toBe(false);
     expect(await store.listNotificationDeliveries()).toHaveLength(0);
   });
-  test("shutdown drains the failed turn notification after scheduled jobs stop", async () => {
-    runtime.project.notifyOnTurnCompleted = true;
-    runtime.project.notifications = [{ type: "log", name: "completion" }];
+  test("a listener's notification about a turn that shutdown failed is still delivered", async () => {
+    runtime.project.notifications = [{ type: "log", name: "alerts" }];
+    runtime.listeners.add(toLoadedListener(turnFailureAlerts(), "/virtual/turn-alerts.ts"));
     const turn = await runtime.turns.submit(sessionId, "keep running until shutdown");
     await agent.started(1);
 
-    let jobsStopped = false;
-    const stopJobs = runtime.scheduledJobs.stop.bind(runtime.scheduledJobs);
-    const stop = spyOn(runtime.scheduledJobs, "stop").mockImplementation(async () => {
-      await stopJobs();
-      jobsStopped = true;
-    });
-    const drainEntries: Array<{ jobsStopped: boolean; notificationQueued: boolean }> = [];
-    const drainOutbox = notifications.drain.bind(notifications);
-    const drain = spyOn(notifications, "drain").mockImplementation(async () => {
-      const jobsStoppedAtEntry = jobsStopped;
-      const events = await store.listEvents(sessionId);
-      drainEntries.push({
-        jobsStopped: jobsStoppedAtEntry,
-        notificationQueued: events.some(
-          (event) => event.type === "notification.queued" && event.turnId === turn.id,
-        ),
-      });
-      await drainOutbox();
-    });
-    try {
-      await runtime.stop();
-      expect(drainEntries).toEqual([{ jobsStopped: true, notificationQueued: true }]);
-      expect((await store.getTurn(turn.id))?.status).toBe("failed");
-      expect(await store.listNotificationDeliveries()).toMatchObject([
-        { status: "sent", message: { metadata: { turnId: turn.id } } },
-      ]);
-    } finally {
-      drain.mockRestore();
-      stop.mockRestore();
-    }
+    await runtime.stop();
+    expect((await store.getTurn(turn.id))?.status).toBe("failed");
+    expect(await store.listNotificationDeliveries()).toMatchObject([
+      { status: "sent", message: { metadata: { turnId: turn.id } } },
+    ]);
   });
-  test("shutdown waits for pending notifications before returning a turn settlement error", async () => {
+  test("shutdown still drains listener notifications when settling a turn fails", async () => {
     const delivery = Promise.withResolvers<void>();
     notificationHub.register({ type: "log", send: () => delivery.promise });
-    runtime.project.notifyOnTurnCompleted = true;
-    runtime.project.notifications = [{ type: "log", name: "completion" }];
+    runtime.project.notifications = [{ type: "log", name: "alerts" }];
+    runtime.listeners.add(
+      toLoadedListener(
+        defineListener({
+          name: "Finished turns",
+          on: "turn.finished",
+          where: { status: "completed" },
+          handle: (event, ctx) =>
+            ctx.notify({
+              title: "Turn completed",
+              text: event.data.turnId,
+              metadata: { turnId: event.data.turnId },
+            }),
+        }),
+        "/virtual/finished.ts",
+      ),
+    );
     const completed = await runtime.turns.submit(sessionId, "finish before shutdown");
     await agent.started(1);
     await agent.finish(0);

@@ -5,7 +5,6 @@ import type { PipelineOrigin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
 import type { ContextOptions, ScopedContext } from "../context/index.ts";
 import { readEventCause, type EventPublisher, type PipelineRunView } from "../events/index.ts";
-import type { NotificationOutbox } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import { activeTraceparent, detached, linksTo, withSpan } from "../observability/tracing.ts";
 import type { PipelineStore } from "../persistence/types.ts";
@@ -77,8 +76,6 @@ export interface PipelineEngineDeps {
   readonly project: ProjectConfig;
   readonly store: PipelineStore;
   readonly workspaces: WorkspaceManager;
-  /** Sends the run's own notifications (completion, failure). */
-  readonly notifications: NotificationOutbox;
   /** Where the run and node events are published. */
   readonly events: EventPublisher;
   readonly logger: Logger;
@@ -231,7 +228,6 @@ export class PipelineEngine {
         ...(def.nodes[0]?.inputJsonSchema
           ? { entryInputSchema: def.nodes[0].inputJsonSchema }
           : {}),
-        notifyOn: def.notifyOn,
         activeVersions: revisions
           .filter((rev) => rev.version === currentVersion || countsByVersion.has(rev.version))
           .map((rev) => ({
@@ -302,7 +298,6 @@ export class PipelineEngine {
       throw error;
     }
     this.publishRunChanged(run);
-    await this.notifyStatus(run);
     this.scheduler.refresh();
     return { created: true, run };
   }
@@ -597,9 +592,6 @@ export class PipelineEngine {
 
       if (result.record) this.publishNodeFinished(result.run, result.record);
       this.publishRunChanged(result.run, state.run.status);
-      if (result.record || result.run.status !== state.run.status) {
-        await this.notifyStatus(result.run);
-      }
       const run = await this.runEffects(state, result.run, transition.effects);
       if (changesSchedule(transition)) this.scheduler.refresh();
       return run;
@@ -1021,44 +1013,6 @@ export class PipelineEngine {
         ...(metadata ? { metadata } : {}),
       },
     });
-  }
-
-  private async notifyStatus(run: PipelineRunRecord): Promise<void> {
-    const def = this.definitions.get(run.pipelineId);
-    if (!def?.notifyOn.includes(run.status)) return;
-    const detail = run.statusSummary ? `: ${run.statusSummary}` : "";
-    const text =
-      run.status === "completed"
-        ? `Pipeline "${def.name}" completed: ${run.title}`
-        : run.status === "cancelled"
-          ? `Pipeline run "${run.title}" was cancelled${detail}`
-          : `Pipeline "${def.name}" is ${run.status} at "${run.currentNodeId}"${detail}`;
-    try {
-      await this.deps.notifications.queue(
-        run.projectId,
-        undefined,
-        this.deps.project.notifications,
-        {
-          title: `[Pipeline: ${def.name}] ${run.title}`,
-          text,
-          level:
-            run.status === "failed" ? "error" : run.status === "completed" ? "success" : "info",
-          metadata: {
-            projectId: run.projectId,
-            pipelineId: run.pipelineId,
-            runId: run.runId,
-            nodeId: run.currentNodeId,
-            status: run.status,
-          },
-        },
-      );
-    } catch (error) {
-      this.deps.logger.warn("failed to enqueue pipeline notification", {
-        projectId: run.projectId,
-        runId: run.runId,
-        error: (error as Error).message,
-      });
-    }
   }
 }
 

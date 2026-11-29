@@ -15,8 +15,7 @@ const RUN_STATUS_LEVELS: Partial<Record<PipelineRunStatus, "error" | "success" |
 };
 
 /**
- * Notifies when a pipeline run enters one of `statuses`, once per change: what `notifyOn` used
- * to do, as a listener.
+ * Notifies when a pipeline run enters one of `statuses`, once per change.
  *
  * ```ts
  * // projects/<id>/listeners/pipeline-alerts.ts

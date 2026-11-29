@@ -255,7 +255,7 @@ test("session lifecycle events (session.started, etc.) do NOT create fake assist
     },
     {
       sequence: 2,
-      type: "notification.queued",
+      type: "session.renamed",
       payload: { title: "Ready" },
     },
   ];

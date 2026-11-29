@@ -287,6 +287,28 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
     ).rejects.toThrow("undeclared data fields");
   });
 
+  it("rejects fields definePipeline does not take, such as the removed notifyOn", async () => {
+    const projectDir = await makeTempDir("ao-pipe-fields-");
+    const stale = {
+      ...definePipeline({
+        id: "stale",
+        name: "Stale",
+        nodes: [
+          node.agent({ id: "design", name: "Design", prompt: "Design it" }),
+          node.end({ id: "done", name: "Done" }),
+        ],
+      }),
+      notifyOn: ["failed"],
+    };
+    await expect(
+      compilePipelineBlueprint(stale, {
+        projectId: "p1",
+        projectDir,
+        filePath: path.join(projectDir, "pipelines", "stale.ts"),
+      }),
+    ).rejects.toThrow('Pipeline "stale" has unknown fields: notifyOn');
+  });
+
   it("keeps topologyHash stable when only a node's `input` schema changes (live contract)", async () => {
     const projectDir = await makeTempDir("ao-pipe-hash-");
     const opts = {

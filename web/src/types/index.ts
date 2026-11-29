@@ -509,7 +509,6 @@ export interface PipelineSummaryWithVersions {
   currentTopologyHash: string;
   nodes: PipelineNodeSnapshot[];
   entryInputSchema?: Record<string, unknown>;
-  notifyOn: PipelineRunStatus[];
   activeVersions: PipelineVersionSummary[];
 }
 

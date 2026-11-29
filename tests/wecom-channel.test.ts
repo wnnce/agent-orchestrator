@@ -287,11 +287,11 @@ describe("WeComSessionStreamer", () => {
       calls.push({ streamId, content, finish });
     };
     const sessionId = "sess_wecom_restart";
-    // A Turn that finished before the process restarted, including its trailing notification.
+    // A Turn that finished before the process restarted, followed by another event of its session.
     for (const [sequence, type] of [
       [1, "turn.queued"],
       [2, "turn.failed"],
-      [3, "notification.queued"],
+      [3, "session.renamed"],
     ] as const) {
       await store.appendEvent(
         createMockEvent({ type, sessionId, turnId: "turn_old", sequence, payload: {} }),

@@ -23,16 +23,6 @@ import type {
 
 const IDENTIFIER_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/;
 
-const notifyStatusSchema = z.enum([
-  "queued",
-  "running",
-  "waiting",
-  "waiting_confirmation",
-  "failed",
-  "completed",
-  "cancelled",
-]);
-
 const nodeRuntimeSchema = z
   .object({
     type: z.string().trim().min(1).optional(),
@@ -41,11 +31,15 @@ const nodeRuntimeSchema = z
   })
   .strict();
 
-const DEFAULT_NOTIFY_ON: readonly PipelineRunStatus[] = [
-  "waiting_confirmation",
-  "failed",
-  "completed",
-];
+/** The fields `definePipeline` takes; anything else is a mistake worth reporting. */
+const BLUEPRINT_FIELDS: ReadonlySet<string> = new Set([
+  "__brand",
+  "id",
+  "name",
+  "description",
+  "enabled",
+  "nodes",
+]);
 
 /** The fields of each node that a run is bound to; see `PipelineNodeSnapshot`. */
 export function toNodesSnapshot(nodes: readonly PipelineNodeConfig[]): PipelineNodeSnapshot[] {
@@ -170,13 +164,12 @@ export async function compilePipelineBlueprint(
     throw new Error(`Pipeline "${pipelineId}" must contain at least 2 nodes`);
   }
 
-  let notifyOn: readonly PipelineRunStatus[] = DEFAULT_NOTIFY_ON;
-  if (blueprint.notifyOn !== undefined) {
-    const parsedNotify = z.array(notifyStatusSchema).safeParse(blueprint.notifyOn);
-    if (!parsedNotify.success) {
-      throw new Error(`Pipeline "${pipelineId}" has invalid notifyOn statuses`);
-    }
-    notifyOn = parsedNotify.data;
+  const unknownFields = Object.keys(blueprint).filter((key) => !BLUEPRINT_FIELDS.has(key));
+  if (unknownFields.length > 0) {
+    throw new Error(
+      `Pipeline "${pipelineId}" has unknown fields: ${unknownFields.join(", ")} ` +
+        `(allowed: ${[...BLUEPRINT_FIELDS].filter((key) => key !== "__brand").join(", ")})`,
+    );
   }
 
   const rawNodes = blueprint.nodes;
@@ -366,7 +359,6 @@ export async function compilePipelineBlueprint(
     name,
     ...(blueprint.description !== undefined ? { description: blueprint.description } : {}),
     enabled: blueprint.enabled ?? true,
-    notifyOn,
     nodes,
     filePath: path.resolve(filePath),
     topologyHash,
