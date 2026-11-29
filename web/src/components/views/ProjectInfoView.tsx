@@ -16,6 +16,7 @@ import {
   ListTodo,
   Loader2,
   MessageSquare,
+  Radio,
   RotateCw,
   ShieldCheck,
   Sparkles,
@@ -143,6 +144,13 @@ export function ProjectInfoView() {
     staleTime: 60_000,
   });
 
+  const listenersQuery = useQuery({
+    queryKey: queryKeys.projectListeners(activeProjectId),
+    queryFn: () => projectsApi.listListeners(activeProjectId),
+    enabled: Boolean(activeProjectId),
+    staleTime: 15_000,
+  });
+
   // Subscribe to project pipeline SSE to refresh live overview promptly on stage transitions
   useEffect(() => {
     if (!activeProjectId) return;
@@ -211,6 +219,8 @@ export function ProjectInfoView() {
   const loadingTools = toolsQuery.isPending;
   const hooks = hooksQuery.data ?? [];
   const loadingHooks = hooksQuery.isPending;
+  const listeners = listenersQuery.data ?? [];
+  const loadingListeners = listenersQuery.isPending;
 
   const toggleToolParams = (toolName: string) => {
     setExpandedTools((prev) => ({ ...prev, [toolName]: !prev[toolName] }));
@@ -1072,6 +1082,87 @@ export function ProjectInfoView() {
                     {hook.description && (
                       <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                         {hook.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Loaded Listeners */}
+          <section className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden flex flex-col">
+            <div className="px-4 py-2.5 bg-[var(--bg-table-header)] border-b border-[var(--border-default)] flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[var(--text-primary)] uppercase tracking-wider font-mono">
+                Loaded Listeners ({listeners.length})
+              </span>
+              <span className="text-[10.5px] text-[var(--text-muted)] font-mono">listeners/*</span>
+            </div>
+
+            {loadingListeners ? (
+              <div className="p-6 text-center text-xs text-[var(--text-muted)] font-mono">
+                Scanning project listeners...
+              </div>
+            ) : listeners.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[var(--text-muted)] font-mono">
+                No event listeners detected in this project's listeners/ directory.
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)] max-h-[340px] overflow-y-auto">
+                {listeners.map((listener) => (
+                  <div
+                    key={listener.id}
+                    className="px-4 py-3 hover:bg-[var(--bg-surface-hover)] transition-colors space-y-1.5"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Radio className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                      <span className="font-semibold text-xs text-[var(--text-primary)] truncate">
+                        {listener.name}
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0 rounded-[var(--radius-xs)] bg-[var(--bg-surface-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] shrink-0">
+                        {listener.id}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {listener.on.map((type) => (
+                        <span
+                          key={type}
+                          className="inline-flex items-center px-2 py-0.5 rounded-[var(--radius-xs)] font-mono text-[11px] bg-[var(--bg-canvas)] border border-[var(--border-default)] text-[var(--text-primary)]"
+                        >
+                          {type}
+                        </span>
+                      ))}
+                      {listener.where &&
+                        Object.entries(listener.where).map(([key, value]) => (
+                          <span
+                            key={key}
+                            className="inline-flex items-center px-2 py-0.5 rounded-[var(--radius-xs)] font-mono text-[11px] text-[var(--text-muted)]"
+                          >
+                            {key}={Array.isArray(value) ? value.join("|") : value}
+                          </span>
+                        ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[var(--text-muted)]">
+                      <span>delivered {listener.stats.delivered}</span>
+                      <span className={listener.stats.failed > 0 ? "text-red-500" : undefined}>
+                        failed {listener.stats.failed}
+                      </span>
+                      <span className={listener.stats.dropped > 0 ? "text-amber-500" : undefined}>
+                        dropped {listener.stats.dropped}
+                      </span>
+                      <span>skipped {listener.stats.skipped}</span>
+                    </div>
+
+                    {listener.stats.lastError && (
+                      <p className="text-xs text-red-500 font-mono break-all">
+                        {listener.stats.lastError.message}
+                      </p>
+                    )}
+                    {listener.description && (
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        {listener.description}
                       </p>
                     )}
                   </div>

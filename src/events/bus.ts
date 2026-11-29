@@ -10,8 +10,16 @@ import {
 } from "./types.ts";
 
 /** Fields an event can be selected by, without a function. */
-export type EventWhereKey =
-  "pipelineId" | "runId" | "nodeId" | "status" | "action" | "source" | "taskId";
+export const EVENT_WHERE_KEYS = [
+  "pipelineId",
+  "runId",
+  "nodeId",
+  "status",
+  "action",
+  "source",
+  "taskId",
+] as const;
+export type EventWhereKey = (typeof EVENT_WHERE_KEYS)[number];
 
 /** Each listed field must equal the value, or one of the values. */
 export type EventWhere = Readonly<Partial<Record<EventWhereKey, string | readonly string[]>>>;

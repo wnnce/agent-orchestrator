@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { ORIGIN_KINDS } from "../../domain/origin.ts";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
 import {
   badRequestResponse,
@@ -127,7 +128,7 @@ export const artifactRecordSchema = z
   .object({
     id: z.string(),
     projectId: z.string(),
-    originKind: z.enum(["session", "task", "pipeline", "hook"]),
+    originKind: z.enum(ORIGIN_KINDS),
     originId: z.string(),
     turnId: z.string().optional(),
     kind: z.string(),

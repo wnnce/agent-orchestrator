@@ -31,6 +31,23 @@ export interface ProjectHook {
   path: string;
 }
 
+export interface ProjectListener {
+  id: string;
+  name: string;
+  description?: string;
+  /** The domain event types it handles. */
+  on: string[];
+  where?: Record<string, string | string[]>;
+  stats: {
+    delivered: number;
+    failed: number;
+    dropped: number;
+    skipped: number;
+    lastDeliveredAt?: string;
+    lastError?: { message: string; at: string };
+  };
+}
+
 export interface RuntimeModelOption {
   id: string;
   displayName: string;
@@ -337,7 +354,7 @@ export interface RuntimeEvent {
 export interface ArtifactRecord {
   id: string;
   /** Who created it: a session, task execution, pipeline node run or hook delivery. */
-  originKind: "session" | "task" | "pipeline" | "hook";
+  originKind: "session" | "task" | "pipeline" | "hook" | "listener";
   originId: string;
   projectId?: string;
   turnId?: string;

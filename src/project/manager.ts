@@ -53,6 +53,11 @@ export class ProjectManager {
     const baseRoot = `${this.config.dataDir}/bases`;
     const workspaces = new WorkspaceManager(workspaceRoot, baseRoot, undefined, this.logger);
 
+    // Global listeners first, so they also see the events of the projects starting up.
+    const globalDir = this.globalProject.projectDir;
+    if (globalDir)
+      await this.get(GLOBAL_PROJECT_ID).listeners.load(path.join(globalDir, ".listeners"));
+
     for (const project of this.projects) {
       try {
         await workspaces.syncBase(project);
@@ -77,7 +82,12 @@ export class ProjectManager {
     });
   }
   async stop(): Promise<void> {
-    await Promise.all([...this.runtimes.values()].map((runtime) => runtime.stop()));
+    // The global runtime goes last, so global listeners still get the other projects' events.
+    const global = this.runtimes.get(GLOBAL_PROJECT_ID);
+    await Promise.all(
+      [...this.runtimes.values()].filter((r) => r !== global).map((runtime) => runtime.stop()),
+    );
+    await global?.stop();
     this.logger.info("project runtimes stopped", {
       projectCount: this.runtimes.size,
     });

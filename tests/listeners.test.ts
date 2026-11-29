@@ -1,0 +1,572 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
+import { createProjectContext, type ContextOptions } from "../src/context/index.ts";
+import type { ListenerOrigin } from "../src/domain/origin.ts";
+import type { EventCause, NewDomainEvent } from "../src/events/index.ts";
+import {
+  defineListener,
+  loadListeners,
+  MAX_LISTENER_DEPTH,
+  pipelineStatusAlerts,
+  ProjectListeners,
+  toLoadedListener,
+  turnFailureAlerts,
+  type ListenerSpec,
+} from "../src/listeners/index.ts";
+import type { DomainEventType } from "../src/events/index.ts";
+import { Logger } from "../src/observability/logger.ts";
+import { SpanKind, withSpan } from "../src/observability/tracing.ts";
+import { setupTracing, type TracingHandle } from "../src/observability/tracing-setup.ts";
+import type { PipelineRunStatus } from "../src/pipeline/types.ts";
+import { ArtifactStore } from "../src/artifacts/store.ts";
+import { MemoryStore } from "../src/persistence/store.ts";
+import { ProjectRuntime } from "../src/project/runtime.ts";
+import { FakeRuntime } from "../src/runtime/runtime.ts";
+import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { recordEvents, testEventBus } from "./helpers/events.ts";
+import { testContextServices, testProject } from "./helpers/project-context.ts";
+
+const SDK_PATH = path.resolve(import.meta.dir, "../src/listeners/index.ts");
+const cleanups: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !condition(); i++) await Bun.sleep(5);
+  expect(condition()).toBe(true);
+}
+
+function setup(scope = "demo", servicesOverrides = {}) {
+  const bus = testEventBus();
+  const services = testContextServices(testProject(), servicesOverrides);
+  const contexts = { created: 0, disposed: 0, origins: [] as ListenerOrigin[] };
+  const logs: string[] = [];
+  const registry = new ProjectListeners({
+    scope,
+    bus,
+    logger: new Logger({ sink: (line) => logs.push(line) }),
+    createContext: (origin: ListenerOrigin, options: ContextOptions) => {
+      contexts.created++;
+      contexts.origins.push(origin);
+      const scoped = createProjectContext(services, origin, options);
+      return {
+        context: scoped.context,
+        dispose: async () => {
+          contexts.disposed++;
+          await scoped.dispose();
+        },
+      };
+    },
+  });
+  cleanups.push(() => registry.stop());
+  const add = <const T extends DomainEventType>(spec: ListenerSpec<T>) =>
+    registry.add(toLoadedListener(defineListener(spec), `/virtual/${spec.id ?? "listener"}.ts`));
+  return { bus, services, registry, contexts, logs, add };
+}
+
+function runChanged(
+  runId: string,
+  status: PipelineRunStatus,
+  options: { previous?: PipelineRunStatus; pipelineId?: string; projectId?: string } = {},
+): NewDomainEvent {
+  return {
+    type: "pipeline.run.changed",
+    projectId: options.projectId ?? "demo",
+    subject: { kind: "pipeline_run", id: runId },
+    data: {
+      run: {
+        runId,
+        pipelineId: options.pipelineId ?? "deliver",
+        pipelineName: "Deliver",
+        title: `Run ${runId}`,
+        status,
+        currentNodeId: "build",
+        createdBy: "api",
+        data: {},
+        metadata: {},
+      },
+      ...(options.previous ? { previousStatus: options.previous } : {}),
+    },
+  };
+}
+
+function nodeFinished(runId: string, nodeId: string): NewDomainEvent {
+  const { data } = runChanged(runId, "running") as Extract<
+    NewDomainEvent,
+    { type: "pipeline.run.changed" }
+  >;
+  return {
+    type: "pipeline.node.finished",
+    projectId: "demo",
+    subject: { kind: "pipeline_run", id: runId },
+    data: { run: data.run, nodeId, action: "pipeline_next" },
+  };
+}
+
+function taskFinished(executionId: string, cause?: EventCause): NewDomainEvent {
+  return {
+    type: "task.execution.finished",
+    projectId: "demo",
+    subject: { kind: "task_execution", id: executionId },
+    ...(cause ? { cause } : {}),
+    data: {
+      taskId: "nightly",
+      taskName: "Nightly",
+      executionId,
+      status: "failed",
+      durationMs: 1,
+    },
+  };
+}
+
+describe("listener routing", () => {
+  test("gets the events its on, where and filter select", async () => {
+    const { bus, add, registry } = setup();
+    const handled: string[] = [];
+    add({
+      id: "failed-deliveries",
+      name: "Failed deliveries",
+      on: "pipeline.run.changed",
+      where: { status: "failed", pipelineId: "deliver" },
+      filter: (event) => event.data.run.runId !== "ignored",
+      handle: (event) => {
+        handled.push(event.data.run.runId);
+      },
+    });
+    bus.publish(runChanged("r1", "failed"));
+    bus.publish(runChanged("r2", "running"));
+    bus.publish(runChanged("r3", "failed", { pipelineId: "other" }));
+    bus.publish(runChanged("ignored", "failed"));
+    bus.publish(runChanged("r4", "failed", { projectId: "other-project" }));
+    await registry.stop();
+    expect(handled).toEqual(["r1"]);
+  });
+
+  test("a global listener gets every project's events", async () => {
+    const { bus, add, registry } = setup("*");
+    const projects: string[] = [];
+    add({
+      name: "All",
+      on: "pipeline.run.changed",
+      handle: (e) => void projects.push(e.projectId),
+    });
+    bus.publish(runChanged("r1", "failed", { projectId: "a" }));
+    bus.publish(runChanged("r2", "failed", { projectId: "b" }));
+    await registry.stop();
+    expect(projects).toEqual(["a", "b"]);
+  });
+});
+
+describe("listener ordering and concurrency", () => {
+  test("handles one subject's events in order and different subjects side by side", async () => {
+    const { bus, add, registry } = setup();
+    const started: string[] = [];
+    const gates = new Map<string, ReturnType<typeof deferred>>();
+    add({
+      name: "Nodes",
+      on: "pipeline.node.finished",
+      concurrency: 2,
+      handle: async (event) => {
+        const key = `${event.subject.id}/${event.data.nodeId}`;
+        started.push(key);
+        const gate = deferred();
+        gates.set(key, gate);
+        await gate.promise;
+      },
+    });
+    bus.publish(nodeFinished("A", "design"));
+    bus.publish(nodeFinished("A", "build"));
+    bus.publish(nodeFinished("B", "design"));
+
+    await until(() => started.length === 2);
+    expect(started).toEqual(["A/design", "B/design"]);
+    gates.get("A/design")!.resolve();
+    await until(() => started.length === 3);
+    expect(started[2]).toBe("A/build");
+    gates.get("B/design")!.resolve();
+    gates.get("A/build")!.resolve();
+    await registry.stop();
+  });
+
+  test("never handles more subjects at once than its concurrency", async () => {
+    const { bus, add, registry } = setup();
+    const started: string[] = [];
+    const gate = deferred();
+    add({
+      name: "One at a time",
+      on: "task.execution.finished",
+      concurrency: 1,
+      handle: async (event) => {
+        started.push(event.subject.id);
+        if (event.subject.id === "e1") await gate.promise;
+      },
+    });
+    bus.publish(taskFinished("e1"));
+    bus.publish(taskFinished("e2"));
+    await until(() => started.length === 1);
+    await Bun.sleep(20);
+    expect(started).toEqual(["e1"]);
+    gate.resolve();
+    await registry.stop();
+    expect(started).toEqual(["e1", "e2"]);
+  });
+
+  test("a waiting state event is replaced by a newer one of the same subject", async () => {
+    const { bus, add, registry } = setup();
+    const statuses: string[] = [];
+    const gate = deferred();
+    add({
+      name: "Runs",
+      on: "pipeline.run.changed",
+      handle: async (event) => {
+        statuses.push(event.data.run.status);
+        if (statuses.length === 1) await gate.promise;
+      },
+    });
+    bus.publish(runChanged("A", "running"));
+    await until(() => statuses.length === 1);
+    bus.publish(runChanged("A", "waiting_confirmation"));
+    bus.publish(runChanged("A", "completed"));
+    gate.resolve();
+    await registry.stop();
+    expect(statuses).toEqual(["running", "completed"]);
+  });
+
+  test("drops events beyond what may wait and counts them", async () => {
+    const { bus, add, registry, logs } = setup();
+    const gate = deferred();
+    add({
+      id: "slow",
+      name: "Slow",
+      on: "task.execution.finished",
+      concurrency: 1,
+      handle: async (event) => {
+        if (event.subject.id === "e0") await gate.promise;
+      },
+    });
+    for (let i = 0; i < 106; i++) bus.publish(taskFinished(`e${i}`));
+    gate.resolve();
+    await registry.stop();
+    // e0 was being handled, 100 waited, the last 5 did not fit.
+    expect(registry.list()[0]?.stats).toMatchObject({ delivered: 101, dropped: 5 });
+    expect(logs.join("\n")).toContain("listener dropped an event");
+  });
+});
+
+describe("listener failures", () => {
+  test("a failing or timed-out handler is counted, and the next event is still handled", async () => {
+    const { bus, add, registry, contexts } = setup();
+    add({
+      id: "flaky",
+      name: "Flaky",
+      on: "task.execution.finished",
+      concurrency: 1,
+      timeoutMs: 20,
+      handle: async (event) => {
+        if (event.subject.id === "hang") await new Promise(() => {});
+        if (event.subject.id === "throw") throw new Error("provider down");
+      },
+    });
+    bus.publish(taskFinished("hang"));
+    bus.publish(taskFinished("throw"));
+    bus.publish(taskFinished("ok"));
+    await registry.stop();
+    const { stats } = registry.list()[0]!;
+    expect(stats).toMatchObject({ delivered: 1, failed: 2 });
+    expect(stats.lastError?.message).toBe("provider down");
+    expect(contexts.disposed).toBe(contexts.created);
+  });
+});
+
+describe("listener origin", () => {
+  test("acts as the listener: notifications and started work are attributed to it", async () => {
+    const started: unknown[] = [];
+    const { bus, add, registry, services } = setup("demo", {
+      pipelines: {
+        start: async (params: unknown) => {
+          started.push(params);
+          return { created: true, run: { runId: "run_started" } };
+        },
+        find: async () => null,
+        signal: async () => ({ woken: false }),
+        list: async () => [],
+      },
+    });
+    add({
+      id: "escalate",
+      name: "Escalate",
+      on: "task.execution.finished",
+      handle: async (_event, ctx) => {
+        await ctx.notify({ title: "Task failed", text: "nightly" });
+        await ctx.pipelines.start({ pipelineId: "fix", title: "Fix nightly" });
+        await ctx.sessions.start({ title: "Look into it", prompt: "why?" });
+      },
+    });
+    const event = bus.publish(taskFinished("e1"));
+    await registry.stop();
+
+    expect(services.notified[0]?.[1]).toEqual({ kind: "listener", id: event.id });
+    expect(started).toEqual([
+      expect.objectContaining({
+        createdBy: "listener:escalate",
+        metadata: { cause: { listenerId: "escalate", eventId: event.id, depth: 1 } },
+      }),
+    ]);
+    expect(services.startedSessions).toHaveLength(1);
+  });
+
+  test("notifying publishes no events, so it cannot start a chain", async () => {
+    const { bus, add, registry } = setup();
+    const published = recordEvents(bus, "demo");
+    add({
+      name: "Notify",
+      on: "task.execution.finished",
+      handle: (_event, ctx) => ctx.notify({ title: "t", text: "x" }),
+    });
+    bus.publish(taskFinished("e1"));
+    await registry.stop();
+    expect(published).toHaveLength(1);
+  });
+
+  test("events caused by too many listeners in a row are skipped", async () => {
+    const { bus, add, registry, contexts } = setup();
+    add({ id: "chain", name: "Chain", on: "task.execution.finished", handle: () => {} });
+    const deep = { listenerId: "other", eventId: "evt_x", depth: MAX_LISTENER_DEPTH - 1 };
+    const tooDeep = { ...deep, depth: MAX_LISTENER_DEPTH };
+    bus.publish(taskFinished("e1", deep));
+    bus.publish(taskFinished("e2", tooDeep));
+    await registry.stop();
+    expect(contexts.origins.map((origin) => origin.depth)).toEqual([MAX_LISTENER_DEPTH]);
+    expect(registry.list()[0]?.stats).toMatchObject({ delivered: 1, skipped: 1 });
+  });
+});
+
+describe("listener lifecycle", () => {
+  test("stop waits for the handling already queued", async () => {
+    const { bus, add, registry } = setup();
+    const handled: string[] = [];
+    add({
+      name: "Slow",
+      on: "task.execution.finished",
+      concurrency: 1,
+      handle: async (event) => {
+        await Bun.sleep(15);
+        handled.push(event.subject.id);
+      },
+    });
+    bus.publish(taskFinished("e1"));
+    bus.publish(taskFinished("e2"));
+    await registry.stop();
+    expect(handled).toEqual(["e1", "e2"]);
+    bus.publish(taskFinished("e3"));
+    await Bun.sleep(30);
+    expect(handled).toEqual(["e1", "e2"]);
+  });
+
+  test("lists what each listener reacts to and how it has done", async () => {
+    const { bus, add, registry } = setup();
+    add({
+      id: "alerts",
+      name: "Alerts",
+      description: "Failed runs",
+      on: ["pipeline.run.changed", "task.execution.finished"],
+      where: { status: "failed" },
+      handle: () => {},
+    });
+    bus.publish(runChanged("r1", "failed"));
+    await registry.stop();
+    expect(registry.list()).toEqual([
+      {
+        id: "alerts",
+        name: "Alerts",
+        description: "Failed runs",
+        on: ["pipeline.run.changed", "task.execution.finished"],
+        where: { status: "failed" },
+        stats: expect.objectContaining({ delivered: 1, failed: 0, dropped: 0, skipped: 0 }),
+      },
+    ]);
+  });
+});
+
+describe("listener tracing", () => {
+  let tracing: TracingHandle | undefined;
+  afterEach(async () => {
+    await tracing?.shutdown();
+    tracing = undefined;
+  });
+
+  test("each handling is its own consumer span, linked to where the event was published", async () => {
+    const exporter = new InMemorySpanExporter();
+    tracing = setupTracing(
+      { enabled: true, headers: {}, sampleRate: 1 },
+      { spanProcessor: new SimpleSpanProcessor({ exporter }) },
+    );
+    const { bus, add, registry } = setup();
+    add({ id: "traced", name: "Traced", on: "task.execution.finished", handle: () => {} });
+    const publisherSpanId = await withSpan("publish", {}, async (span) => {
+      bus.publish(taskFinished("e1"));
+      return span.spanContext().spanId;
+    });
+    await registry.stop();
+    const span = exporter.getFinishedSpans().find((s) => s.name === "listener traced")!;
+    expect(span.kind).toBe(SpanKind.CONSUMER);
+    expect(span.parentSpanContext).toBeUndefined();
+    expect(span.links.map((link) => link.context.spanId)).toEqual([publisherSpanId]);
+    expect(span.attributes["listener.id"]).toBe("traced");
+  });
+});
+
+describe("listener presets", () => {
+  test("pipelineStatusAlerts notifies once when a run enters a listed status", async () => {
+    const { bus, registry, services } = setup();
+    registry.add(
+      toLoadedListener(pipelineStatusAlerts({ statuses: ["failed"] }), "/virtual/alerts.ts"),
+    );
+    bus.publish(runChanged("r1", "running", { previous: "queued" }));
+    bus.publish(runChanged("r1", "failed", { previous: "running" }));
+    bus.publish(runChanged("r1", "failed", { previous: "failed" }));
+    await registry.stop();
+    expect(services.notified).toHaveLength(1);
+    expect(services.notified[0]?.[3]).toMatchObject({ level: "error" });
+  });
+
+  test("turnFailureAlerts notifies about failed turns only, with the reason", async () => {
+    const { bus, registry, services } = setup();
+    registry.add(toLoadedListener(turnFailureAlerts(), "/virtual/turns.ts"));
+    for (const status of ["completed", "failed"] as const) {
+      bus.publish({
+        type: "turn.finished",
+        projectId: "demo",
+        subject: { kind: "turn", id: `turn_${status}` },
+        data: {
+          session: { sessionId: "ses_1", source: "api" },
+          turnId: `turn_${status}`,
+          status,
+          ...(status === "failed" ? { error: "Not logged in" } : {}),
+        },
+      });
+    }
+    await registry.stop();
+    expect(services.notified).toHaveLength(1);
+    expect(services.notified[0]?.[3]).toMatchObject({ text: "Not logged in" });
+  });
+});
+
+describe("listener loading", () => {
+  test("loads listener files, skipping helpers, tests, invalid ones and duplicate ids", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "listeners-"));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+    const sdk = JSON.stringify(SDK_PATH);
+    const listener = (body: string) =>
+      `import { defineListener } from ${sdk};\nexport default defineListener(${body});\n`;
+    await writeFile(
+      path.join(dir, "alerts.ts"),
+      listener(`{ name: "Alerts", on: "turn.finished", handle() {} }`),
+    );
+    await writeFile(
+      path.join(dir, "b-named.ts"),
+      listener(`{ id: "named", name: "Named", on: ["session.created"], handle() {} }`),
+    );
+    await writeFile(
+      path.join(dir, "c-duplicate.ts"),
+      listener(`{ id: "named", name: "Again", on: "session.created", handle() {} }`),
+    );
+    await writeFile(
+      path.join(dir, "d-unknown-type.ts"),
+      listener(`{ name: "Bad", on: "nope" as never, handle() {} }`),
+    );
+    await writeFile(path.join(dir, "e-plain.ts"), `export default { name: "Plain" };\n`);
+    await writeFile(
+      path.join(dir, "_helper.ts"),
+      listener(`{ name: "Helper", on: "turn.finished", handle() {} }`),
+    );
+    await writeFile(
+      path.join(dir, "alerts.test.ts"),
+      listener(`{ name: "Test", on: "turn.finished", handle() {} }`),
+    );
+    await mkdir(path.join(dir, "nested"));
+
+    const logs: string[] = [];
+    const loaded = await loadListeners(dir, new Logger({ sink: (line) => logs.push(line) }));
+    expect(loaded.map((l) => [l.id, l.types])).toEqual([
+      ["alerts", ["turn.finished"]],
+      ["named", ["session.created"]],
+    ]);
+    const output = logs.join("\n");
+    expect(output).toContain("duplicate listener skipped");
+    expect(output).toContain("d-unknown-type.ts");
+    expect(output).toContain("expected a default export created with defineListener");
+  });
+
+  test("a missing directory has no listeners", async () => {
+    expect(await loadListeners("/nonexistent/listeners", new Logger({ sink: () => {} }))).toEqual(
+      [],
+    );
+  });
+});
+
+describe("listeners in a project", () => {
+  test("load from the project's listeners/ and leave their cause on what they start", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "project-listeners-"));
+    cleanups.push(() => rm(root, { recursive: true, force: true }));
+    const projectDir = path.join(root, "project");
+    await mkdir(path.join(projectDir, "listeners"), { recursive: true });
+    await writeFile(
+      path.join(projectDir, "listeners", "follow-up.ts"),
+      `import { defineListener } from ${JSON.stringify(SDK_PATH)};
+export default defineListener({
+  name: "Follow up",
+  on: "session.created",
+  where: { source: "api" },
+  async handle(event, ctx) {
+    await ctx.sessions.start({ title: "Follow-up", prompt: "summarize " + event.data.session.sessionId });
+  },
+});
+`,
+    );
+    const store = new MemoryStore();
+    const bus = testEventBus();
+    const published = recordEvents(bus, "demo");
+    const runtime = new ProjectRuntime({
+      eventBus: bus,
+      project: {
+        ...testProject(),
+        projectDir,
+        repository: { url: "", baseBranch: "main" },
+        runtime: { type: "fake" },
+      },
+      store,
+      agentRuntime: new FakeRuntime(),
+      workspaces: new WorkspaceManager(path.join(root, "workspaces")),
+      artifacts: new ArtifactStore(path.join(root, "artifacts"), store),
+      logger: new Logger({ sink: () => {} }),
+    });
+    await runtime.start();
+    try {
+      expect(runtime.listeners.list().map((l) => l.id)).toEqual(["follow-up"]);
+      await runtime.sessions.create();
+      await until(() => published.some((e) => e.type === "turn.finished"));
+    } finally {
+      await runtime.stop();
+    }
+
+    const trigger = published.find((e) => e.type === "session.created" && !e.cause)!;
+    const cause = { listenerId: "follow-up", eventId: trigger.id, depth: 1 };
+    const caused = published.filter((e) => e.cause);
+    expect(caused.map((e) => e.type)).toEqual(["session.created", "turn.finished"]);
+    for (const event of caused) expect(event.cause).toEqual(cause);
+    expect(runtime.listeners.list()[0]?.stats).toMatchObject({ delivered: 1, failed: 0 });
+  });
+});

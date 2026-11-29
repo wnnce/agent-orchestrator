@@ -67,6 +67,24 @@ describe("Gateway with Hono", () => {
     expect(body.projects[0].projectId).toBe("test-proj");
   });
 
+  it("lists a project's listeners and answers 404 for an unknown project", async () => {
+    const { gateway, projectManager } = createTestGateway();
+    await projectManager.start();
+    try {
+      const res = await gateway.handle(
+        new Request("http://localhost/api/v1/projects/test-proj/listeners"),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ projectId: "test-proj", listeners: [] });
+      const unknown = await gateway.handle(
+        new Request("http://localhost/api/v1/projects/nope/listeners"),
+      );
+      expect(unknown.status).toBe(404);
+    } finally {
+      await projectManager.stop();
+    }
+  });
+
   it("enforces authentication when configured", async () => {
     const { gateway } = createTestGateway({
       allowUnauthenticated: false,

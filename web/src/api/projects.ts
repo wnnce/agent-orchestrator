@@ -1,5 +1,6 @@
 import type {
   ProjectHook,
+  ProjectListener,
   ProjectMetricsData,
   ProjectMetricsRange,
   ProjectOverviewData,
@@ -34,6 +35,13 @@ export const projectsApi = {
       `/projects/${encodeURIComponent(projectId)}/hooks`,
     );
     return data.hooks ?? [];
+  },
+
+  async listListeners(projectId: string): Promise<ProjectListener[]> {
+    const data = await http.get<{ listeners?: ProjectListener[] }>(
+      `/projects/${encodeURIComponent(projectId)}/listeners`,
+    );
+    return data.listeners ?? [];
   },
 
   async getOverview(

@@ -1,4 +1,4 @@
-import type { SessionOwner } from "../domain/origin.ts";
+import type { Origin, SessionOwner } from "../domain/origin.ts";
 import type { PipelineActionName, PipelineRunStatus } from "../pipeline/types.ts";
 
 /**
@@ -130,6 +130,15 @@ export type DomainEvent<T extends DomainEventType = DomainEventType> = {
 export type NewDomainEvent<T extends DomainEventType = DomainEventType> = {
   readonly [K in T]: Omit<Envelope<K>, "id" | "at" | "traceparent">;
 }[T];
+
+/**
+ * The cause a listener's actions carry: stored in the metadata of the sessions and pipeline runs
+ * it starts, and set on the events it publishes. Other origins cause nothing.
+ */
+export function listenerCause(origin: Origin): EventCause | undefined {
+  if (origin.kind !== "listener") return undefined;
+  return { listenerId: origin.listenerId, eventId: origin.eventId, depth: origin.depth };
+}
 
 /** Reads the cause a listener left in an entity's metadata, if it is one. */
 export function readEventCause(value: unknown): EventCause | undefined {

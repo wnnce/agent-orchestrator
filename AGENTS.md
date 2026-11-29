@@ -94,7 +94,8 @@ HTTP `Gateway`, and owns startup and shutdown order.
   `render`, `logger`, `signal`. `ProjectRuntime.createContext` is the only factory. Origin decides
   ownership, audit fields, log fields, and span attributes; never fake a session ID to attribute
   something.
-- Specialized contexts (`TaskContext`, `NodeContext`, `ToolContext`, `HookContext`) extend it by
+- Specialized contexts (`TaskContext`, `NodeContext`, `ToolContext`, `HookContext`,
+  `ListenerContext`) extend it by
   object spread, not class inheritance, so user code can destructure them safely.
 - Capabilities are required dependencies. A missing dependency is a construction error, not a
   silent "log and pretend it worked" branch.
@@ -106,6 +107,9 @@ HTTP `Gateway`, and owns startup and shutdown order.
     engine, scheduler, and executors.
   - `src/pipeline/`: `definePipeline` / `node.*`, the engine and state machine.
   - `src/hooks/`: `defineHook`; `ProjectHooks` loads and dispatches them.
+  - `src/listeners/`: `defineListener` and the ready-made `pipelineStatusAlerts` /
+    `turnFailureAlerts`; `ProjectListeners` loads them and hands them their events. See
+    `docs/references/listeners.md`.
 
 ### Cross-cutting
 
@@ -130,7 +134,8 @@ implementation-notes section that records where the implementation diverged.
 ## Managed Projects (`projects/`)
 
 - Each project is `projects/<id>/` with `project.yaml`, optional `.env`, `scripts/init.sh` and
-  `scripts/sync.sh`, and optional `tasks/`, `pipelines/`, `tools/`, `hooks/`, `.skills/`.
+  `scripts/sync.sh`, and optional `tasks/`, `pipelines/`, `tools/`, `hooks/`, `listeners/`,
+  `.skills/`. `projects/.listeners/` and `projects/.skills/` apply to every project.
 - Only `projects/example/`, `projects/AGENTS.md`, `projects/Taskfile.yaml`, and
   `projects/*.example.*` are tracked. Other project directories are the user's local projects; do
   not commit them.

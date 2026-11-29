@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { ORIGIN_KINDS } from "../../domain/origin.ts";
 import { jsonContent } from "./common.ts";
 
 const ownerKindSchema = z.enum(["task", "pipeline"]);
@@ -10,7 +11,7 @@ export const toolExecutionRecordSchema = z
     projectId: z.string(),
     sessionId: z.string(),
     turnId: z.string().optional(),
-    ownerKind: z.enum(["session", "task", "pipeline", "hook"]).optional().openapi({
+    ownerKind: z.enum(ORIGIN_KINDS).optional().openapi({
       description: "Kind of the task execution or pipeline node run the session works for",
     }),
     ownerId: z.string().optional(),

@@ -1,9 +1,9 @@
 /**
- * Who is acting on behalf of a project: an agent session, a task execution, a pipeline node or
- * an HTTP hook delivery. Attribution, audit, notification sources, artifact owners, `createdBy`
- * labels, log fields and span attributes all follow from it.
+ * Who is acting on behalf of a project: an agent session, a task execution, a pipeline node, an
+ * HTTP hook delivery or a listener handling an event. Attribution, audit, notification sources,
+ * artifact owners, `createdBy` labels, log fields and span attributes all follow from it.
  */
-export type Origin = SessionOrigin | TaskOrigin | PipelineOrigin | HookOrigin;
+export type Origin = SessionOrigin | TaskOrigin | PipelineOrigin | HookOrigin | ListenerOrigin;
 
 export interface SessionOrigin {
   readonly kind: "session";
@@ -33,6 +33,17 @@ export interface HookOrigin {
   readonly deliveryId?: string | undefined;
 }
 
+/** A listener handling one domain event. */
+export interface ListenerOrigin {
+  readonly kind: "listener";
+  readonly listenerId: string;
+  readonly eventId: string;
+  /** How many listeners led here: 1 when the event was not itself caused by a listener. */
+  readonly depth: number;
+}
+
+export const ORIGIN_KINDS = ["session", "task", "pipeline", "hook", "listener"] as const;
+
 export type OriginKind = Origin["kind"];
 
 /** The task execution or pipeline node a session works for. Ordinary sessions have none. */
@@ -54,6 +65,8 @@ export function originRef(origin: Origin): OriginRef {
       return { kind: "pipeline", id: origin.nodeRunId };
     case "hook":
       return { kind: "hook", id: origin.deliveryId ?? origin.hookId };
+    case "listener":
+      return { kind: "listener", id: origin.eventId };
   }
 }
 
@@ -68,6 +81,8 @@ export function originLabel(origin: Origin): string {
       return `pipeline:${origin.runId}`;
     case "hook":
       return `hook:${origin.hookId}`;
+    case "listener":
+      return `listener:${origin.listenerId}`;
   }
 }
 
@@ -90,6 +105,8 @@ export function originLogFields(origin: Origin): Record<string, string> {
         hookId: origin.hookId,
         ...(origin.deliveryId ? { deliveryId: origin.deliveryId } : {}),
       };
+    case "listener":
+      return { listenerId: origin.listenerId, eventId: origin.eventId };
   }
 }
 
@@ -115,5 +132,7 @@ export function originSpanAttributes(origin: Origin): Record<string, string> {
         "hook.id": origin.hookId,
         ...(origin.deliveryId ? { "hook.delivery_id": origin.deliveryId } : {}),
       };
+    case "listener":
+      return { "listener.id": origin.listenerId, "event.id": origin.eventId };
   }
 }

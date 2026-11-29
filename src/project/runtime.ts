@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { ArtifactStore } from "../artifacts/store.ts";
 import {
   createProjectContext,
@@ -14,7 +15,8 @@ import type { McpClientFactory } from "../mcp/index.ts";
 import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
 import { Logger } from "../observability/logger.ts";
 import type { Store } from "../persistence/store.ts";
-import type { EventBus } from "../events/index.ts";
+import { ALL_PROJECTS, listenerCause, type EventBus } from "../events/index.ts";
+import { ProjectListeners } from "../listeners/index.ts";
 import { PipelineEngine } from "../pipeline/index.ts";
 import type { AgentRuntime } from "../runtime/runtime.ts";
 import { AgentRuntimes } from "../session/agents.ts";
@@ -87,6 +89,8 @@ function sessionSourceMetadata(origin: Origin): Record<string, string> {
         sourceHookId: origin.hookId,
         ...(origin.deliveryId ? { sourceHookDeliveryId: origin.deliveryId } : {}),
       };
+    case "listener":
+      return { sourceListenerId: origin.listenerId, sourceEventId: origin.eventId };
   }
 }
 
@@ -97,7 +101,8 @@ function sessionSourceMetadata(origin: Origin): Record<string, string> {
  * - `sessions`: creating, reading and ending sessions;
  * - `turns`: running the sessions' turns on their agent runtimes;
  * - `scheduledJobs`: the wake-ups agents schedule for their sessions;
- * - `tasks`, `pipelines`, `hooks`: the project's tasks, pipelines and HTTP hooks;
+ * - `tasks`, `pipelines`, `hooks`, `listeners`: the project's tasks, pipelines, HTTP hooks and
+ *   event listeners;
  * - `tools`, `agentTools`: the tools the project's agents are offered.
  */
 export class ProjectRuntime {
@@ -109,6 +114,8 @@ export class ProjectRuntime {
   readonly tasks: ProjectTasks;
   readonly pipelines: PipelineEngine;
   readonly hooks: ProjectHooks;
+  /** The project's listeners; for the global project, those of every project. */
+  readonly listeners: ProjectListeners;
   /** The tools this project's agents are offered. */
   readonly tools: ToolRegistry;
   /** The same tools, bound to the session calling them. */
@@ -243,6 +250,12 @@ export class ProjectRuntime {
       (origin, options) => this.createContext(origin, options),
       logger,
     );
+    this.listeners = new ProjectListeners({
+      scope: isGlobal ? ALL_PROJECTS : project.id,
+      bus: deps.eventBus,
+      createContext: (origin, options) => this.createContext(origin, options),
+      logger,
+    });
     this.agentTools = new AgentTools({
       registry: this.tools,
       createContext: (origin, options) => this.createContext(origin, options),
@@ -318,6 +331,9 @@ export class ProjectRuntime {
           error: (err as Error).message,
         });
       });
+      if (project.projectDir) {
+        await this.listeners.load(path.join(project.projectDir, "listeners"));
+      }
     }
   }
 
@@ -334,6 +350,8 @@ export class ProjectRuntime {
       await this.turns.stop();
       await this.scheduledJobs.stop();
     } finally {
+      // Listeners handle the events of the shutdown above, then their notifications go out.
+      await this.listeners.stop();
       await this.notifications.drain().catch(() => {});
     }
     this.logger.info("project runtime stopped", { projectId: this.project.id });
@@ -357,6 +375,7 @@ export class ProjectRuntime {
     params: StartSessionParams,
     origin: Origin,
   ): Promise<StartedSession> {
+    const cause = listenerCause(origin);
     const session = await this.sessions.create({
       title: params.title,
       source: "dispatch",
@@ -367,6 +386,7 @@ export class ProjectRuntime {
       },
       metadata: {
         ...sessionSourceMetadata(origin),
+        ...(cause ? { cause } : {}),
         ...(params.metadata ? { dispatch: params.metadata } : {}),
       },
     });

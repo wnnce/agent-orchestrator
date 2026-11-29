@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { DOMAIN_EVENT_TYPES } from "../../events/index.ts";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
 import { isValidTimeZone } from "../../persistence/stats-helpers.ts";
 import {
@@ -62,6 +63,25 @@ export const projectHookSchema = z
     path: z.string(),
   })
   .openapi("ProjectHook");
+
+export const projectListenerSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().optional(),
+    /** The domain event types the listener handles. */
+    on: z.array(z.enum(DOMAIN_EVENT_TYPES)),
+    where: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
+    stats: z.object({
+      delivered: z.number().int(),
+      failed: z.number().int(),
+      dropped: z.number().int(),
+      skipped: z.number().int(),
+      lastDeliveredAt: z.string().optional(),
+      lastError: z.object({ message: z.string(), at: z.string() }).optional(),
+    }),
+  })
+  .openapi("ProjectListener");
 
 const projectOverviewSessionItemSchema = z.object({
   sessionId: z.string(),
@@ -296,6 +316,23 @@ export const listProjectHooksRoute = createRoute({
     200: jsonContent(
       z.object({ projectId: z.string(), hooks: z.array(projectHookSchema) }),
       "Hooks served at /hooks/{projectId}/{hookId}",
+    ),
+    404: notFoundResponse,
+  },
+});
+
+export const listProjectListenersRoute = createRoute({
+  method: "get",
+  path: "/projects/{projectId}/listeners",
+  tags: ["Projects"],
+  summary: "List the event listeners a project loaded (_global_: those of every project)",
+  request: {
+    params: projectIdParamSchema,
+  },
+  responses: {
+    200: jsonContent(
+      z.object({ projectId: z.string(), listeners: z.array(projectListenerSchema) }),
+      "Listeners with their delivery counts since the service started",
     ),
     404: notFoundResponse,
   },

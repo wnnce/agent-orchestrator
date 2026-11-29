@@ -7,6 +7,7 @@ import {
   getProjectMetricsRoute,
   getProjectOverviewRoute,
   listProjectHooksRoute,
+  listProjectListenersRoute,
   listProjectSkillsRoute,
   listProjectToolsRoute,
   listProjectsRoute,
@@ -60,6 +61,28 @@ export function createProjectsRouter(deps: ProjectsRouteDeps): OpenAPIHono {
       .hooks.list()
       .map((hook) => ({ ...hook, path: hookPath(projectId, hook.id) }));
     return c.json({ projectId, hooks }, 200);
+  });
+
+  router.openapi(listProjectListenersRoute, (c) => {
+    const { projectId } = c.req.valid("param");
+    const listeners = deps.projects
+      .get(projectId)
+      .listeners.list()
+      .map(({ on, where, ...listener }) => ({
+        ...listener,
+        on: [...on],
+        ...(where
+          ? {
+              where: Object.fromEntries(
+                Object.entries(where).map(([key, value]) => [
+                  key,
+                  typeof value === "string" ? value : [...value],
+                ]),
+              ),
+            }
+          : {}),
+      }));
+    return c.json({ projectId, listeners }, 200);
   });
 
   router.openapi(getProjectOverviewRoute, async (c) => {
