@@ -1,11 +1,16 @@
-import { expect, test } from "bun:test";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { expect, spyOn, test } from "bun:test";
+import {
+  environmentManager,
+  QueryClient,
+  QueryObserver,
+  timeoutManager,
+} from "@tanstack/react-query";
 import type { pipelinesApi } from "../api/pipelines";
 import { queryKeys } from "../queries/keys";
-import type { PipelineRunDetail, PipelineStreamEventType } from "../types";
+import type { PipelineActionRecord, PipelineRunDetail, PipelineStreamEventType } from "../types";
 import {
+  pipelineRunActionsQueryOptions,
   pipelineRunDetailPollInterval,
-  pipelineRunPollInterval,
   startPipelineRunSync,
 } from "./pipelineRunSync";
 
@@ -234,18 +239,21 @@ test("stopping during cancellation skips restarting the snapshot queries", async
   }
 });
 
-test("offline polling catches up both snapshots and keeps failed runs eligible for retry", () => {
+test("offline detail polling keeps failed runs eligible for retry", () => {
+  const detail = runningDetail();
   expect(pipelineRunDetailPollInterval(false)).toBe(10_000);
-  expect(pipelineRunPollInterval(false, "running")).toBe(10_000);
-  expect(pipelineRunPollInterval(false, "failed")).toBe(10_000);
+  expect(pipelineRunDetailPollInterval(false, detail)).toBe(10_000);
+  detail.run.status = "failed";
+  expect(pipelineRunDetailPollInterval(false, detail)).toBe(10_000);
   for (const status of ["completed", "cancelled"] as const) {
-    expect(pipelineRunPollInterval(false, status)).toBe(false);
+    detail.run.status = status;
+    expect(pipelineRunDetailPollInterval(false, detail)).toBe(false);
   }
 });
 
-test("online polling covers only the active TypeScript node's detail", () => {
+function runningDetail(): PipelineRunDetail {
   const at = "2026-01-01T00:00:00Z";
-  const detail: PipelineRunDetail = {
+  return {
     run: {
       runId,
       projectId,
@@ -287,8 +295,116 @@ test("online polling covers only the active TypeScript node's detail", () => {
     revision: null,
     actionCount: 0,
   };
+}
 
-  expect(pipelineRunPollInterval(true, "running")).toBe(false);
+test.each(["completed", "cancelled"] as const)(
+  "offline polling fetches the last action after detail becomes %s",
+  async (status) => {
+    const wasServer = environmentManager.isServer();
+    environmentManager.setIsServer(() => false);
+    const timers = new Map<number, () => void>();
+    let nextTimerId = 0;
+    const setInterval = spyOn(timeoutManager, "setInterval").mockImplementation((callback) => {
+      const id = ++nextTimerId;
+      timers.set(id, callback);
+      return id;
+    });
+    const clearInterval = spyOn(timeoutManager, "clearInterval").mockImplementation((id) => {
+      timers.delete(Number(id));
+    });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity, retry: false } },
+    });
+    const running = runningDetail();
+    const terminal: PipelineRunDetail = {
+      ...running,
+      run: { ...running.run, status },
+      actionCount: 1,
+    };
+    const lastAction: PipelineActionRecord = {
+      recordId: "last-action",
+      runId,
+      projectId,
+      sequence: 1,
+      nodeId: "task",
+      attempt: 1,
+      action: status === "completed" ? "pipeline_next" : "human_cancel",
+      actorType: "human",
+      fromNodeId: "task",
+      fromStatus: "running",
+      toStatus: status,
+      context: {},
+      result: {},
+      createdAt: terminal.run.updatedAt,
+    };
+    const outdatedActions = Promise.withResolvers<PipelineActionRecord[]>();
+    const terminalSeen = Promise.withResolvers<void>();
+    const outdatedActionsSeen = Promise.withResolvers<void>();
+    const finalActionsSeen = Promise.withResolvers<PipelineActionRecord[]>();
+    let actionReads = 0;
+
+    client.setQueryData(detailKey, running);
+    client.setQueryData(actionsKey, []);
+    const queryActions = () => {
+      actionReads++;
+      if (actionReads === 1) return outdatedActions.promise;
+      expect(client.getQueryData<PipelineRunDetail>(detailKey)?.run.status).toBe(status);
+      return Promise.resolve([lastAction]);
+    };
+    const actions = new QueryObserver(client, {
+      ...pipelineRunActionsQueryOptions(runId, false, running),
+      queryFn: queryActions,
+    });
+    const detail = new QueryObserver(client, {
+      queryKey: detailKey,
+      queryFn: async () => terminal,
+      refetchInterval: ({ state }) => pipelineRunDetailPollInterval(false, state.data),
+    });
+    const releaseActions = actions.subscribe((result) => {
+      if (result.isSuccess && !result.isFetching) {
+        if (actionReads === 1) outdatedActionsSeen.resolve();
+        if (actionReads === 2) finalActionsSeen.resolve(result.data);
+      }
+    });
+    const releaseDetail = detail.subscribe(({ data }) => {
+      if (data?.run.status !== status) return;
+      actions.setOptions({
+        ...pipelineRunActionsQueryOptions(runId, false, data),
+        queryFn: queryActions,
+      });
+      terminalSeen.resolve();
+    });
+
+    try {
+      const [pollActions, pollDetail] = timers.values();
+      pollActions();
+      expect(actionReads).toBe(1);
+      pollDetail();
+      await terminalSeen.promise;
+      outdatedActions.resolve([]);
+      await outdatedActionsSeen.promise;
+
+      expect(actions.getCurrentResult().data).toEqual([]);
+      expect(timers.size).toBe(1);
+      const [pollFinalActions] = timers.values();
+      pollFinalActions();
+      expect(await finalActionsSeen.promise).toEqual([lastAction]);
+      expect(timers.size).toBe(0);
+    } finally {
+      releaseDetail();
+      releaseActions();
+      client.clear();
+      setInterval.mockRestore();
+      clearInterval.mockRestore();
+      environmentManager.setIsServer(() => wasServer);
+    }
+  },
+);
+
+test("online polling covers only the active TypeScript node's detail", () => {
+  const detail = runningDetail();
+
   expect(pipelineRunDetailPollInterval(true, detail)).toBe(10_000);
   detail.run.status = "waiting";
   expect(pipelineRunDetailPollInterval(true, detail)).toBe(10_000);

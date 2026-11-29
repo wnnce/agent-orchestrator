@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { pipelinesApi } from "../api/pipelines";
 import { queryKeys } from "../queries/keys";
 import {
+  pipelineRunActionsQueryOptions,
   pipelineRunDetailPollInterval,
-  pipelineRunPollInterval,
   startPipelineRunSync,
 } from "./pipelineRunSync";
 
@@ -19,12 +19,9 @@ export function usePipelineRunData(projectId: string, runId: string) {
     refetchInterval: ({ state }) => pipelineRunDetailPollInterval(sseConnected, state.data),
   });
 
-  const actionsQuery = useQuery({
-    queryKey: queryKeys.pipelineRunActions(runId),
-    queryFn: ({ signal }) => pipelinesApi.listRunActions(runId, { limit: 500 }, signal),
-    enabled: Boolean(runId),
-    refetchInterval: () => pipelineRunPollInterval(sseConnected, detailQuery.data?.run.status),
-  });
+  const actionsQuery = useQuery(
+    pipelineRunActionsQueryOptions(runId, sseConnected, detailQuery.data),
+  );
 
   useEffect(() => {
     setSseConnected(false);

@@ -1,30 +1,48 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { pipelinesApi } from "../api/pipelines";
 import { isTerminalRunStatus } from "../components/pipeline/pipelineStatus";
 import { queryKeys } from "../queries/keys";
-import type { PipelineRunDetail, PipelineRunStatus } from "../types";
+import type { PipelineRunDetail } from "../types";
 
 const EVENT_BATCH_MS = 250;
 const POLL_INTERVAL_MS = 10_000;
-
-export function pipelineRunPollInterval(
-  connected: boolean,
-  status?: PipelineRunStatus,
-): number | false {
-  return !connected && !(status && isTerminalRunStatus(status)) ? POLL_INTERVAL_MS : false;
-}
+const ACTIONS_LIMIT = 500;
 
 export function pipelineRunDetailPollInterval(
   connected: boolean,
   detail?: PipelineRunDetail,
 ): number | false {
-  if (!connected) return pipelineRunPollInterval(connected, detail?.run.status);
+  if (!connected) {
+    return detail && isTerminalRunStatus(detail.run.status) ? false : POLL_INTERVAL_MS;
+  }
   if (detail?.run.status !== "running" && detail?.run.status !== "waiting") return false;
 
   const activeNodeRun = detail.nodeRuns.find(
     (node) => node.nodeRunId === detail.run.activeNodeRunId,
   );
   return activeNodeRun?.executorType === "ts" ? POLL_INTERVAL_MS : false;
+}
+
+export function pipelineRunActionsQueryOptions(
+  runId: string,
+  connected: boolean,
+  detail?: PipelineRunDetail,
+) {
+  return queryOptions({
+    queryKey: queryKeys.pipelineRunActions(runId),
+    queryFn: ({ signal }) => pipelinesApi.listRunActions(runId, { limit: ACTIONS_LIMIT }, signal),
+    enabled: Boolean(runId),
+    refetchInterval: ({ state }) => {
+      if (connected) return false;
+      if (detail && isTerminalRunStatus(detail.run.status)) {
+        // A concurrent actions request can have read before the terminal transition.
+        const expectedSequence = Math.min(detail.actionCount, ACTIONS_LIMIT);
+        const loadedSequence = state.data?.at(-1)?.sequence ?? 0;
+        if (loadedSequence >= expectedSequence) return false;
+      }
+      return POLL_INTERVAL_MS;
+    },
+  });
 }
 
 export async function refreshPipelineRun(
