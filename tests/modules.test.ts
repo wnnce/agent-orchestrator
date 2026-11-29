@@ -1,0 +1,120 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { importDefault, isModuleFile, listModuleFiles, loadModules } from "../src/modules/index.ts";
+import { Logger } from "../src/observability/logger.ts";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
+});
+
+async function tempDir(): Promise<string> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "modules-"));
+  dirs.push(dir);
+  return dir;
+}
+
+function collectingLogger(): { logger: Logger; lines: Array<Record<string, unknown>> } {
+  const lines: Array<Record<string, unknown>> = [];
+  return {
+    lines,
+    logger: new Logger({ sink: (line) => lines.push(JSON.parse(line) as Record<string, unknown>) }),
+  };
+}
+
+describe("module files", () => {
+  test("are .ts files that are not helpers, declarations or tests", () => {
+    expect(isModuleFile("deploy.ts")).toBe(true);
+    for (const name of ["_shared.ts", "types.d.ts", "deploy.test.ts", "deploy.spec.ts", "a.md"]) {
+      expect(isModuleFile(name)).toBe(false);
+    }
+  });
+
+  test("are listed by file name, without subdirectories; a missing directory has none", async () => {
+    const dir = await tempDir();
+    for (const name of ["b.ts", "a.ts", "_c.ts", "notes.md"])
+      await writeFile(path.join(dir, name), "");
+    await mkdir(path.join(dir, "nested.ts"));
+    expect(await listModuleFiles(dir)).toEqual([path.join(dir, "a.ts"), path.join(dir, "b.ts")]);
+    expect(await listModuleFiles(path.join(dir, "missing"))).toEqual([]);
+  });
+});
+
+describe("importDefault", () => {
+  test("imports a changed file anew and an unchanged one from the cache", async () => {
+    const file = path.join(await tempDir(), "value.ts");
+    await writeFile(file, "export default { n: 1 };\n");
+    const first = await importDefault(file);
+    expect(await importDefault(file)).toBe(first);
+
+    await writeFile(file, "export default { n: 2 };\n");
+    const later = new Date(Date.now() + 5_000);
+    await utimes(file, later, later);
+    expect(await importDefault(file)).toEqual({ n: 2 });
+  });
+
+  test("fails when a module's top-level code takes too long", async () => {
+    const file = path.join(await tempDir(), "slow.ts");
+    await writeFile(file, "await new Promise((r) => setTimeout(r, 1_000));\nexport default 1;\n");
+    await expect(importDefault(file, { timeoutMs: 20 })).rejects.toThrow("timed out after 20ms");
+  });
+});
+
+describe("loadModules", () => {
+  test("loads every file's items in order, skipping broken files and duplicate ids", async () => {
+    const dir = await tempDir();
+    await writeFile(path.join(dir, "a.ts"), `export default [{ id: "x" }, { id: "y" }];\n`);
+    await writeFile(path.join(dir, "b.ts"), `export default { id: "broken" };\n`);
+    await writeFile(path.join(dir, "c.ts"), `export default { id: "x", again: true };\n`);
+    await writeFile(path.join(dir, "d.ts"), `export default { id: "z" };\n`);
+    const { logger, lines } = collectingLogger();
+
+    const items = await loadModules<{ id: string }>(dir, {
+      kind: "widget",
+      logger,
+      logFields: { projectId: "demo" },
+      toItems: async (exported) => {
+        const item = exported as { id: string } | Array<{ id: string }>;
+        if (!Array.isArray(item) && item.id === "broken") throw new Error("not a widget");
+        return item;
+      },
+      idOf: (item) => item.id,
+    });
+
+    expect(items).toEqual([{ id: "x" }, { id: "y" }, { id: "z" }]);
+    expect(lines).toMatchObject([
+      {
+        level: "error",
+        message: "failed to load widget",
+        projectId: "demo",
+        filePath: path.join(dir, "b.ts"),
+        error: "not a widget",
+      },
+      {
+        level: "warn",
+        message: "duplicate widget skipped",
+        projectId: "demo",
+        id: "x",
+        existingFile: path.join(dir, "a.ts"),
+        skippedFile: path.join(dir, "c.ts"),
+      },
+    ]);
+  });
+
+  test("a file that fails to import is skipped like one that fails validation", async () => {
+    const dir = await tempDir();
+    await writeFile(path.join(dir, "a.ts"), "throw new Error('cannot start');\n");
+    await writeFile(path.join(dir, "b.ts"), "export default { id: 'ok' };\n");
+    const { logger, lines } = collectingLogger();
+    const items = await loadModules<{ id: string }>(dir, {
+      kind: "widget",
+      logger,
+      toItems: (exported) => exported as { id: string },
+      idOf: (item) => item.id,
+    });
+    expect(items).toEqual([{ id: "ok" }]);
+    expect(lines[0]).toMatchObject({ message: "failed to load widget", error: "cannot start" });
+  });
+});

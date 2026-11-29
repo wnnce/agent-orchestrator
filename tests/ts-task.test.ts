@@ -19,7 +19,7 @@ import {
   type RuntimeSession,
   type RuntimeTurn,
 } from "../src/runtime/runtime.ts";
-import { isTsTaskFile, loadTsTaskModule, TaskLoader } from "../src/task/index.ts";
+import { loadTsTaskModule, TaskLoader } from "../src/task/index.ts";
 
 const SDK = JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"));
 
@@ -90,15 +90,6 @@ describe("TypeScript task module contract & loader", () => {
 
   afterEach(async () => {
     await rm(root, { recursive: true, force: true });
-  });
-
-  test("isTsTaskFile filters helper, declaration, and test files", () => {
-    expect(isTsTaskFile("sync-issues.ts")).toBe(true);
-    expect(isTsTaskFile("_helpers.ts")).toBe(false);
-    expect(isTsTaskFile("types.d.ts")).toBe(false);
-    expect(isTsTaskFile("sync-issues.test.ts")).toBe(false);
-    expect(isTsTaskFile("sync-issues.spec.ts")).toBe(false);
-    expect(isTsTaskFile("sync-issues.md")).toBe(false);
   });
 
   test("loads a single task with the file name as id, and an array of tasks with their ids", async () => {

@@ -123,6 +123,9 @@ HTTP `Gateway`, and owns startup and shutdown order.
   separate from two-way `channels/`.
 - `src/domain/`: shared types, canonical events, IDs, origins, and the `AppError` hierarchy.
 - `src/observability/`: `Logger` and OpenTelemetry tracing.
+- `src/modules/`: how project code files are loaded, shared by pipelines, tools, tasks, hooks and
+  listeners: which files count, import with a timeout and change detection, and skipping a broken
+  file or a duplicate id without affecting the rest.
 - `src/config/`, `src/mcp/`, `src/prompt/`, `src/artifacts/`: config loading, MCP client, prompt
   templates, artifact storage.
 - `web/`: React 19 + Vite + Tailwind v4 Web Studio, with its own `package.json` and `bun.lock`.

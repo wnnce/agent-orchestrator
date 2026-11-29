@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { REASONING_EFFORTS, type ProjectVars } from "../domain/types.ts";
+import { importDefault, loadModules } from "../modules/index.ts";
 import { Logger } from "../observability/logger.ts";
 import { extractPromptVarRefs, findMissingProjectVars } from "../prompt/template.ts";
 import {
@@ -75,65 +76,41 @@ export interface LoadPipelinesOptions {
 }
 
 /**
- * Loads and validates all TypeScript pipeline definitions under `<projectDir>/pipelines/*.ts`.
- * Excludes test files (`*.test.ts`), declaration files (`*.d.ts`), and helper subdirectories.
+ * Loads and validates the pipelines under `<projectDir>/pipelines/*.ts`, in file name order. A
+ * file that fails to load or compile is logged and skipped, and so is a pipeline whose id an
+ * earlier file already defined; the project's other pipelines still load.
  */
-export async function loadProjectPipelines(
-  options: LoadPipelinesOptions,
+export function loadProjectPipelines(
+  options: LoadPipelinesOptions & { readonly logger: Logger },
 ): Promise<PipelineDefinition[]> {
-  const pipelinesDir = path.join(options.projectDir, "pipelines");
-  if (!existsSync(pipelinesDir)) return [];
-
-  const entries = await readdir(pipelinesDir, { withFileTypes: true });
-  const files = entries
-    .filter(
-      (e) =>
-        e.isFile() &&
-        e.name.endsWith(".ts") &&
-        !e.name.endsWith(".d.ts") &&
-        !e.name.endsWith(".test.ts") &&
-        !e.name.startsWith("_"),
-    )
-    .map((e) => path.join(pipelinesDir, e.name))
-    .sort();
-
-  const definitions: PipelineDefinition[] = [];
-  const seenIds = new Set<string>();
-
-  for (const filePath of files) {
-    const def = await loadSinglePipelineFile(filePath, options);
-    if (seenIds.has(def.id)) {
-      throw new Error(`Duplicate pipeline id "${def.id}" in project ${options.projectId}`);
-    }
-    seenIds.add(def.id);
-    definitions.push(def);
-  }
-
-  return definitions;
+  return loadModules(path.join(options.projectDir, "pipelines"), {
+    kind: "pipeline",
+    logger: options.logger,
+    logFields: { projectId: options.projectId },
+    toItems: (exported, filePath) => compileModule(exported, filePath, options),
+    idOf: (definition) => definition.id,
+  });
 }
 
-let pipelineModuleImportSeq = 0;
-
+/** Loads one pipeline file; throws why it cannot. */
 export async function loadSinglePipelineFile(
   filePath: string,
   options: LoadPipelinesOptions,
 ): Promise<PipelineDefinition> {
-  const resolved = path.resolve(filePath);
-  const fileStat = await stat(resolved);
-  // Bun preserves query-string cache busting on filesystem paths (whereas `file://` URLs strip `?v=`).
-  const specifier = `${resolved}?v=${fileStat.mtimeMs}-${++pipelineModuleImportSeq}`;
-  const mod = (await import(specifier)) as { default?: unknown };
+  return compileModule(await importDefault(filePath), path.resolve(filePath), options);
+}
 
-  if (!isPipelineBlueprint(mod.default)) {
+function compileModule(
+  exported: unknown,
+  filePath: string,
+  options: LoadPipelinesOptions,
+): Promise<PipelineDefinition> {
+  if (!isPipelineBlueprint(exported)) {
     throw new Error(
       `Pipeline module ${filePath} must default-export a definePipeline(...) blueprint`,
     );
   }
-
-  return compilePipelineBlueprint(mod.default, {
-    ...options,
-    filePath: resolved,
-  });
+  return compilePipelineBlueprint(exported, { ...options, filePath });
 }
 
 export interface CompilePipelineOptions extends LoadPipelinesOptions {

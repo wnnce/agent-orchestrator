@@ -262,6 +262,7 @@ export default definePipeline({
       projectId: "proj-1",
       projectDir,
       projectVars: { team: "Core" },
+      logger: new Logger({ sink: () => {} }),
     });
     expect(defs).toHaveLength(1);
     const def = defs[0]!;
@@ -378,6 +379,42 @@ export default definePipeline({
     await expect(loadSinglePipelineFile(traversalPath, opts)).rejects.toThrow(
       "escapes project directory",
     );
+  });
+
+  it("a broken pipeline file or a duplicate id does not keep the project's other pipelines from loading", async () => {
+    const projectDir = await makeTempDir("ao-pipe-skip-");
+    const dir = path.join(projectDir, "pipelines");
+    await mkdir(dir, { recursive: true });
+    const pipeline = (
+      id: string,
+      name: string,
+    ) => `import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  id: ${JSON.stringify(id)},
+  name: ${JSON.stringify(name)},
+  nodes: [node.agent({ id: "work", name: "Work", prompt: "Do it" }), node.end({ id: "done", name: "Done" })],
+});
+`;
+    await writeFile(path.join(dir, "a.ts"), pipeline("release", "Release"), "utf8");
+    await writeFile(path.join(dir, "b.ts"), "export default { not: 'a pipeline' };\n", "utf8");
+    await writeFile(path.join(dir, "c.ts"), pipeline("release", "Release again"), "utf8");
+    await writeFile(path.join(dir, "d.ts"), pipeline("hotfix", "Hotfix"), "utf8");
+    const lines: string[] = [];
+
+    const defs = await loadProjectPipelines({
+      projectId: "proj-1",
+      projectDir,
+      logger: new Logger({ sink: (line) => lines.push(line) }),
+    });
+
+    expect(defs.map((d) => [d.id, d.name])).toEqual([
+      ["release", "Release"],
+      ["hotfix", "Hotfix"],
+    ]);
+    const output = lines.join("\n");
+    expect(output).toContain("failed to load pipeline");
+    expect(output).toContain("must default-export a definePipeline(...) blueprint");
+    expect(output).toContain("duplicate pipeline skipped");
   });
 
   it("loads the repository's projects/example/pipelines/feature-delivery.ts template cleanly", async () => {

@@ -6,7 +6,7 @@ Agent Orchestrator pipelines are authored in pure TypeScript under:
 projects/<projectId>/pipelines/*.ts
 ```
 
-Every `.ts` module in `pipelines/` (excluding `*.test.ts`, `*.d.ts`, and files prefixed with `_`) must `export default definePipeline(...)`.
+Every `.ts` module in `pipelines/` (excluding `*.test.ts`, `*.spec.ts`, `*.d.ts`, and files prefixed with `_`) must `export default definePipeline(...)`. A file that fails to load is logged and skipped, and so is a pipeline whose id an earlier file (by file name) already defined; the project's other pipelines still load. An edited file is picked up the next time pipelines are loaded.
 
 ## 1. Core Exports
 

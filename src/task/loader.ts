@@ -3,6 +3,7 @@ import { access, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ProjectConfig, ProjectVars } from "../domain/types.ts";
+import { importDefault, isModuleFile } from "../modules/index.ts";
 import { Logger } from "../observability/logger.ts";
 import { findMissingProjectVars } from "../prompt/template.ts";
 import { isDefinedTask, type TaskRun, taskSpecSchema } from "./sdk.ts";
@@ -24,26 +25,6 @@ interface CachedTsHandler {
   readonly filePath: string;
   readonly mtimeMs: number;
   readonly handler: TaskRun;
-}
-
-const DEFAULT_TS_INIT_TIMEOUT_MS = 10_000;
-
-/**
- * Determines whether a filename under `tasks/` should be loaded as a TypeScript task module.
- * Ignores declaration files (`*.d.ts`), test files (`*.test.ts`, `*.spec.ts`),
- * and underscore-prefixed helper modules (`_*.ts`).
- */
-export function isTsTaskFile(fileName: string): boolean {
-  if (!fileName.endsWith(".ts")) return false;
-  if (fileName.startsWith("_")) return false;
-  if (
-    fileName.endsWith(".d.ts") ||
-    fileName.endsWith(".test.ts") ||
-    fileName.endsWith(".spec.ts")
-  ) {
-    return false;
-  }
-  return true;
 }
 
 /**
@@ -120,26 +101,14 @@ export async function loadTsTaskModule(
   const absPath = path.resolve(filePath);
   const fileStat = await stat(absPath);
   const mtimeMs = fileStat.mtimeMs;
-  const initTimeoutMs = options.initTimeoutMs ?? DEFAULT_TS_INIT_TIMEOUT_MS;
-  // Note: Bun preserves query-string cache busting on filesystem paths (whereas `file://` URLs strip `?v=`).
-  const specifier = `${absPath}?v=${mtimeMs}`;
-
-  let mod: unknown;
+  let defaultExport: unknown;
   try {
-    mod = await withTimeout(
-      import(specifier),
-      initTimeoutMs,
-      `Timed out importing TS task module ${absPath} after ${initTimeoutMs}ms`,
-    );
+    defaultExport = await importDefault(absPath, { timeoutMs: options.initTimeoutMs });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new Error(`Failed to import TS task module ${absPath}: ${msg}`);
   }
 
-  const defaultExport =
-    mod && typeof mod === "object" && "default" in mod
-      ? (mod as { default?: unknown }).default
-      : undefined;
   const exported = Array.isArray(defaultExport) ? defaultExport : [defaultExport];
   if (exported.length === 0 || !exported.every(isDefinedTask)) {
     throw new Error(
@@ -257,7 +226,7 @@ export class TaskLoader {
         continue;
       }
 
-      if (isTsTaskFile(entry.name)) {
+      if (isModuleFile(entry.name)) {
         try {
           const loaded = await loadTsTaskModule(filePath, projectId, options);
           for (const task of loaded.tasks) {
@@ -346,20 +315,5 @@ export class TaskLoader {
       allTasks.push(...tasks);
     }
     return allTasks;
-  }
-}
-
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  if (!timeoutMs || timeoutMs <= 0) return promise;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(message)), timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
   }
 }

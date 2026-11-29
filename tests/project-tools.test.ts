@@ -17,12 +17,7 @@ import {
   type RuntimeContext,
   type RuntimeTurn,
 } from "../src/runtime/index.ts";
-import {
-  builtinTools,
-  isProjectToolFile,
-  loadProjectTools,
-  ToolRegistry,
-} from "../src/tools/index.ts";
+import { builtinTools, loadProjectTools, ToolRegistry } from "../src/tools/index.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
@@ -40,15 +35,6 @@ afterEach(async () => {
 });
 
 describe("project custom tools loader", () => {
-  test("filters project tool filenames accurately", () => {
-    expect(isProjectToolFile("query-stats.ts")).toBe(true);
-    expect(isProjectToolFile("_helper.ts")).toBe(false);
-    expect(isProjectToolFile("query.test.ts")).toBe(false);
-    expect(isProjectToolFile("query.spec.ts")).toBe(false);
-    expect(isProjectToolFile("types.d.ts")).toBe(false);
-    expect(isProjectToolFile("README.md")).toBe(false);
-  });
-
   test("loads single and array defineTool exports, skips invalid files and duplicate custom names", async () => {
     const projectDir = await tempDir("ao-project-tools-");
     const toolsDir = path.join(projectDir, "tools");
@@ -122,7 +108,7 @@ export default defineTool({
     expect(loaded.every((t) => t.source === "project")).toBe(true);
     expect(builtinTools.every((t) => t.source === "builtin")).toBe(true);
     expect(
-      logs.some((l) => l.level === "warn" && l.message.includes("duplicate custom project tool")),
+      logs.some((l) => l.level === "warn" && l.message.includes("duplicate project tool")),
     ).toBe(true);
     expect(
       logs.some((l) => l.level === "error" && l.message.includes("failed to load project tool")),
