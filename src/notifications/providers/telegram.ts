@@ -138,13 +138,23 @@ export class TelegramNotificationProvider implements NotificationProvider {
   private markdownToTelegramHtml(md: string): string {
     let out = this.escapeHtml(md);
 
+    // Code and links are converted first and set aside, so the emphasis rules below do not
+    // rewrite their contents (e.g. the underscores of a URL or a snake_case name).
+    const kept: string[] = [];
+    const keep = (html: string): string => `\uE000${kept.push(html) - 1}\uE001`;
+
     // Fenced code blocks ```lang\ncode``` -> <pre><code>code</code></pre>
-    out = out.replace(/```(?:[a-zA-Z0-9_-]+)?\n?([\s\S]*?)```/g, (_m, code) => {
-      return `<pre><code>${code.trim()}</code></pre>`;
-    });
+    out = out.replace(/```(?:[a-zA-Z0-9_-]+)?\n?([\s\S]*?)```/g, (_m, code: string) =>
+      keep(`<pre><code>${code.trim()}</code></pre>`),
+    );
 
     // Inline code `code` -> <code>code</code>
-    out = out.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    out = out.replace(/`([^`\n]+)`/g, (_m, code: string) => keep(`<code>${code}</code>`));
+
+    // Links [text](url) -> <a href="url">text</a>
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, text: string, url: string) =>
+      keep(`<a href="${url}">${text}</a>`),
+    );
 
     // Headings # Title, ## Title, ### Title -> <b>Title</b>
     out = out.replace(/^#{1,6}\s+(.+)$/gm, "<b>$1</b>");
@@ -167,15 +177,12 @@ export class TelegramNotificationProvider implements NotificationProvider {
     out = out.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "<i>$1</i>");
     out = out.replace(/(?<!_)_([^_\n]+)_(?!_)/g, "<i>$1</i>");
 
-    // Links [text](url) -> <a href="url">text</a>
-    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
-
     // Horizontal rule --- -> ──────────────
     out = out.replace(/^-{3,}$/gm, "──────────────");
 
     // Unordered lists - item or * item -> • item
     out = out.replace(/^[\s]*[-*]\s+(.+)$/gm, "• $1");
 
-    return out;
+    return out.replace(/\uE000(\d+)\uE001/g, (_m, index: string) => kept[Number(index)] ?? "");
   }
 }

@@ -379,6 +379,22 @@ describe("TelegramNotificationProvider", () => {
     expect(formatted).toContain('<a href="https://example.com/dash">Dashboard</a>');
   });
 
+  it("leaves underscores and asterisks inside links and code untouched", () => {
+    const formatted = provider.formatHtml({
+      title: "News",
+      text: "News",
+      markdown:
+        "• [Claude *on* ML](https://www.reddit.com/r/x/comments/1/claude_isnt_just_refusing_ml_work/): see `snake_case_name` and _this_\n```\nlet a_b_c = **x**;\n```",
+    });
+
+    expect(formatted).toContain(
+      '<a href="https://www.reddit.com/r/x/comments/1/claude_isnt_just_refusing_ml_work/">Claude *on* ML</a>',
+    );
+    expect(formatted).toContain("<code>snake_case_name</code>");
+    expect(formatted).toContain("<i>this</i>");
+    expect(formatted).toContain("<pre><code>let a_b_c = **x**;</code></pre>");
+  });
+
   it("escapes raw HTML tags to prevent entity injection", () => {
     const formatted = provider.formatHtml({
       title: "<Script> & Alerts",
