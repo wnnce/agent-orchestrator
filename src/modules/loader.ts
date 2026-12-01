@@ -1,8 +1,9 @@
 import type { Dirent } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Logger } from "../observability/logger.ts";
-import { ProjectModuleSnapshot } from "./project-modules.ts";
 
 const DEFAULT_IMPORT_TIMEOUT_MS = 10_000;
 
@@ -42,48 +43,99 @@ export async function listModuleFiles(dir: string): Promise<string[]> {
 }
 
 interface ImportModuleOptions {
-  /** The boundary for reloading local imports. Defaults to the entry's directory. */
+  /** The boundary for bundling local imports. Defaults to the entry's directory. */
   readonly rootDir?: string | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
-/** Loads one module with a fresh snapshot of its local imports. */
+/** Loads a fresh snapshot of a module and its local imports, within a single time budget. */
 export async function importDefault(
   filePath: string,
   options: ImportModuleOptions = {},
 ): Promise<unknown> {
-  const load = await createModuleImporter(
-    options.rootDir ?? path.dirname(path.resolve(filePath)),
-    options.timeoutMs,
-  );
-  return load(filePath);
-}
-
-export type ModuleImporter = (filePath: string) => Promise<unknown>;
-
-/** Captures one version to share across a set of module entries. */
-export async function createModuleImporter(
-  rootDir: string,
-  timeoutMs = DEFAULT_IMPORT_TIMEOUT_MS,
-): Promise<ModuleImporter> {
-  const snapshot = await ProjectModuleSnapshot.capture(rootDir);
-  return (filePath) => importEntry(snapshot.entry(filePath), filePath, timeoutMs);
-}
-
-async function importEntry(entry: string, filePath: string, timeoutMs: number): Promise<unknown> {
+  const directory = await mkdtemp(path.join(tmpdir(), "ao-module-"));
+  const snapshot = path.join(directory, "module.mjs");
+  const timeoutMs = options.timeoutMs ?? DEFAULT_IMPORT_TIMEOUT_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`loading ${filePath} timed out after ${timeoutMs}ms`)),
+      timeoutMs,
+    );
+  });
   try {
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`loading ${filePath} timed out after ${timeoutMs}ms`)),
-        timeoutMs,
-      );
-    });
-    const module: { default?: unknown } = await Promise.race([import(entry), deadline]);
+    const contents = await Promise.race([buildSnapshot(filePath, options.rootDir), deadline]);
+    await Promise.race([writeFile(snapshot, contents), deadline]);
+    const module: { default?: unknown } = await Promise.race([
+      import(pathToFileURL(snapshot).href),
+      deadline,
+    ]);
     return module.default;
   } finally {
     clearTimeout(timer);
+    await rm(directory, { recursive: true, force: true });
   }
+}
+
+async function buildSnapshot(filePath: string, rootDir?: string): Promise<string> {
+  const entry = await realpath(filePath);
+  const root = rootDir === undefined ? path.dirname(entry) : await realpath(rootDir);
+  const built = await Bun.build({
+    entrypoints: [entry],
+    target: "bun",
+    format: "esm",
+    packages: "external",
+    throw: false,
+    plugins: [
+      {
+        name: "project module snapshot",
+        setup(build) {
+          build.onResolve({ filter: /.*/ }, (args) => resolveSnapshotImport(root, args));
+          build.onLoad({ filter: /\.(?:[cm]?[jt]s|[jt]sx)$/ }, preserveSourceLocation);
+        },
+      },
+    ],
+  });
+  const output = built.outputs.find((artifact) => artifact.kind === "entry-point");
+  if (!built.success || !output) {
+    throw new Error(`failed to build ${entry}: ${built.logs.map((log) => log.message).join("\n")}`);
+  }
+  return output.text();
+}
+
+async function resolveSnapshotImport(
+  root: string,
+  { path: specifier, importer, resolveDir }: Bun.OnResolveArgs,
+): Promise<Bun.OnResolveResult | undefined> {
+  if (!importer) return;
+  const resolved = Bun.resolveSync(specifier, resolveDir);
+  if (!path.isAbsolute(resolved)) return { path: resolved, external: true };
+  const target = await realpath(resolved);
+  const relative = path.relative(root, target);
+  const isInside =
+    relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  const isFileImport = specifier.startsWith(".") || path.isAbsolute(specifier);
+  // Absolute paths keep external imports resolvable from the temporary directory.
+  return { path: target, external: !(isFileImport && isInside) };
+}
+
+async function preserveSourceLocation(source: Bun.OnLoadArgs): Promise<Bun.OnLoadResult> {
+  const { loader } = source;
+  if (loader !== "js" && loader !== "jsx" && loader !== "ts" && loader !== "tsx") return;
+  const contents = await Bun.file(source.path).text();
+  if (!/\bimport\s*\.\s*meta\b/.test(contents)) return { contents, loader };
+  // Each helper also needs its own location for reads relative to its source file.
+  const transpiler = new Bun.Transpiler({
+    loader,
+    define: {
+      "import.meta.url": JSON.stringify(pathToFileURL(source.path).href),
+      "import.meta.dir": JSON.stringify(path.dirname(source.path)),
+      "import.meta.path": JSON.stringify(source.path),
+      "import.meta.dirname": JSON.stringify(path.dirname(source.path)),
+      "import.meta.filename": JSON.stringify(source.path),
+    },
+  });
+  return { contents: transpiler.transformSync(contents), loader: "js" };
 }
 
 export interface LoadModulesOptions<T> extends ImportModuleOptions {
@@ -110,13 +162,10 @@ export async function loadModules<T>(dir: string, options: LoadModulesOptions<T>
   const { kind, logger, logFields } = options;
   const items: T[] = [];
   const definedIn = new Map<string, string>();
-  const files = await listModuleFiles(dir);
-  if (files.length === 0) return items;
-  const load = await createModuleImporter(options.rootDir ?? dir, options.timeoutMs);
-  for (const filePath of files) {
+  for (const filePath of await listModuleFiles(dir)) {
     let defined: readonly T[];
     try {
-      const exported = await load(filePath);
+      const exported = await importDefault(filePath, options);
       const result = await options.toItems(exported, filePath);
       defined = Array.isArray(result) ? result : [result as T];
     } catch (error) {

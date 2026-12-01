@@ -2,13 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ProjectConfig, ProjectVars } from "../domain/types.ts";
-import {
-  createModuleImporter,
-  importDefault,
-  isModuleFile,
-  readModuleDirectory,
-  type ModuleImporter,
-} from "../modules/index.ts";
+import { importDefault, isModuleFile, readModuleDirectory } from "../modules/index.ts";
 import { Logger } from "../observability/logger.ts";
 import { findMissingProjectVars } from "../prompt/template.ts";
 import { isDefinedTask, type TaskRun, taskSpecSchema } from "./sdk.ts";
@@ -94,12 +88,15 @@ export function parseTaskMarkdown(
 export async function loadTsTaskModule(
   filePath: string,
   projectId: string,
-  load: ModuleImporter = importDefault,
+  options: LoadTasksOptions & { readonly rootDir?: string } = {},
 ): Promise<LoadedTsModule> {
   const absPath = path.resolve(filePath);
   let defaultExport: unknown;
   try {
-    defaultExport = await load(absPath);
+    defaultExport = await importDefault(absPath, {
+      rootDir: options.rootDir,
+      timeoutMs: options.initTimeoutMs,
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new Error(`Failed to import TS task module ${absPath}: ${msg}`);
@@ -178,9 +175,6 @@ export class TaskLoader {
 
     const entries = await readModuleDirectory(tasksDir);
     entries.sort((a, b) => a.name.localeCompare(b.name));
-    const loadTs = entries.some((entry) => entry.isFile() && isModuleFile(entry.name))
-      ? await createModuleImporter(projectDir, options.initTimeoutMs)
-      : undefined;
 
     const tasks: TaskDefinition[] = [];
     const seenTaskKeys = new Set<string>();
@@ -219,9 +213,12 @@ export class TaskLoader {
         continue;
       }
 
-      if (loadTs && isModuleFile(entry.name)) {
+      if (isModuleFile(entry.name)) {
         try {
-          const loaded = await loadTsTaskModule(filePath, projectId, loadTs);
+          const loaded = await loadTsTaskModule(filePath, projectId, {
+            ...options,
+            rootDir: projectDir,
+          });
           for (const [task, handler] of loaded.handlers) {
             if (seenTaskKeys.has(task.taskKey)) {
               this.logger.error("duplicate task id detected; skipping ts task", {

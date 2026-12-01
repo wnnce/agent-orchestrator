@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { importDefault, isModuleFile, listModuleFiles, loadModules } from "../src/modules/index.ts";
 import { Logger } from "../src/observability/logger.ts";
@@ -57,7 +58,7 @@ describe("importDefault", () => {
     expect(await importDefault(file)).toEqual({ n: 2 });
   });
 
-  test("reloads helpers through a symlinked root and shares external modules", async () => {
+  test("bundles helpers through a symlinked root and shares external modules", async () => {
     const dir = await tempDir();
     const project = path.join(dir, "project");
     const linked = path.join(dir, "linked");
@@ -75,7 +76,7 @@ describe("importDefault", () => {
       path.join(project, "main.ts"),
       `import { z } from "zod";
 import { defineTask } from "../sdk";
-import { prompt } from "./helpers/_prompt";
+import { prompt } from "./helpers/_prompt.ts";
 export default { z, defineTask, prompt };`,
     );
     const entry = path.join(linked, "main.ts");
@@ -95,6 +96,33 @@ export default { z, defineTask, prompt };`,
     const file = path.join(await tempDir(), "slow.ts");
     await writeFile(file, "await new Promise((r) => setTimeout(r, 1_000));\nexport default 1;\n");
     await expect(importDefault(file, { timeoutMs: 20 })).rejects.toThrow("timed out after 20ms");
+  });
+
+  test("preserves the source location of a bundled helper", async () => {
+    const dir = await realpath(await tempDir());
+    const helpers = path.join(dir, "helpers");
+    const helper = path.join(helpers, "_location.ts");
+    const entry = path.join(dir, "main.ts");
+    await mkdir(helpers);
+    await writeFile(
+      helper,
+      `export default {
+  url: import.meta.url,
+  dir: import.meta.dir,
+  path: import.meta.path,
+  dirname: import.meta.dirname,
+  filename: import.meta.filename,
+};`,
+    );
+    await writeFile(entry, `export { default } from "./helpers/_location.ts";`);
+
+    expect(await importDefault(entry)).toEqual({
+      url: pathToFileURL(helper).href,
+      dir: helpers,
+      path: helper,
+      dirname: helpers,
+      filename: helper,
+    });
   });
 });
 
