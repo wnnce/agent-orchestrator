@@ -29,6 +29,7 @@ import {
   PipelineActionModal,
   type PipelineActionModalKind,
 } from "../pipeline/PipelineActionModals";
+import { getPipelineRunTiming } from "../pipeline/PipelineDuration";
 import { PipelineHumanNodePanel } from "../pipeline/PipelineHumanNodePanel";
 import { PipelineOverviewPanel } from "../pipeline/PipelineOverviewPanel";
 import { PipelineRunSidebar } from "../pipeline/PipelineRunSidebar";
@@ -266,12 +267,7 @@ export function PipelineRunView() {
             ? "阶段执行失败，可点击右上角 Retry 重新尝试"
             : "当前会话为只读状态";
 
-  const totalDurationMs = (() => {
-    const start = new Date(run.createdAt).getTime();
-    const end = run.finishedAt ? new Date(run.finishedAt).getTime() : Date.now();
-    if (Number.isNaN(start) || Number.isNaN(end) || end < start) return undefined;
-    return end - start;
-  })();
+  const runTiming = getPipelineRunTiming(run, activeNodeRun);
 
   const isOverviewMode = effectiveView.kind === "overview";
 
@@ -429,7 +425,7 @@ export function PipelineRunView() {
               effectiveView.kind === "unreached" ? effectiveView.nodeId : null
             }
             sseConnected={sseConnected}
-            totalDurationMs={totalDurationMs}
+            runTiming={runTiming}
             onSelectOverview={() => setSelectedView({ kind: "overview" })}
             onSelectNodeRun={(id) => setSelectedView({ kind: "nodeRun", nodeRunId: id })}
             onSelectUnreachedNode={(nodeId) => setSelectedView({ kind: "unreached", nodeId })}
@@ -445,7 +441,7 @@ export function PipelineRunView() {
               nodeRuns={nodeRuns}
               actions={actions}
               cleanups={detail.cleanups ?? []}
-              totalDurationMs={totalDurationMs}
+              runTiming={runTiming}
               onInspectNodeRun={(id) => setSelectedView({ kind: "nodeRun", nodeRunId: id })}
             />
           ) : effectiveView.kind === "unreached" ? (
@@ -563,7 +559,7 @@ export function PipelineRunView() {
             nodes={nodes}
             actions={actions}
             selectedNodeRun={isOverviewMode ? null : selectedNodeRun}
-            totalDurationMs={totalDurationMs}
+            runTiming={runTiming}
             sessionData={sessionInspectorData}
             onClose={() => setShowInspector(false)}
           />

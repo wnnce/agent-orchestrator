@@ -12,8 +12,9 @@ import type {
   TaskExecutionRecord,
 } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
-import { formatDateTime, formatDuration } from "../../utils/formatters";
+import { formatDateTime } from "../../utils/formatters";
 import { EASE_OUT_EXPO } from "../../utils/motion";
+import { LiveDuration } from "../common/LiveTime";
 import { LogViewer, type LogEntry } from "../common/LogViewer";
 
 export interface TaskExecutionDetailProps {
@@ -137,7 +138,11 @@ export function TaskExecutionDetail({ execution, task }: TaskExecutionDetailProp
 
               <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--text-muted)]">
                 <Clock className="w-3 h-3" />
-                <span>{formatDuration(execution.durationMs)}</span>
+                <LiveDuration
+                  startedAt={execution.startedAt}
+                  finishedAt={execution.finishedAt}
+                  durationMs={execution.durationMs}
+                />
               </span>
 
               {execution.startedAt && (

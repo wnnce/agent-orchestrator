@@ -55,7 +55,7 @@ export function mergeTurnUsageIntoSummary(
 }
 
 export function formatDuration(ms?: number): string {
-  if (ms === undefined || ms === null) return "-";
+  if (ms === undefined || !Number.isFinite(ms) || ms < 0) return "-";
   if (ms < 1000) return `${ms}ms`;
   const sec = Math.floor(ms / 1000);
   if (sec < 60) return `${sec}s`;
@@ -76,23 +76,37 @@ export function formatDateTime(isoString?: string): string {
   }
 }
 
-export function formatTimeAgo(isoString?: string): string {
-  if (!isoString) return "-";
-  try {
-    const time = new Date(isoString).getTime();
-    const diff = Date.now() - time;
-    if (diff < 5000) return "刚刚";
-    const sec = Math.floor(diff / 1000);
-    if (sec < 60) return `${sec} 秒前`;
-    const min = Math.floor(sec / 60);
-    if (min < 60) return `${min} 分钟前`;
-    const hours = Math.floor(min / 60);
-    if (hours < 24) return `${hours} 小时前`;
-    const days = Math.floor(hours / 24);
-    return `${days} 天前`;
-  } catch {
-    return isoString;
+export function formatTimeAgo(isoString: string | undefined, now: number): string {
+  const time = Date.parse(isoString ?? "");
+  if (!Number.isFinite(time)) return "-";
+  const diff = now - time;
+  if (diff < 5000) return "刚刚";
+  const sec = Math.floor(diff / 1000);
+  if (sec < 60) return `${sec} 秒前`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min} 分钟前`;
+  const hours = Math.floor(min / 60);
+  if (hours < 24) return `${hours} 小时前`;
+  const days = Math.floor(hours / 24);
+  return `${days} 天前`;
+}
+
+export function formatCountdown(remainingMs: number, unit: "seconds" | "minutes"): string {
+  if (unit === "minutes") {
+    if (remainingMs <= 0) return "即将触发";
+    const minutes = Math.ceil(remainingMs / 60_000);
+    if (minutes < 60) return `${minutes}m 后`;
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest > 0 ? `${hours}h ${rest}m 后` : `${hours}h 后`;
   }
+
+  if (remainingMs <= 0) return "due now";
+  const seconds = Math.max(1, Math.round(remainingMs / 1000));
+  if (seconds < 60) return `in ${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return rest > 0 ? `in ${minutes}m ${rest}s` : `in ${minutes}m`;
 }
 
 export function formatJobStatus(status: ScheduledJobStatusCode): {

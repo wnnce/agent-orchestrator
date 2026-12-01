@@ -22,8 +22,9 @@ import { useCurrentProject } from "../../layouts/ProjectLayout";
 import { queryKeys } from "../../queries";
 import { ROUTES } from "../../routes";
 import type { ProjectRuntimeDefault, TaskDefinition, TaskExecutionRecord } from "../../types";
-import { formatDateTime, formatDuration, formatTimeAgo } from "../../utils/formatters";
+import { formatDateTime, formatDuration } from "../../utils/formatters";
 import { EASE_OUT_EXPO } from "../../utils/motion";
+import { LiveDuration, RelativeTime } from "../common/LiveTime";
 import { ResizablePane } from "../common/ResizablePane";
 import { SessionConversation } from "../session/SessionConversation";
 import { TaskExecutionDetail } from "../task/TaskExecutionDetail";
@@ -820,14 +821,20 @@ export function TasksView() {
                           </div>
                           <span className="text-[10px] text-[var(--text-muted)] inline-flex items-center gap-1 shrink-0">
                             <Clock className="w-2.5 h-2.5 opacity-70" />
-                            <span>{formatDuration(exec.durationMs)}</span>
+                            <LiveDuration
+                              startedAt={exec.startedAt}
+                              finishedAt={exec.finishedAt}
+                              durationMs={exec.durationMs}
+                            />
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--text-muted)]">
-                          <span className="truncate">
-                            {exec.startedAt ? formatTimeAgo(exec.startedAt) : "-"}
-                          </span>
+                          <RelativeTime
+                            at={exec.startedAt}
+                            className="truncate"
+                            title={formatDateTime(exec.startedAt)}
+                          />
                           <span className="inline-flex items-center gap-1 shrink-0 opacity-80">
                             {exec.sessionId ? (
                               <MessageSquare className="w-2.5 h-2.5 text-indigo-400" />

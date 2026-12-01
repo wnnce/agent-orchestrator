@@ -29,9 +29,10 @@ import { useCurrentProject } from "../../layouts/ProjectLayout";
 import { queryKeys } from "../../queries";
 import { ROUTES } from "../../routes";
 import type { RuntimeInfo, SessionRoute } from "../../types";
-import { formatTimeAgo, formatDateTime, formatTokenCount } from "../../utils/formatters";
+import { formatDateTime, formatTokenCount } from "../../utils/formatters";
 import { copyToClipboard } from "../../utils/clipboard";
 import { EASE_OUT_EXPO, SPRING_SOFT } from "../../utils/motion";
+import { RelativeTime } from "../common/LiveTime";
 
 interface ColumnDef {
   id: "active" | "idle" | "suspended" | "closed";
@@ -262,7 +263,7 @@ function SessionCard({
             title={`最后活跃: ${s.lastActiveAt}`}
           >
             <Clock className="w-2.5 h-2.5 text-[var(--text-muted)]" />
-            <span>{formatTimeAgo(s.lastActiveAt)}</span>
+            <RelativeTime at={s.lastActiveAt} />
           </div>
           {s.createdAt && (
             <div

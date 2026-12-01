@@ -22,9 +22,10 @@ import type {
   PipelineRunRecord,
 } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
-import { formatDateTime, formatDuration } from "../../utils/formatters";
+import { formatDateTime } from "../../utils/formatters";
 import { MarkdownRenderer } from "../common/MarkdownRenderer";
 import { PipelineCleanupsSection } from "./PipelineCleanupsSection";
+import { PipelineRunDuration, type PipelineRunTiming } from "./PipelineDuration";
 import { getActionStyle, getOutcomeLabel, getPipelineStatusStyle } from "./pipelineStatus";
 
 export interface DerivedExternalLink {
@@ -132,7 +133,7 @@ interface PipelineOverviewPanelProps {
   nodeRuns: PipelineNodeRunRecord[];
   actions: PipelineActionRecord[];
   cleanups: PipelineCleanupRecord[];
-  totalDurationMs?: number;
+  runTiming: PipelineRunTiming;
   onInspectNodeRun: (nodeRunId: string) => void;
 }
 
@@ -142,7 +143,7 @@ export function PipelineOverviewPanel({
   nodeRuns,
   actions,
   cleanups,
-  totalDurationMs,
+  runTiming,
   onInspectNodeRun,
 }: PipelineOverviewPanelProps) {
   const [expandedActions, setExpandedActions] = useState<Record<string, boolean>>({});
@@ -207,7 +208,7 @@ export function PipelineOverviewPanel({
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
                     <Clock className="w-3 h-3" />
-                    {formatDuration(totalDurationMs)}
+                    <PipelineRunDuration {...runTiming} />
                   </span>
                   {totalReworks > 0 && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-mono bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">

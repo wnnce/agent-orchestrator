@@ -6,7 +6,12 @@ import type {
   PipelineRunOutcome,
   PipelineRunStatus,
 } from "../../types";
-import { formatDuration } from "../../utils/formatters";
+import {
+  PipelineNodeDuration,
+  PipelineRunDuration,
+  pipelineDurationWidthClassName,
+  type PipelineRunTiming,
+} from "./PipelineDuration";
 import { getActionStyle, getExecutorStyle, getPipelineStatusStyle } from "./pipelineStatus";
 
 interface PipelineStagesSidebarProps {
@@ -20,7 +25,7 @@ interface PipelineStagesSidebarProps {
   selectedNodeRunId?: string | null;
   selectedUnreachedNodeId?: string | null;
   sseConnected: boolean;
-  totalDurationMs?: number;
+  runTiming: PipelineRunTiming;
   onSelectOverview: () => void;
   onSelectNodeRun: (nodeRunId: string) => void;
   onSelectUnreachedNode: (nodeId: string) => void;
@@ -37,7 +42,7 @@ export function PipelineStagesSidebar({
   selectedNodeRunId,
   selectedUnreachedNodeId,
   sseConnected,
-  totalDurationMs,
+  runTiming,
   onSelectOverview,
   onSelectNodeRun,
   onSelectUnreachedNode,
@@ -219,9 +224,10 @@ export function PipelineStagesSidebar({
                             </span>
                           ) : null}
                         </div>
-                        <span className="text-[10px] text-[var(--text-muted)] tabular-nums shrink-0">
-                          {formatDuration(attempt.durationMs)}
-                        </span>
+                        <PipelineNodeDuration
+                          nodeRun={attempt}
+                          className={`${pipelineDurationWidthClassName} text-right font-mono text-[10px] text-[var(--text-muted)] shrink-0`}
+                        />
                       </button>
                     );
                   })}
@@ -270,7 +276,7 @@ export function PipelineStagesSidebar({
         </span>
         <span className="inline-flex items-center gap-1 tabular-nums">
           <Clock className="w-3 h-3" />
-          <span>{formatDuration(totalDurationMs)}</span>
+          <PipelineRunDuration {...runTiming} />
         </span>
       </div>
     </aside>
