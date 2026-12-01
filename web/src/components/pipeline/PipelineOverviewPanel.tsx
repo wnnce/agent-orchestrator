@@ -23,10 +23,9 @@ import type {
 } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
 import { formatDateTime } from "../../utils/formatters";
-import { LiveDuration } from "../common/LiveTime";
 import { MarkdownRenderer } from "../common/MarkdownRenderer";
 import { PipelineCleanupsSection } from "./PipelineCleanupsSection";
-import type { PipelineRunTiming } from "./PipelineDuration";
+import { PipelineRunDuration, type PipelineRunTiming } from "./PipelineDuration";
 import { getActionStyle, getOutcomeLabel, getPipelineStatusStyle } from "./pipelineStatus";
 
 export interface DerivedExternalLink {
@@ -209,10 +208,7 @@ export function PipelineOverviewPanel({
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
                     <Clock className="w-3 h-3" />
-                    <LiveDuration
-                      {...runTiming}
-                      className="inline-block min-w-[8ch] whitespace-nowrap"
-                    />
+                    <PipelineRunDuration {...runTiming} />
                   </span>
                   {totalReworks > 0 && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-mono bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">

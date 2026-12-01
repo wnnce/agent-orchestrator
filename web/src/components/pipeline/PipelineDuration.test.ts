@@ -5,7 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PipelineCleanupRecord, PipelineNodeRunRecord, PipelineRunRecord } from "../../types";
 import { LiveDuration } from "../common/LiveTime";
 import { PipelineCleanupsSection } from "./PipelineCleanupsSection";
-import { getPipelineRunTiming, PipelineNodeDuration } from "./PipelineDuration";
+import {
+  getPipelineRunTiming,
+  PipelineNodeDuration,
+  PipelineRunDuration,
+} from "./PipelineDuration";
 
 const createdAt = "2026-01-01T00:00:00Z";
 const finishedAt = "2026-01-01T00:01:15Z";
@@ -66,6 +70,19 @@ test("settling runs keep counting and completed or cancelled runs use their fini
     const timing = getPipelineRunTiming({ ...failedRun, status, finishedAt }, failedNode);
     expect(timing).toEqual({ startedAt: createdAt, finishedAt, running: false });
   }
+});
+
+test.each([
+  [60_009_000, "1000m 9s"],
+  [60_010_000, "1000m 10s"],
+] as const)("total duration reserves room for long runs (%i ms)", (elapsedMs, text) => {
+  const finishedAt = new Date(Date.parse(createdAt) + elapsedMs).toISOString();
+  const markup = renderToStaticMarkup(
+    createElement(PipelineRunDuration, { startedAt: createdAt, finishedAt, running: false }),
+  );
+  expect(markup).toBe(
+    `<span class="tabular-nums inline-block min-w-[10ch] whitespace-nowrap">${text}</span>`,
+  );
 });
 
 test("a finished attempt uses its own timing and legacy terminal attempts stay static", () => {

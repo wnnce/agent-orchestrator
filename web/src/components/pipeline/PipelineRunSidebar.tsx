@@ -28,9 +28,13 @@ import type {
 } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
 import { calculateCacheHitRate, formatDateTime, formatTokenCount } from "../../utils/formatters";
-import { LiveDuration, RelativeTime } from "../common/LiveTime";
+import { RelativeTime } from "../common/LiveTime";
 import type { SessionInspectorData } from "../session/SessionConversation";
-import { PipelineNodeDuration, type PipelineRunTiming } from "./PipelineDuration";
+import {
+  PipelineNodeDuration,
+  PipelineRunDuration,
+  type PipelineRunTiming,
+} from "./PipelineDuration";
 import { extractDerivedRunLinks } from "./PipelineOverviewPanel";
 import { getActionStyle, getPipelineStatusStyle, getWorkspaceStatusLabel } from "./pipelineStatus";
 
@@ -218,10 +222,7 @@ export function PipelineRunSidebar({
             <div className="flex items-center justify-between gap-3">
               <dt className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">总耗时</dt>
               <dd className="font-mono text-[11px] text-[var(--text-primary)] tabular-nums">
-                <LiveDuration
-                  {...runTiming}
-                  className="inline-block min-w-[8ch] whitespace-nowrap"
-                />
+                <PipelineRunDuration {...runTiming} />
               </dd>
             </div>
 

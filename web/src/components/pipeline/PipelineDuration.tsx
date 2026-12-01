@@ -20,6 +20,10 @@ export function getPipelineRunTiming(
   };
 }
 
+export function PipelineRunDuration(timing: PipelineRunTiming) {
+  return <LiveDuration {...timing} className="inline-block min-w-[10ch] whitespace-nowrap" />;
+}
+
 export function PipelineNodeDuration({
   nodeRun,
   className,

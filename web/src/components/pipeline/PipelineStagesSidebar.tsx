@@ -6,8 +6,11 @@ import type {
   PipelineRunOutcome,
   PipelineRunStatus,
 } from "../../types";
-import { LiveDuration } from "../common/LiveTime";
-import { PipelineNodeDuration, type PipelineRunTiming } from "./PipelineDuration";
+import {
+  PipelineNodeDuration,
+  PipelineRunDuration,
+  type PipelineRunTiming,
+} from "./PipelineDuration";
 import { getActionStyle, getExecutorStyle, getPipelineStatusStyle } from "./pipelineStatus";
 
 interface PipelineStagesSidebarProps {
@@ -272,7 +275,7 @@ export function PipelineStagesSidebar({
         </span>
         <span className="inline-flex items-center gap-1 tabular-nums">
           <Clock className="w-3 h-3" />
-          <LiveDuration {...runTiming} className="min-w-[8ch] whitespace-nowrap" />
+          <PipelineRunDuration {...runTiming} />
         </span>
       </div>
     </aside>
