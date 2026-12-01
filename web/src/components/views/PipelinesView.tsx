@@ -32,15 +32,21 @@ import { formatDateTime, formatTimeAgo } from "../../utils/formatters";
 import { EASE_OUT_EXPO } from "../../utils/motion";
 import { EmptyState } from "../common/EmptyState";
 import { NewPipelineRunModal } from "../pipeline/NewPipelineRunModal";
-import {
-  getExecutorStyle,
-  getPipelineStatusStyle,
-  isTerminalRunStatus,
-} from "../pipeline/pipelineStatus";
+import { getExecutorStyle, getPipelineStatusStyle, isFlowOpen } from "../pipeline/pipelineStatus";
 
 type StatusFilter = "all" | "active" | "attention" | "done";
 
 const PAGE_LIMIT = 60;
+
+/** The last board column: runs whose flow has ended, settling or settled. */
+const ENDED_LANE_ID = "__ended__";
+
+interface BoardLane {
+  readonly id: string;
+  readonly name: string;
+  /** Absent for the ended lane. */
+  readonly node?: PipelineNodeSnapshot;
+}
 
 function getExecutorDotColor(executor: PipelineNodeExecutorType): string {
   switch (executor) {
@@ -50,8 +56,6 @@ function getExecutorDotColor(executor: PipelineNodeExecutorType): string {
       return "bg-cyan-500";
     case "human":
       return "bg-violet-500";
-    case "terminal":
-      return "bg-emerald-500";
     default:
       return "bg-neutral-500";
   }
@@ -275,7 +279,7 @@ export function PipelinesView() {
           return false;
         }
       } else if (statusFilter === "done") {
-        if (!isTerminalRunStatus(run.status)) {
+        if (isFlowOpen(run.status)) {
           return false;
         }
       }
@@ -291,28 +295,23 @@ export function PipelinesView() {
     });
   }, [runs, searchQuery, statusFilter]);
 
-  // Group runs into swimlanes strictly by topology node order
-  const runsByNode = useMemo(() => {
-    const map = new Map<string, PipelineRunRecord[]>();
-    for (const node of boardNodes) {
-      map.set(node.id, []);
-    }
-    const terminalNode = boardNodes.find((n) => n.terminal) ?? boardNodes[boardNodes.length - 1];
+  // One swimlane per node in topology order, then one for runs whose flow has ended
+  const lanes: BoardLane[] = useMemo(
+    () => [
+      ...boardNodes.map((node) => ({ id: node.id, name: node.name, node })),
+      { id: ENDED_LANE_ID, name: "Ended" },
+    ],
+    [boardNodes],
+  );
 
+  const runsByLane = useMemo(() => {
+    const map = new Map<string, PipelineRunRecord[]>(lanes.map((lane) => [lane.id, []]));
     for (const run of filteredRuns) {
-      if (run.status === "cancelled" && terminalNode) {
-        map.get(terminalNode.id)?.push(run);
-        continue;
-      }
-      const bucket = map.get(run.currentNodeId);
-      if (bucket) {
-        bucket.push(run);
-      } else if (terminalNode) {
-        map.get(terminalNode.id)?.push(run);
-      }
+      const lane = isFlowOpen(run.status) ? map.get(run.currentNodeId) : undefined;
+      (lane ?? map.get(ENDED_LANE_ID))?.push(run);
     }
     return map;
-  }, [boardNodes, filteredRuns]);
+  }, [lanes, filteredRuns]);
 
   const counts = useMemo(() => {
     let attention = 0;
@@ -320,7 +319,7 @@ export function PipelinesView() {
     let done = 0;
     for (const r of runs) {
       if (r.status === "waiting_confirmation" || r.status === "failed") attention += 1;
-      else if (isTerminalRunStatus(r.status)) done += 1;
+      else if (!isFlowOpen(r.status)) done += 1;
       else active += 1;
     }
     return { all: runs.length, active, attention, done };
@@ -667,23 +666,24 @@ export function PipelinesView() {
       {/* Open Flat Swimlane Board (matching SessionBoard column design — no outer lane cards) */}
       <div className="flex-1 overflow-x-auto overflow-y-hidden p-4 md:p-6 min-h-0">
         <div className="flex gap-6 h-full min-w-max">
-          {boardNodes.map((node, index) => {
-            const laneRuns = runsByNode.get(node.id) ?? [];
-            const execStyle = getExecutorStyle(node.executor);
+          {lanes.map((lane, index) => {
+            const { node } = lane;
+            const laneRuns = runsByLane.get(lane.id) ?? [];
+            const execStyle = node ? getExecutorStyle(node.executor) : undefined;
             const hasActiveRun = laneRuns.some(
               (r) => r.status === "running" || r.status === "waiting_confirmation",
             );
 
             return (
               <div
-                key={node.id}
+                key={lane.id}
                 className="w-[300px] xl:w-[320px] shrink-0 flex flex-col h-full min-h-0"
               >
                 {/* Plain Text Column Header (SessionBoard style) */}
                 <div className="flex items-center justify-between gap-2 pb-3 px-1 shrink-0 select-none">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${getExecutorDotColor(node.executor)} ${
+                      className={`w-2 h-2 rounded-full shrink-0 ${node ? getExecutorDotColor(node.executor) : "bg-emerald-500"} ${
                         hasActiveRun ? "animate-pulse" : ""
                       }`}
                     />
@@ -692,19 +692,21 @@ export function PipelinesView() {
                     </span>
                     <h3
                       className="font-mono text-xs font-semibold tracking-wider text-[var(--text-primary)] uppercase truncate"
-                      title={`${node.name} (${node.id})`}
+                      title={node ? `${lane.name} (${lane.id})` : "Runs whose flow has ended"}
                     >
-                      {node.name}
+                      {lane.name}
                     </h3>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      className={`px-1.5 py-0.5 rounded-[var(--radius-xs)] text-[10px] font-mono border ${execStyle.badgeClass}`}
-                    >
-                      {execStyle.label}
-                    </span>
-                    {node.gate === "manual" && (
+                    {execStyle && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-[var(--radius-xs)] text-[10px] font-mono border ${execStyle.badgeClass}`}
+                      >
+                        {execStyle.label}
+                      </span>
+                    )}
+                    {node?.gate === "manual" && (
                       <span
                         title="Manual Approval Gate"
                         className="inline-flex items-center px-1 py-0.5 rounded-[var(--radius-xs)] text-[10px] bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20"
@@ -850,8 +852,8 @@ export function PipelinesView() {
                     </AnimatePresence>
                   )}
 
-                  {/* Pagination button on terminal column */}
-                  {node.terminal && hasMore && (
+                  {/* Pagination button on the ended column */}
+                  {!node && hasMore && (
                     <button
                       type="button"
                       onClick={() => void handleLoadMore()}

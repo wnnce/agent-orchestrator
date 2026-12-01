@@ -447,11 +447,18 @@ export interface ChatMessage {
 // Project Pipeline Workflow Types
 // =====================================================================
 
-export type PipelineNodeExecutorType = "agent" | "ts" | "human" | "terminal";
+export type PipelineNodeExecutorType = "agent" | "ts" | "human";
 export type PipelineNodeGate = "auto" | "manual";
 
 export type PipelineRunStatus =
-  "queued" | "running" | "waiting" | "waiting_confirmation" | "failed" | "completed" | "cancelled";
+  | "queued"
+  | "running"
+  | "waiting"
+  | "waiting_confirmation"
+  | "failed"
+  | "settling"
+  | "completed"
+  | "cancelled";
 
 export type PipelineNodeRunStatus =
   "queued" | "running" | "waiting" | "waiting_confirmation" | "completed" | "failed" | "cancelled";
@@ -463,12 +470,15 @@ export type PipelineActionName =
   | "pipeline_prev"
   | "pipeline_request_confirmation"
   | "pipeline_fail"
+  | "pipeline_finish"
   | "human_approve"
   | "human_reject"
   | "human_retry"
+  | "human_finish"
   | "human_cancel"
   | "system_fallback"
-  | "system_loop_breaker";
+  | "system_loop_breaker"
+  | "system_settled";
 
 export type PipelineActorType = "agent" | "ts" | "human" | "system";
 
@@ -476,11 +486,11 @@ export interface PipelineNodeSnapshot {
   id: string;
   name: string;
   executor: PipelineNodeExecutorType;
-  terminal: boolean;
   gate: PipelineNodeGate;
   allowPrev: boolean;
   prevTargets: string[];
   maxLoops: number;
+  allowFinish: boolean;
 }
 
 export interface PipelineRevisionRecord {
@@ -521,6 +531,46 @@ export interface PipelineNodeOutputSummary {
   createdAt: string;
 }
 
+export type PipelineOutcomeKind = "completed" | "finished" | "cancelled";
+
+/** How a run's flow ended; set once it has ended. */
+export interface PipelineRunOutcome {
+  kind: PipelineOutcomeKind;
+  nodeId: string;
+  action: PipelineActionName;
+  actorType: PipelineActorType;
+  actorId?: string;
+  summary: string;
+  reason?: string;
+  at: string;
+}
+
+export type PipelineCleanupStatus = "pending" | "done" | "failed";
+
+export interface PipelineCleanupRecord {
+  id?: number;
+  runId: string;
+  projectId: string;
+  key: string;
+  cleanupName: string;
+  data: Record<string, unknown>;
+  sequence: number;
+  registeredBy: string;
+  status: PipelineCleanupStatus;
+  attempts: number;
+  nextAttemptAt?: string;
+  lastError?: string;
+  logs: Array<{
+    level: "debug" | "info" | "warn" | "error";
+    message: string;
+    fields?: Record<string, unknown>;
+    createdAt: string;
+  }>;
+  createdAt: string;
+  updatedAt: string;
+  finishedAt?: string;
+}
+
 export interface PipelineRunRecord {
   id?: number;
   runId: string;
@@ -541,6 +591,7 @@ export interface PipelineRunRecord {
   workspaceStatus: PipelineWorkspaceStatus;
   loopCounts: Record<string, number>;
   latestNodeOutputs: Record<string, PipelineNodeOutputSummary>;
+  outcome?: PipelineRunOutcome;
   statusSummary?: string;
   createdBy: string;
   stateVersion: number;
@@ -654,11 +705,13 @@ export interface PipelineRunDetail {
   run: PipelineRunRecord;
   revision: PipelineRevisionRecord | null;
   nodeRuns: PipelineNodeRunRecord[];
+  cleanups: PipelineCleanupRecord[];
   actionCount: number;
 }
 
 /** The domain events the pipeline SSE stream carries (see `src/events/types.ts`). */
-export type PipelineStreamEventType = "pipeline.run.changed" | "pipeline.node.finished";
+export type PipelineStreamEventType =
+  "pipeline.run.changed" | "pipeline.node.finished" | "pipeline.cleanup.failed";
 
 export interface PipelineStreamEvent {
   id: string;

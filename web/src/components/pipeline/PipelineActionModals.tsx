@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
-import { AlertTriangle, CheckCircle2, Loader2, RotateCcw, Undo2, X, XOctagon } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleStop,
+  Loader2,
+  RotateCcw,
+  Undo2,
+  X,
+  XOctagon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, pipelinesApi } from "../../api";
 import { refreshPipelineRun } from "../../hooks/pipelineRunSync";
@@ -9,7 +18,7 @@ import { queryKeys } from "../../queries";
 import type { PipelineNodeRunRecord, PipelineNodeSnapshot, PipelineRunRecord } from "../../types";
 import { EASE_OUT_EXPO } from "../../utils/motion";
 
-export type PipelineActionModalKind = "approve" | "reject" | "retry" | "cancel";
+export type PipelineActionModalKind = "approve" | "reject" | "retry" | "finish" | "cancel";
 
 interface PipelineActionModalProps {
   kind: PipelineActionModalKind | null;
@@ -30,6 +39,7 @@ export function PipelineActionModal({
 }: PipelineActionModalProps) {
   const qc = useQueryClient();
   const [humanNote, setHumanNote] = useState("");
+  const [summary, setSummary] = useState("");
   const [reason, setReason] = useState("");
   const [feedback, setFeedback] = useState("");
   const [targetNodeId, setTargetNodeId] = useState("");
@@ -60,6 +70,13 @@ export function PipelineActionModal({
           actorId: "studio-ui",
         });
       }
+      if (actionKind === "finish") {
+        return pipelinesApi.finishRun(run.runId, {
+          summary: summary.trim(),
+          reason: reason.trim() || undefined,
+          actorId: "studio-ui",
+        });
+      }
       return pipelinesApi.cancelRun(run.runId, {
         reason: reason.trim() || undefined,
         actorId: "studio-ui",
@@ -69,6 +86,7 @@ export function PipelineActionModal({
       if (actionKind === "approve") toast.success("Approved — advancing pipeline");
       else if (actionKind === "reject") toast.success("Rejected — routed back for rework");
       else if (actionKind === "retry") toast.success("Retry queued");
+      else if (actionKind === "finish") toast.success("Pipeline run finished");
       else toast.success("Pipeline run cancelled");
 
       await Promise.all([
@@ -96,6 +114,7 @@ export function PipelineActionModal({
   useEffect(() => {
     if (!kind) return;
     setHumanNote("");
+    setSummary("");
     setReason("");
     setFeedback("");
     setTargetNodeId(prevTargets[0] ?? "");
@@ -119,6 +138,10 @@ export function PipelineActionModal({
 
     if (kind === "reject" && (!reason.trim() || !feedback.trim())) {
       toast.error("Please provide both a rejection reason and feedback");
+      return;
+    }
+    if (kind === "finish" && !summary.trim()) {
+      toast.error("Please provide a summary of how the run ends");
       return;
     }
 
@@ -154,11 +177,13 @@ export function PipelineActionModal({
                 )}
                 {kind === "reject" && <Undo2 className="w-4 h-4 text-amber-500 shrink-0" />}
                 {kind === "retry" && <RotateCcw className="w-4 h-4 text-blue-500 shrink-0" />}
+                {kind === "finish" && <CircleStop className="w-4 h-4 text-teal-500 shrink-0" />}
                 {kind === "cancel" && <XOctagon className="w-4 h-4 text-red-500 shrink-0" />}
                 <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
                   {kind === "approve" && "Approve & Advance"}
                   {kind === "reject" && "Reject & Send Back"}
                   {kind === "retry" && "Retry Failed Node"}
+                  {kind === "finish" && "Finish Pipeline Run"}
                   {kind === "cancel" && "Cancel Pipeline Run"}
                 </h2>
               </div>
@@ -287,13 +312,52 @@ export function PipelineActionModal({
                   </>
                 )}
 
+                {kind === "finish" && (
+                  <>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      End the run at{" "}
+                      <span className="font-mono font-medium text-[var(--text-primary)]">
+                        {currentNode?.name ?? run.currentNodeId}
+                      </span>{" "}
+                      because it has reached its conclusion. The remaining nodes are skipped, its
+                      cleanups run, and the run completes.
+                    </p>
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--text-primary)] mb-1.5">
+                        Summary <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={summary}
+                        onChange={(e) => setSummary(e.target.value)}
+                        placeholder="e.g. Already fixed on main"
+                        autoFocus
+                        className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-xs bg-[var(--bg-input)] border border-[var(--border-default)] focus:border-[var(--border-focus)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--text-primary)] mb-1.5">
+                        Reason{" "}
+                        <span className="text-[var(--text-muted)] font-normal">(optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="Why there is no point in going on"
+                        className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-xs bg-[var(--bg-input)] border border-[var(--border-default)] focus:border-[var(--border-focus)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors"
+                      />
+                    </div>
+                  </>
+                )}
+
                 {kind === "cancel" && (
                   <>
                     <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius-sm)] bg-red-500/8 border border-red-500/20 text-xs text-red-700 dark:text-red-300">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
                       <div className="leading-relaxed">
-                        Cancelling terminates any active node execution, closes the current agent
-                        session, and cleans up the shared git worktree. This cannot be undone.
+                        Cancelling gives the run up: it stops any active node execution, runs the
+                        run's cleanups, and removes the shared git worktree. This cannot be undone.
                       </div>
                     </div>
                     <div>
@@ -327,16 +391,20 @@ export function PipelineActionModal({
                 <button
                   type="submit"
                   disabled={
-                    submitting || (kind === "reject" && (!reason.trim() || !feedback.trim()))
+                    submitting ||
+                    (kind === "reject" && (!reason.trim() || !feedback.trim())) ||
+                    (kind === "finish" && !summary.trim())
                   }
                   className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-opacity disabled:opacity-40 cursor-pointer ${
                     kind === "cancel"
                       ? "bg-red-600 text-white hover:bg-red-700"
                       : kind === "approve"
                         ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                        : kind === "reject"
-                          ? "bg-amber-600 text-white hover:bg-amber-700"
-                          : "bg-[var(--primary)] text-[var(--text-inverted)] hover:opacity-90"
+                        : kind === "finish"
+                          ? "bg-teal-600 text-white hover:bg-teal-700"
+                          : kind === "reject"
+                            ? "bg-amber-600 text-white hover:bg-amber-700"
+                            : "bg-[var(--primary)] text-[var(--text-inverted)] hover:opacity-90"
                   }`}
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -344,6 +412,7 @@ export function PipelineActionModal({
                     {kind === "approve" && "Confirm Approval"}
                     {kind === "reject" && "Confirm Rejection"}
                     {kind === "retry" && "Start Retry"}
+                    {kind === "finish" && "Finish Run"}
                     {kind === "cancel" && "Cancel Pipeline"}
                   </span>
                 </button>

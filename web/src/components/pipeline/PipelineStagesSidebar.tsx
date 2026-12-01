@@ -1,6 +1,11 @@
 import React from "react";
 import { CheckCircle2, Clock, FileText, ShieldAlert } from "lucide-react";
-import type { PipelineNodeRunRecord, PipelineNodeSnapshot, PipelineRunStatus } from "../../types";
+import type {
+  PipelineNodeRunRecord,
+  PipelineNodeSnapshot,
+  PipelineRunOutcome,
+  PipelineRunStatus,
+} from "../../types";
 import { formatDuration } from "../../utils/formatters";
 import { getActionStyle, getExecutorStyle, getPipelineStatusStyle } from "./pipelineStatus";
 
@@ -8,6 +13,7 @@ interface PipelineStagesSidebarProps {
   nodes: PipelineNodeSnapshot[];
   nodeRuns: PipelineNodeRunRecord[];
   runStatus: PipelineRunStatus;
+  outcome?: PipelineRunOutcome;
   currentNodeId: string;
   activeNodeRunId?: string;
   isOverviewSelected: boolean;
@@ -24,6 +30,7 @@ export function PipelineStagesSidebar({
   nodes,
   nodeRuns,
   runStatus,
+  outcome,
   currentNodeId,
   activeNodeRunId,
   isOverviewSelected,
@@ -42,8 +49,17 @@ export function PipelineStagesSidebar({
     attemptsByNode.set(nr.nodeId, list);
   }
 
-  const executionNodes = nodes.filter((n) => !n.terminal);
-  const terminalNode = nodes.find((n) => n.terminal);
+  const executionNodes = nodes;
+  const endLabel =
+    runStatus === "settling"
+      ? "Cleaning up"
+      : outcome?.kind === "finished"
+        ? "Finished early"
+        : runStatus === "completed"
+          ? "Done"
+          : runStatus === "cancelled"
+            ? "Cancelled"
+            : "End";
 
   const completedStagesCount = executionNodes.filter((node) => {
     const attempts = attemptsByNode.get(node.id) ?? [];
@@ -215,33 +231,31 @@ export function PipelineStagesSidebar({
           );
         })}
 
-        {/* Terminal Indicator Row (grounds the end of the pipeline and opens Overview) */}
-        {terminalNode && (
-          <button
-            type="button"
-            onClick={onSelectOverview}
-            className="w-full text-left px-2.5 py-2 rounded-[var(--radius-sm)] border border-transparent hover:bg-[var(--bg-surface-hover)]/60 transition-colors cursor-pointer flex items-center justify-between gap-2 text-[var(--text-muted)]"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  runStatus === "completed"
+        {/* End Row (grounds the end of the pipeline and opens Overview) */}
+        <button
+          type="button"
+          onClick={onSelectOverview}
+          className="w-full text-left px-2.5 py-2 rounded-[var(--radius-sm)] border border-transparent hover:bg-[var(--bg-surface-hover)]/60 transition-colors cursor-pointer flex items-center justify-between gap-2 text-[var(--text-muted)]"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                runStatus === "settling"
+                  ? "bg-teal-500 animate-pulse"
+                  : runStatus === "completed"
                     ? "bg-emerald-500"
                     : runStatus === "cancelled"
                       ? "bg-neutral-400"
                       : "bg-[var(--border-strong)]"
-                }`}
-              />
-              <span className="font-mono text-[10px] tabular-nums shrink-0">
-                {String(executionNodes.length + 1).padStart(2, "0")}
-              </span>
-              <span className="text-xs truncate">{terminalNode.name}</span>
-            </div>
-            <span className="text-[9.5px] font-mono">
-              {runStatus === "completed" ? "Done" : runStatus === "cancelled" ? "Cancelled" : "End"}
+              }`}
+            />
+            <span className="font-mono text-[10px] tabular-nums shrink-0">
+              {String(executionNodes.length + 1).padStart(2, "0")}
             </span>
-          </button>
-        )}
+            <span className="text-xs truncate">End</span>
+          </div>
+          <span className="text-[9.5px] font-mono">{endLabel}</span>
+        </button>
       </div>
 
       {/* Compact Footer Status */}

@@ -293,6 +293,7 @@ function runningDetail(): PipelineRunDetail {
       },
     ],
     revision: null,
+    cleanups: [],
     actionCount: 0,
   };
 }

@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  CircleStop,
   Clock,
   Loader2,
   PanelRightClose,
@@ -33,7 +34,7 @@ import { PipelineOverviewPanel } from "../pipeline/PipelineOverviewPanel";
 import { PipelineRunSidebar } from "../pipeline/PipelineRunSidebar";
 import { PipelineStagesSidebar } from "../pipeline/PipelineStagesSidebar";
 import { PipelineTsNodePanel } from "../pipeline/PipelineTsNodePanel";
-import { getPipelineStatusStyle, isTerminalRunStatus } from "../pipeline/pipelineStatus";
+import { getOutcomeLabel, getPipelineStatusStyle, isFlowOpen } from "../pipeline/pipelineStatus";
 import { SessionConversation, type SessionInspectorData } from "../session/SessionConversation";
 
 type SelectedView =
@@ -72,12 +73,12 @@ export function PipelineRunView() {
     if (!detail) return;
     const previousActiveId = prevActiveNodeRunIdRef.current;
     const nextActiveId = detail.run.activeNodeRunId;
-    const isTerminal = isTerminalRunStatus(detail.run.status);
+    const ended = !isFlowOpen(detail.run.status);
 
     setSelectedView((prev) => {
-      // Initial load: completed/cancelled opens on Overview; active/failed opens on active stage
+      // Initial load: an ended run opens on Overview; an active or failed one on its active stage
       if (!prev) {
-        if (isTerminal || !nextActiveId) {
+        if (ended || !nextActiveId) {
           return { kind: "overview" };
         }
         return { kind: "nodeRun", nodeRunId: nextActiveId };
@@ -91,8 +92,8 @@ export function PipelineRunView() {
       ) {
         return { kind: "nodeRun", nodeRunId: nextActiveId };
       }
-      // If the run just finished while user was watching the active stage, move to Overview
-      if (prev.kind === "nodeRun" && prev.nodeRunId === previousActiveId && isTerminal) {
+      // If the run just ended while user was watching the active stage, move to Overview
+      if (prev.kind === "nodeRun" && prev.nodeRunId === previousActiveId && ended) {
         return { kind: "overview" };
       }
       return prev;
@@ -112,11 +113,11 @@ export function PipelineRunView() {
           id: nr.nodeId,
           name: nr.nodeId,
           executor: nr.executorType,
-          terminal: nr.executorType === "terminal",
           gate: "auto",
           allowPrev: false,
           prevTargets: [],
           maxLoops: 0,
+          allowFinish: false,
         });
       }
     }
@@ -232,14 +233,16 @@ export function PipelineRunView() {
 
   const { run, nodeRuns } = detail;
   const runStatusStyle = getPipelineStatusStyle(run.status);
-  const terminal = isTerminalRunStatus(run.status);
+  const flowOpen = isFlowOpen(run.status);
+  const outcomeLabel = run.outcome?.kind === "finished" ? getOutcomeLabel(run.outcome) : undefined;
   const canApprove = run.status === "waiting_confirmation";
   const canReject =
     run.status === "waiting_confirmation" &&
     Boolean(currentNodeSnapshot?.allowPrev && currentNodeSnapshot.prevTargets.length > 0);
   const canRetry = run.status === "failed";
   const canSignal = run.status === "waiting";
-  const canCancel = !terminal;
+  const canFinish = flowOpen;
+  const canCancel = flowOpen;
 
   const isSelectedActive = Boolean(
     selectedNodeRun &&
@@ -255,11 +258,13 @@ export function PipelineRunView() {
     ? "历史阶段只读回放"
     : run.status === "completed"
       ? "流水线已完成，会话已归档"
-      : run.status === "cancelled"
-        ? "流水线已取消"
-        : run.status === "failed"
-          ? "阶段执行失败，可点击右上角 Retry 重新尝试"
-          : "当前会话为只读状态";
+      : run.status === "settling"
+        ? "流水线已结束，正在执行清理"
+        : run.status === "cancelled"
+          ? "流水线已取消"
+          : run.status === "failed"
+            ? "阶段执行失败，可点击右上角 Retry 重新尝试"
+            : "当前会话为只读状态";
 
   const totalDurationMs = (() => {
     const start = new Date(run.createdAt).getTime();
@@ -268,9 +273,7 @@ export function PipelineRunView() {
     return end - start;
   })();
 
-  const isOverviewMode =
-    effectiveView.kind === "overview" ||
-    (effectiveView.kind === "nodeRun" && selectedNodeRun?.executorType === "terminal");
+  const isOverviewMode = effectiveView.kind === "overview";
 
   return (
     <div className="flex-1 w-full h-full min-w-0 flex flex-col bg-[var(--bg-canvas)] overflow-hidden">
@@ -300,6 +303,15 @@ export function PipelineRunView() {
             <span className={`w-1.5 h-1.5 rounded-full ${runStatusStyle.dotClass}`} />
             {runStatusStyle.label}
           </span>
+
+          {outcomeLabel && (
+            <span
+              title={run.outcome?.reason ?? run.outcome?.summary}
+              className="inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-medium border shrink-0 bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/25"
+            >
+              {outcomeLabel}
+            </span>
+          )}
 
           <span className="hidden md:inline-flex px-1.5 py-0.5 rounded-[var(--radius-xs)] text-[10px] font-mono bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-muted)] shrink-0">
             v{run.pipelineVersion}
@@ -352,6 +364,17 @@ export function PipelineRunView() {
               <span>Signal</span>
             </button>
           )}
+          {canFinish && (
+            <button
+              type="button"
+              onClick={() => setModalKind("finish")}
+              title="结束流水线：已有结论，无需继续"
+              className="h-7 inline-flex items-center gap-1 px-2.5 rounded-[var(--radius-sm)] text-xs font-medium text-teal-700 dark:text-teal-400 hover:bg-teal-500/10 border border-teal-500/25 transition-colors cursor-pointer"
+            >
+              <CircleStop className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Finish</span>
+            </button>
+          )}
           {canCancel && (
             <button
               type="button"
@@ -397,6 +420,7 @@ export function PipelineRunView() {
             nodes={nodes}
             nodeRuns={nodeRuns}
             runStatus={run.status}
+            outcome={run.outcome}
             currentNodeId={run.currentNodeId}
             activeNodeRunId={run.activeNodeRunId}
             isOverviewSelected={isOverviewMode}
@@ -420,6 +444,7 @@ export function PipelineRunView() {
               nodes={nodes}
               nodeRuns={nodeRuns}
               actions={actions}
+              cleanups={detail.cleanups ?? []}
               totalDurationMs={totalDurationMs}
               onInspectNodeRun={(id) => setSelectedView({ kind: "nodeRun", nodeRunId: id })}
             />

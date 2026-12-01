@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { pipelinesApi } from "../api/pipelines";
-import { isTerminalRunStatus } from "../components/pipeline/pipelineStatus";
+import { isFinalRunStatus } from "../components/pipeline/pipelineStatus";
 import { queryKeys } from "../queries/keys";
 import type { PipelineRunDetail } from "../types";
 
@@ -13,7 +13,7 @@ export function pipelineRunDetailPollInterval(
   detail?: PipelineRunDetail,
 ): number | false {
   if (!connected) {
-    return detail && isTerminalRunStatus(detail.run.status) ? false : POLL_INTERVAL_MS;
+    return detail && isFinalRunStatus(detail.run.status) ? false : POLL_INTERVAL_MS;
   }
   if (detail?.run.status !== "running" && detail?.run.status !== "waiting") return false;
 
@@ -34,7 +34,7 @@ export function pipelineRunActionsQueryOptions(
     enabled: Boolean(runId),
     refetchInterval: ({ state }) => {
       if (connected) return false;
-      if (detail && isTerminalRunStatus(detail.run.status)) {
+      if (detail && isFinalRunStatus(detail.run.status)) {
         // A concurrent actions request can have read before the terminal transition.
         const expectedSequence = Math.min(detail.actionCount, ACTIONS_LIMIT);
         const loadedSequence = state.data?.at(-1)?.sequence ?? 0;

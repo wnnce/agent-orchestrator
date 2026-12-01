@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import type {
   PipelineActionRecord,
+  PipelineCleanupRecord,
   PipelineNodeRunRecord,
   PipelineNodeSnapshot,
   PipelineRunRecord,
@@ -23,7 +24,8 @@ import type {
 import { copyToClipboard } from "../../utils/clipboard";
 import { formatDateTime, formatDuration } from "../../utils/formatters";
 import { MarkdownRenderer } from "../common/MarkdownRenderer";
-import { getActionStyle, getPipelineStatusStyle } from "./pipelineStatus";
+import { PipelineCleanupsSection } from "./PipelineCleanupsSection";
+import { getActionStyle, getOutcomeLabel, getPipelineStatusStyle } from "./pipelineStatus";
 
 export interface DerivedExternalLink {
   url: string;
@@ -129,6 +131,7 @@ interface PipelineOverviewPanelProps {
   nodes: PipelineNodeSnapshot[];
   nodeRuns: PipelineNodeRunRecord[];
   actions: PipelineActionRecord[];
+  cleanups: PipelineCleanupRecord[];
   totalDurationMs?: number;
   onInspectNodeRun: (nodeRunId: string) => void;
 }
@@ -138,6 +141,7 @@ export function PipelineOverviewPanel({
   nodes,
   nodeRuns,
   actions,
+  cleanups,
   totalDurationMs,
   onInspectNodeRun,
 }: PipelineOverviewPanelProps) {
@@ -212,10 +216,23 @@ export function PipelineOverviewPanel({
                     </span>
                   )}
                 </div>
-                {latestActionSummary && (
+                {run.outcome ? (
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {latestActionSummary}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {getOutcomeLabel(run.outcome)}
+                    </span>{" "}
+                    at <span className="font-mono">{nodeNameById(run.outcome.nodeId)}</span> by{" "}
+                    {run.outcome.actorId ?? run.outcome.actorType}: {run.outcome.summary}
+                    {run.outcome.reason && run.outcome.reason !== run.outcome.summary && (
+                      <span className="text-[var(--text-muted)]"> — {run.outcome.reason}</span>
+                    )}
                   </p>
+                ) : (
+                  latestActionSummary && (
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {latestActionSummary}
+                    </p>
+                  )
                 )}
               </div>
             </div>
@@ -262,6 +279,8 @@ export function PipelineOverviewPanel({
             </div>
           )}
         </section>
+
+        <PipelineCleanupsSection run={run} cleanups={cleanups} />
 
         {/* 2. Requirement / Description (full Markdown rendering) */}
         {run.description && (

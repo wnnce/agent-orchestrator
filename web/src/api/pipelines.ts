@@ -56,6 +56,7 @@ export interface SubscribePipelineEventsFilter {
 const PIPELINE_STREAM_EVENT_TYPES: readonly PipelineStreamEventType[] = [
   "pipeline.run.changed",
   "pipeline.node.finished",
+  "pipeline.cleanup.failed",
 ];
 
 export const pipelinesApi = {
@@ -172,6 +173,21 @@ export const pipelinesApi = {
       params ?? {},
     );
     return data.run;
+  },
+
+  async finishRun(
+    runId: string,
+    params: { summary: string; reason?: string; actorId?: string },
+  ): Promise<PipelineRunRecord> {
+    const data = await http.post<{ run: PipelineRunRecord }>(
+      `/pipeline-runs/${encodeURIComponent(runId)}/finish`,
+      params,
+    );
+    return data.run;
+  },
+
+  retryCleanups(runId: string): Promise<{ retried: number; run: PipelineRunRecord }> {
+    return http.post(`/pipeline-runs/${encodeURIComponent(runId)}/cleanups/retry`);
   },
 
   async cancelRun(

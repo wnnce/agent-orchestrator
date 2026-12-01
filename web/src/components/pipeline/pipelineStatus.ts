@@ -2,6 +2,7 @@ import type {
   PipelineActionName,
   PipelineNodeExecutorType,
   PipelineNodeRunStatus,
+  PipelineRunRecord,
   PipelineRunStatus,
   PipelineWorkspaceStatus,
 } from "../../types";
@@ -43,6 +44,13 @@ const STATUS_STYLES: Record<PipelineRunStatus, StatusStyle> = {
     badgeClass: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
     dotClass: "bg-violet-500 animate-pulse",
     borderAccentClass: "border-l-violet-500",
+  },
+  settling: {
+    label: "Cleaning Up",
+    shortLabel: "Cleanup",
+    badgeClass: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/25",
+    dotClass: "bg-teal-500 animate-pulse",
+    borderAccentClass: "border-l-teal-500",
   },
   completed: {
     label: "Completed",
@@ -92,10 +100,6 @@ const EXECUTOR_STYLES: Record<PipelineNodeExecutorType, ExecutorStyle> = {
     label: "Human",
     badgeClass: "bg-violet-500/8 text-violet-700 dark:text-violet-300 border-violet-500/20",
   },
-  terminal: {
-    label: "Terminal",
-    badgeClass: "bg-emerald-500/8 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
-  },
 };
 
 export function getExecutorStyle(executor: PipelineNodeExecutorType): ExecutorStyle {
@@ -124,6 +128,10 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
     label: "Failed",
     badgeClass: "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/25",
   },
+  pipeline_finish: {
+    label: "Finished",
+    badgeClass: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/25",
+  },
   human_approve: {
     label: "Approved",
     badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
@@ -135,6 +143,10 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
   human_retry: {
     label: "Retried",
     badgeClass: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25",
+  },
+  human_finish: {
+    label: "Finished",
+    badgeClass: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/25",
   },
   human_cancel: {
     label: "Cancelled",
@@ -148,6 +160,11 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
   system_loop_breaker: {
     label: "Loop Cap",
     badgeClass: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
+  },
+  system_settled: {
+    label: "Settled",
+    badgeClass:
+      "bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] border-[var(--border-default)]",
   },
 };
 
@@ -167,8 +184,28 @@ export function getWorkspaceStatusLabel(status: PipelineWorkspaceStatus): string
   }
 }
 
-export function isTerminalRunStatus(status: PipelineRunStatus): boolean {
+/** Nothing about the run will change any more. */
+export function isFinalRunStatus(status: PipelineRunStatus): boolean {
   return status === "completed" || status === "cancelled";
+}
+
+/** The flow has not ended: people may still approve, retry, finish or cancel the run. */
+export function isFlowOpen(status: PipelineRunStatus): boolean {
+  return status !== "settling" && !isFinalRunStatus(status);
+}
+
+/** How a run ended, for a badge; undefined while its flow is open. */
+export function getOutcomeLabel(outcome: PipelineRunRecord["outcome"]): string | undefined {
+  switch (outcome?.kind) {
+    case "completed":
+      return "Completed";
+    case "finished":
+      return "Finished early";
+    case "cancelled":
+      return "Cancelled";
+    default:
+      return undefined;
+  }
 }
 
 export function formatRelativeCountdown(isoString?: string): string {
