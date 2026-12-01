@@ -28,8 +28,9 @@ import type {
   PipelineNodeSnapshot,
   PipelineRunRecord,
 } from "../../types";
-import { formatDateTime, formatTimeAgo } from "../../utils/formatters";
+import { formatDateTime } from "../../utils/formatters";
 import { EASE_OUT_EXPO } from "../../utils/motion";
+import { RelativeTime } from "../common/LiveTime";
 import { EmptyState } from "../common/EmptyState";
 import { NewPipelineRunModal } from "../pipeline/NewPipelineRunModal";
 import { getExecutorStyle, getPipelineStatusStyle, isFlowOpen } from "../pipeline/pipelineStatus";
@@ -835,7 +836,7 @@ export function PipelinesView() {
                                   title={`最后更新: ${formatDateTime(run.updatedAt)}`}
                                 >
                                   <Clock className="w-2.5 h-2.5 text-[var(--text-muted)]" />
-                                  <span>{formatTimeAgo(run.updatedAt)}</span>
+                                  <RelativeTime at={run.updatedAt} />
                                 </div>
 
                                 <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors">

@@ -31,7 +31,6 @@ import { copyToClipboard } from "../../utils/clipboard";
 import {
   calculateCacheHitRate,
   formatDateTime,
-  formatDuration,
   formatTokenCount,
   mergeTurnUsageIntoSummary,
 } from "../../utils/formatters";
@@ -41,6 +40,7 @@ import {
   reconstructMessagesFromEvents,
 } from "../../utils/messageParser";
 import { EASE_OUT_EXPO } from "../../utils/motion";
+import { LiveDuration } from "../common/LiveTime";
 import { ChatArea } from "../ChatArea";
 import { Inspector } from "../Inspector";
 
@@ -550,7 +550,11 @@ export function SessionConversation({
                 {taskExecution && (
                   <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--text-muted)]">
                     <Clock className="w-3 h-3" />
-                    <span>{formatDuration(taskExecution.durationMs)}</span>
+                    <LiveDuration
+                      startedAt={taskExecution.startedAt}
+                      finishedAt={taskExecution.finishedAt}
+                      durationMs={taskExecution.durationMs}
+                    />
                   </span>
                 )}
 

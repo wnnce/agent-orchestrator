@@ -76,7 +76,7 @@ export function formatDateTime(isoString?: string): string {
   }
 }
 
-export function formatTimeAgo(isoString: string | undefined, now = Date.now()): string {
+export function formatTimeAgo(isoString: string | undefined, now: number): string {
   const time = Date.parse(isoString ?? "");
   if (!Number.isFinite(time)) return "-";
   const diff = now - time;

@@ -32,7 +32,8 @@ import { queryKeys } from "../../queries";
 import { ROUTES } from "../../routes";
 import type { ProjectMetricsRange } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
-import { formatDuration, formatTimeAgo, formatTokenCount } from "../../utils/formatters";
+import { formatDateTime, formatTokenCount } from "../../utils/formatters";
+import { LiveCountdown, LiveDuration, RelativeTime } from "../common/LiveTime";
 
 const ProjectMetricsCharts = lazy(() => import("../project/ProjectMetricsCharts"));
 
@@ -42,17 +43,6 @@ function detectBrowserTimeZone(): string {
   } catch {
     return "UTC";
   }
-}
-
-function formatCountdown(iso: string): string {
-  const diffMs = Date.parse(iso) - Date.now();
-  if (!Number.isFinite(diffMs)) return "-";
-  if (diffMs <= 0) return "即将触发";
-  const mins = Math.ceil(diffMs / 60_000);
-  if (mins < 60) return `${mins}m 后`;
-  const hours = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  return remMins > 0 ? `${hours}h ${remMins}m 后` : `${hours}h 后`;
 }
 
 interface ToolParamInfo {
@@ -301,7 +291,11 @@ export function ProjectInfoView() {
               <span>Live</span>
               {overview?.generatedAt && (
                 <span className="hidden sm:inline opacity-75">
-                  · {formatTimeAgo(overview.generatedAt)}
+                  ·{" "}
+                  <RelativeTime
+                    at={overview.generatedAt}
+                    title={formatDateTime(overview.generatedAt)}
+                  />
                 </span>
               )}
               <button
@@ -544,7 +538,8 @@ export function ProjectInfoView() {
                         </span>
                       </div>
                       <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-                        {run.pipelineId} · 节点 {run.currentNodeId} · {formatTimeAgo(run.updatedAt)}
+                        {run.pipelineId} · 节点 {run.currentNodeId} ·{" "}
+                        <RelativeTime at={run.updatedAt} title={formatDateTime(run.updatedAt)} />
                       </div>
                     </div>
                     <span className="text-[11px] font-mono text-violet-600 dark:text-violet-400 shrink-0 inline-flex items-center gap-1">
@@ -580,7 +575,7 @@ export function ProjectInfoView() {
                       </div>
                       <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
                         {run.statusSummary || `${run.pipelineId} · ${run.currentNodeId}`} ·{" "}
-                        {formatTimeAgo(run.updatedAt)}
+                        <RelativeTime at={run.updatedAt} title={formatDateTime(run.updatedAt)} />
                       </div>
                     </div>
                     <span className="text-[11px] font-mono text-[var(--text-secondary)] shrink-0 inline-flex items-center gap-1">
@@ -616,10 +611,22 @@ export function ProjectInfoView() {
                       </div>
                       <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
                         {exec.errorMessage || exec.status}
-                        {exec.startedAt ? ` · ${formatTimeAgo(exec.startedAt)}` : ""}
-                        {exec.durationMs !== undefined
-                          ? ` · ${formatDuration(exec.durationMs)}`
-                          : ""}
+                        {exec.startedAt && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            <RelativeTime
+                              at={exec.startedAt}
+                              title={formatDateTime(exec.startedAt)}
+                            />
+                          </>
+                        )}
+                        {exec.durationMs !== undefined && (
+                          <>
+                            {" "}
+                            · <LiveDuration durationMs={exec.durationMs} />
+                          </>
+                        )}
                       </div>
                     </div>
                     <span className="text-[11px] font-mono text-[var(--text-secondary)] shrink-0 inline-flex items-center gap-1">
@@ -699,7 +706,16 @@ export function ProjectInfoView() {
                       </div>
                       <div className="text-[11px] font-mono text-[var(--text-muted)] truncate pl-3.5">
                         节点 {node.nodeId} ({node.executorType}) · {node.status}
-                        {node.startedAt ? ` · ${formatTimeAgo(node.startedAt)}` : ""}
+                        {node.startedAt && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            <RelativeTime
+                              at={node.startedAt}
+                              title={formatDateTime(node.startedAt)}
+                            />
+                          </>
+                        )}
                       </div>
                     </div>
                     <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
@@ -731,9 +747,12 @@ export function ProjectInfoView() {
                         </span>
                       </div>
                       <div className="text-[11px] font-mono text-[var(--text-muted)] truncate pl-3.5">
-                        {[sess.runtime, sess.model, formatTimeAgo(sess.lastActiveAt)]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        {sess.runtime && `${sess.runtime} · `}
+                        {sess.model && `${sess.model} · `}
+                        <RelativeTime
+                          at={sess.lastActiveAt}
+                          title={formatDateTime(sess.lastActiveAt)}
+                        />
                       </div>
                     </div>
                     <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
@@ -760,7 +779,11 @@ export function ProjectInfoView() {
                         </span>
                       </div>
                       <div className="text-[11px] font-mono text-[var(--text-muted)] truncate pl-5">
-                        {formatCountdown(job.triggerAt)}
+                        <LiveCountdown
+                          targetAt={job.triggerAt}
+                          unit="minutes"
+                          title={formatDateTime(job.triggerAt)}
+                        />
                       </div>
                     </div>
                     <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
