@@ -57,6 +57,11 @@ export function testContextServices(
       },
     },
     pipelines: {
+      getRun: async (runId: string) => {
+        throw new Error(`pipeline run not found: ${runId}`);
+      },
+      listHistory: async () => [],
+      listRuns: async () => [],
       start: async () => ({ created: true, run: { runId: "run_started" } as PipelineRunRecord }),
       find: async () => null,
       signal: async () => ({ woken: false }),

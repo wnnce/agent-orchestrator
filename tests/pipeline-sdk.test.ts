@@ -650,7 +650,7 @@ export default definePipeline({
     }
   });
 
-  it("exposes list_project_pipelines and dispatch_pipeline_run in conversation/task scopes (hidden from pipeline scope) with full schema validation & idempotency", async () => {
+  it("exposes the pipeline dispatch and run query tools to conversation/task scopes with schema validation, idempotency and project scoping", async () => {
     const rootDir = await makeTempDir("ao-pipe-dispatch-action-");
     const repoDir = await createTempGitRepo(rootDir);
     const projectDir = path.join(rootDir, "project");
@@ -819,6 +819,69 @@ export default definePipeline({
       expect(fromTask.ok).toBe(true);
       const taskRun = await store.pipelines.getRun((fromTask.data as Dispatched).runId);
       expect(taskRun?.createdBy).toBe("session:ses_task_1");
+
+      // 6. list_pipeline_runs lists the project's runs newest first, filtered or by externalKey
+      type Listing = { runs: Array<{ runId: string; status: string }> };
+      const all = await chat.call("list_pipeline_runs", {});
+      expect((all.data as Listing).runs.map((r) => r.runId)).toEqual([
+        taskRun!.runId,
+        firstRun.runId,
+      ]);
+      const limited = await chat.call("list_pipeline_runs", { limit: 1 });
+      expect((limited.data as Listing).runs.map((r) => r.runId)).toEqual([taskRun!.runId]);
+      const byKey = await chat.call("list_pipeline_runs", {
+        pipelineId: "release",
+        externalKey: "rel:1.2.0",
+      });
+      expect((byKey.data as Listing).runs).toEqual([
+        expect.objectContaining({
+          runId: firstRun.runId,
+          status: "waiting_confirmation",
+          externalKey: "rel:1.2.0",
+        }),
+      ]);
+      const keyWithoutPipeline = await chat.call("list_pipeline_runs", {
+        externalKey: "rel:1.2.0",
+      });
+      expect(keyWithoutPipeline.ok).toBe(false);
+      expect(keyWithoutPipeline.error).toContain("requires pipelineId");
+
+      // 7. get_pipeline_run shows where a run is and how it got there
+      await projectRuntime.pipelines.approveRun(firstRun.runId, { humanNote: "ship it" });
+      const completed = await chat.call("list_pipeline_runs", { status: "completed" });
+      expect((completed.data as Listing).runs.map((r) => r.runId)).toEqual([firstRun.runId]);
+      const detail = await chat.call("get_pipeline_run", { runId: firstRun.runId });
+      expect(detail.ok).toBe(true);
+      expect(detail.data).toMatchObject({
+        runId: firstRun.runId,
+        status: "completed",
+        currentNodeId: "done",
+        nodeOutputs: [expect.objectContaining({ nodeId: "approve", action: "human_approve" })],
+        history: expect.arrayContaining([
+          expect.objectContaining({ fromNodeId: "approve", action: "human_approve" }),
+        ]),
+      });
+
+      // 8. A run is only visible to its own project
+      const missing = await chat.call("get_pipeline_run", { runId: "prun_missing" });
+      expect(missing.ok).toBe(false);
+      expect(missing.error).toContain("not found");
+      const foreignRunId = "prun_foreign";
+      const {
+        id: _id,
+        attempt: _attempt,
+        sequence: _sequence,
+        ...nodeRun
+      } = (await store.pipelines.listNodeRuns(taskRun!.runId))[0]!;
+      await store.pipelines.createRun(
+        { ...taskRun!, runId: foreignRunId, projectId: "other", externalKey: undefined },
+        { ...nodeRun, runId: foreignRunId, nodeRunId: "pnr_foreign", projectId: "other" },
+      );
+      const foreign = await chat.call("get_pipeline_run", { runId: foreignRunId });
+      expect(foreign.ok).toBe(false);
+      expect(foreign.error).toContain("not found");
+      const stillOwn = await chat.call("list_pipeline_runs", {});
+      expect((stillOwn.data as Listing).runs.map((r) => r.runId)).not.toContain(foreignRunId);
     } finally {
       await projectRuntime.stop();
     }

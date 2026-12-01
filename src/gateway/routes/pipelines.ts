@@ -39,7 +39,7 @@ export function createPipelinesRouter(deps: PipelinesRouteDeps): OpenAPIHono {
   router.openapi(listPipelineRunsRoute, async (c) => {
     const { projectId, pipelineId } = c.req.valid("param");
     const runtime = deps.projects.get(projectId);
-    const runs = await runtime.pipelines.listRuns(pipelineId, c.req.valid("query"));
+    const runs = await runtime.pipelines.listRuns({ ...c.req.valid("query"), pipelineId });
     return c.json({ projectId, pipelineId, runs }, 200);
   });
 

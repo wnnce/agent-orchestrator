@@ -302,11 +302,15 @@ export class PipelineEngine {
     return { created: true, run };
   }
 
+  /** The project's runs, newest first; across all pipelines unless `filter.pipelineId` is set. */
   async listRuns(
-    pipelineId: string,
-    filter?: Omit<ListPipelineRunsFilter, "projectId" | "pipelineId">,
+    filter: Omit<ListPipelineRunsFilter, "projectId"> = {},
   ): Promise<PipelineRunRecord[]> {
-    return this.deps.store.listRuns({ ...filter, projectId: this.deps.project.id, pipelineId });
+    return this.deps.store.listRuns({ ...filter, projectId: this.deps.project.id });
+  }
+
+  async getRun(runId: string): Promise<PipelineRunRecord> {
+    return this.requireRun(runId);
   }
 
   async getRunDetail(runId: string): Promise<{

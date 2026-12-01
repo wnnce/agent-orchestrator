@@ -295,6 +295,11 @@ describe("listener origin", () => {
     const started: unknown[] = [];
     const { bus, add, registry, services } = setup("demo", {
       pipelines: {
+        getRun: async (runId: string) => {
+          throw new Error(`pipeline run not found: ${runId}`);
+        },
+        listHistory: async () => [],
+        listRuns: async () => [],
         start: async (params: unknown) => {
           started.push(params);
           return { created: true, run: { runId: "run_started" } };

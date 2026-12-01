@@ -7,6 +7,7 @@ import { type McpClientFactory, ProjectMcpClientPool } from "../mcp/index.ts";
 import type { NotificationOutbox } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import type {
+  PipelineHistoryEntrySummary,
   PipelineRunRecord,
   PipelineSummaryWithVersions,
   StartPipelineRunParams,
@@ -17,7 +18,12 @@ import {
   buildProjectPromptScope,
   renderPromptTemplate,
 } from "../prompt/template.ts";
-import type { ProjectContext, StartSessionParams, StartedSession } from "./types.ts";
+import type {
+  PipelineRunsFilter,
+  ProjectContext,
+  StartSessionParams,
+  StartedSession,
+} from "./types.ts";
 
 /** The project services a context is built from. `ProjectRuntime` provides the real ones. */
 export interface ProjectContextServices {
@@ -31,6 +37,10 @@ export interface ProjectContextServices {
   readonly pipelines: {
     start(params: StartPipelineRunParams): Promise<StartPipelineRunResult>;
     find(pipelineId: string, externalKey: string): Promise<PipelineRunRecord | null>;
+    /** Throws when the project has no such run. */
+    getRun(runId: string): Promise<PipelineRunRecord>;
+    listHistory(runId: string): Promise<PipelineHistoryEntrySummary[]>;
+    listRuns(filter: PipelineRunsFilter): Promise<PipelineRunRecord[]>;
     list(): Promise<PipelineSummaryWithVersions[]>;
     signal(runId: string): Promise<{ woken: boolean }>;
   };
@@ -164,6 +174,15 @@ export function createProjectContext(
       async find(query) {
         signal.throwIfAborted();
         return services.pipelines.find(query.pipelineId, query.externalKey);
+      },
+      async get(runId) {
+        signal.throwIfAborted();
+        const run = await services.pipelines.getRun(runId);
+        return { run, history: await services.pipelines.listHistory(runId) };
+      },
+      async listRuns(filter) {
+        signal.throwIfAborted();
+        return services.pipelines.listRuns(filter ?? {});
       },
       async list() {
         signal.throwIfAborted();

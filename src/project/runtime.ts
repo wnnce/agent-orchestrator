@@ -280,6 +280,9 @@ export class ProjectRuntime {
           start: (params) => this.pipelines.startRun(params),
           find: (pipelineId, externalKey) =>
             this.store.pipelines.findRunByExternalKey(this.project.id, pipelineId, externalKey),
+          getRun: (runId) => this.pipelines.getRun(runId),
+          listHistory: (runId) => this.pipelines.listHistory(runId),
+          listRuns: (filter) => this.pipelines.listRuns(filter),
           signal: (runId) => this.pipelines.signalRun(runId),
           list: () => this.pipelines.listPipelinesWithVersions(),
         },

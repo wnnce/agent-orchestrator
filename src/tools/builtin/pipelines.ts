@@ -1,7 +1,11 @@
 import { z } from "zod";
+import type { PipelineRunRecord } from "../../pipeline/types.ts";
 import { defineTool, type ToolSite } from "../types.ts";
 
 const nonEmptyText = z.string().trim().min(1);
+
+const DEFAULT_RUN_LIST_LIMIT = 10;
+const RUN_HISTORY_LIMIT = 20;
 
 export const listProjectPipelinesParams = z.object({
   includeDisabled: z
@@ -35,6 +39,54 @@ export const dispatchPipelineRunParams = z.object({
     .optional()
     .describe("Optional free-form metadata attached to the run"),
 });
+
+export const listPipelineRunsParams = z.object({
+  pipelineId: nonEmptyText.optional().describe("Only runs of this pipeline"),
+  status: z
+    .enum([
+      "queued",
+      "running",
+      "waiting",
+      "waiting_confirmation",
+      "failed",
+      "completed",
+      "cancelled",
+    ])
+    .optional()
+    .describe("Only runs in this status"),
+  externalKey: nonEmptyText
+    .optional()
+    .describe("The run started with this externalKey; requires pipelineId"),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .optional()
+    .describe(`Maximum number of runs, newest first (default: ${DEFAULT_RUN_LIST_LIMIT})`),
+});
+
+export const getPipelineRunParams = z.object({
+  runId: nonEmptyText.describe("Run ID from dispatch_pipeline_run or list_pipeline_runs"),
+});
+
+/** What an agent needs to know about a run at a glance. */
+function runSummary(run: PipelineRunRecord) {
+  return {
+    runId: run.runId,
+    pipelineId: run.pipelineId,
+    pipelineVersion: run.pipelineVersion,
+    title: run.title,
+    status: run.status,
+    currentNodeId: run.currentNodeId,
+    ...(run.statusSummary !== undefined ? { statusSummary: run.statusSummary } : {}),
+    ...(run.externalKey !== undefined ? { externalKey: run.externalKey } : {}),
+    ...(run.externalUrl !== undefined ? { externalUrl: run.externalUrl } : {}),
+    createdAt: run.createdAt,
+    updatedAt: run.updatedAt,
+    ...(run.finishedAt !== undefined ? { finishedAt: run.finishedAt } : {}),
+  };
+}
 
 /** A pipeline node's agent works within its run; starting other runs is left to people and tasks. */
 const outsidePipelines = (site: ToolSite): boolean => site.owner?.kind !== "pipeline";
@@ -84,15 +136,53 @@ export const dispatchPipelineRunTool = defineTool({
       ...(input.data !== undefined ? { data: input.data } : {}),
       ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
     });
+    return { created, ...runSummary(run) };
+  },
+});
+
+export const listPipelineRunsTool = defineTool({
+  name: "list_pipeline_runs",
+  description:
+    "List the current project's pipeline runs, newest first, with each run's status, current node and status summary. Filter by pipelineId and status, or find the run started with an externalKey.",
+  input: listPipelineRunsParams,
+  when: outsidePipelines,
+  async run(input, ctx) {
+    if (input.externalKey !== undefined) {
+      if (input.pipelineId === undefined) {
+        throw new Error(
+          "externalKey requires pipelineId: an externalKey is unique within one pipeline",
+        );
+      }
+      const run = await ctx.pipelines.find({
+        pipelineId: input.pipelineId,
+        externalKey: input.externalKey,
+      });
+      const matches = run !== null && (input.status === undefined || run.status === input.status);
+      return { runs: matches ? [runSummary(run)] : [] };
+    }
+    const runs = await ctx.pipelines.listRuns({
+      pipelineId: input.pipelineId,
+      status: input.status,
+      limit: input.limit ?? DEFAULT_RUN_LIST_LIMIT,
+    });
+    return { runs: runs.map(runSummary) };
+  },
+});
+
+export const getPipelineRunTool = defineTool({
+  name: "get_pipeline_run",
+  description: `Read one pipeline run of the current project: its status, each node's latest output summary, rework loop counts, and its latest ${RUN_HISTORY_LIMIT} recorded actions (who moved it, where, and why).`,
+  input: getPipelineRunParams,
+  when: outsidePipelines,
+  async run(input, ctx) {
+    const { run, history } = await ctx.pipelines.get(input.runId);
     return {
-      created,
-      runId: run.runId,
-      pipelineId: run.pipelineId,
-      pipelineVersion: run.pipelineVersion,
-      title: run.title,
-      status: run.status,
-      currentNodeId: run.currentNodeId,
-      ...(run.externalKey !== undefined ? { externalKey: run.externalKey } : {}),
+      ...runSummary(run),
+      ...(run.branchName !== undefined ? { branchName: run.branchName } : {}),
+      loopCounts: run.loopCounts,
+      nodeOutputs: Object.values(run.latestNodeOutputs),
+      historyCount: history.length,
+      history: history.slice(-RUN_HISTORY_LIMIT),
     };
   },
 });

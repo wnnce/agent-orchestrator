@@ -88,6 +88,11 @@ describe("deliverHook", () => {
     const started: StartPipelineRunParams[] = [];
     const services = testContextServices(testProject(), {
       pipelines: {
+        getRun: async (runId: string) => {
+          throw new Error(`pipeline run not found: ${runId}`);
+        },
+        listHistory: async () => [],
+        listRuns: async () => [],
         start: async (params) => {
           started.push(params);
           return { created: true, run: { runId: "run_1" } as never };

@@ -73,7 +73,7 @@ externalUrl?, createdBy, data, metadata }`. Every event also has `id`, `at`, `pr
 
 `ctx` is the project context acting as this event's handling, the same capabilities hooks, tasks
 and code nodes get: `ctx.project` (`env`, `vars`, `dir`), `ctx.notify`, `ctx.sessions.start`,
-`ctx.pipelines.start / find / list / signal`, `ctx.events.publish`, `ctx.mcp`,
+`ctx.pipelines.start / find / get / listRuns / list / signal`, `ctx.events.publish`, `ctx.mcp`,
 `ctx.artifacts.create`, `ctx.render`, `ctx.logger` and `ctx.signal`. Everything it does is
 attributed to the listener.
 

@@ -5,7 +5,9 @@ import type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../mcp/inde
 import type { NotificationMessage, NotificationOptions } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import type {
+  PipelineHistoryEntrySummary,
   PipelineRunRecord,
+  PipelineRunStatus,
   PipelineSummaryWithVersions,
   StartPipelineRunParams,
   StartPipelineRunResult,
@@ -107,10 +109,26 @@ export interface ProjectSessions {
 export type PipelineRunQuery =
   { readonly runId: string } | { readonly pipelineId: string; readonly externalKey: string };
 
+export interface PipelineRunsFilter {
+  readonly pipelineId?: string | undefined;
+  readonly status?: PipelineRunStatus | undefined;
+  readonly limit?: number | undefined;
+}
+
+/** A run and the actions recorded on it, oldest first. */
+export interface PipelineRunView {
+  readonly run: PipelineRunRecord;
+  readonly history: readonly PipelineHistoryEntrySummary[];
+}
+
 export interface ProjectPipelines {
   /** Starts a run, or returns the existing one with the same `externalKey`. */
   start(params: StartPipelineRunParams): Promise<StartPipelineRunResult>;
   find(query: { pipelineId: string; externalKey: string }): Promise<PipelineRunRecord | null>;
+  /** One of the project's runs with its history; throws when the project has no such run. */
+  get(runId: string): Promise<PipelineRunView>;
+  /** The project's runs, newest first. */
+  listRuns(filter?: PipelineRunsFilter): Promise<PipelineRunRecord[]>;
   /** The project's pipelines with their versions and entry input schemas. */
   list(): Promise<PipelineSummaryWithVersions[]>;
   /** Wakes the run's waiting node so it checks its `waitUntil` condition now. */

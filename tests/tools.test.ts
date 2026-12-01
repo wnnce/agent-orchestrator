@@ -75,6 +75,11 @@ function harness(owner?: SessionOwner): Harness {
       },
     },
     pipelines: {
+      getRun: async (runId: string) => {
+        throw new Error(`pipeline run not found: ${runId}`);
+      },
+      listHistory: async () => [],
+      listRuns: async () => [],
       start: async () => ({ created: true, run: { runId: "run_new" } as PipelineRunRecord }),
       find: async () => null,
       signal: async () => ({ woken: true }),
@@ -162,12 +167,14 @@ describe("which tools a session is offered", () => {
       .map((tool) => tool.name)
       .sort();
 
-  test("a conversation can notify, dispatch, schedule wake-ups and start pipelines", () => {
+  test("a conversation can notify, dispatch, schedule wake-ups, and start and follow pipelines", () => {
     expect(names()).toEqual([
       "cancel_job",
       "create_artifact",
       "dispatch_agent_task",
       "dispatch_pipeline_run",
+      "get_pipeline_run",
+      "list_pipeline_runs",
       "list_project_pipelines",
       "schedule_job",
       "send_notification",
@@ -179,13 +186,15 @@ describe("which tools a session is offered", () => {
       "create_artifact",
       "dispatch_agent_task",
       "dispatch_pipeline_run",
+      "get_pipeline_run",
+      "list_pipeline_runs",
       "list_project_pipelines",
       "send_notification",
       "update_task_state",
     ]);
   });
 
-  test("a pipeline node's agent gets the node's flow tools and does not start other pipelines", () => {
+  test("a pipeline node's agent gets the node's flow tools and does not start or read other runs", () => {
     expect(names(pipelineOwner)).toEqual([
       "create_artifact",
       "dispatch_agent_task",

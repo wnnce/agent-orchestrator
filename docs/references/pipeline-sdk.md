@@ -147,17 +147,17 @@ node.code({
 
 `ctx` is the project context acting as this node run (see [design 16](../designs/16-project-context-and-tools/README.md)), plus what belongs to the node:
 
-| Member                                                                              | Purpose                                                                                                               |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `ctx.data`, `ctx.metadata`, `ctx.rework`                                            | The node's typed input, free-form metadata, and the rejection that caused this attempt                                |
-| `ctx.run` (`id`, `pipelineId`, `branchName`), `ctx.node` (`id`, `runId`, `attempt`) | Where the handler runs                                                                                                |
-| `ctx.workspace`                                                                     | The run's Git worktree                                                                                                |
-| `ctx.step(key, fn)`, `ctx.waitUntil(key, options, check)`                           | Durable steps and zero-token waits                                                                                    |
-| `ctx.history.context()`, `ctx.history.list(filter)`, `ctx.history.get(query)`       | Read the run's overview and recorded actions                                                                          |
-| `ctx.project` (`id`, `dir`, `env`, `vars`), `ctx.logger`, `ctx.signal`              | Project configuration, a logger whose lines are kept with the node run, cancellation                                  |
-| `ctx.notify`, `ctx.artifacts.create`, `ctx.mcp.call` / `ctx.mcp.list`               | Notifications, artifacts and MCP tools, attributed to this node run                                                   |
-| `ctx.sessions.start`, `ctx.pipelines.start` / `find` / `signal`                     | Start agent sessions and other pipeline runs (created by `pipeline:<runId>`)                                          |
-| `ctx.render(template, extra?)`                                                      | Render a template with the same variables as agent prompts (`project`, `vars`, `now`, `data`, `metadata`, `pipeline`) |
+| Member                                                                               | Purpose                                                                                                               |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `ctx.data`, `ctx.metadata`, `ctx.rework`                                             | The node's typed input, free-form metadata, and the rejection that caused this attempt                                |
+| `ctx.run` (`id`, `pipelineId`, `branchName`), `ctx.node` (`id`, `runId`, `attempt`)  | Where the handler runs                                                                                                |
+| `ctx.workspace`                                                                      | The run's Git worktree                                                                                                |
+| `ctx.step(key, fn)`, `ctx.waitUntil(key, options, check)`                            | Durable steps and zero-token waits                                                                                    |
+| `ctx.history.context()`, `ctx.history.list(filter)`, `ctx.history.get(query)`        | Read the run's overview and recorded actions                                                                          |
+| `ctx.project` (`id`, `dir`, `env`, `vars`), `ctx.logger`, `ctx.signal`               | Project configuration, a logger whose lines are kept with the node run, cancellation                                  |
+| `ctx.notify`, `ctx.artifacts.create`, `ctx.mcp.call` / `ctx.mcp.list`                | Notifications, artifacts and MCP tools, attributed to this node run                                                   |
+| `ctx.sessions.start`, `ctx.pipelines.start` / `find` / `get` / `listRuns` / `signal` | Start agent sessions and other pipeline runs (created by `pipeline:<runId>`), and read the project's runs             |
+| `ctx.render(template, extra?)`                                                       | Render a template with the same variables as agent prompts (`project`, `vars`, `now`, `data`, `metadata`, `pipeline`) |
 
 ## 6. Rework (`pipeline_prev` / `rejectRun`) Data Inheritance
 
@@ -230,7 +230,9 @@ A node's `input` schema is tightly coupled to its live `prompt` (`{{ data.xxx }}
 
 ## 9. Triggering Pipelines from Agent Conversations & Tasks
 
-Two built-in tools are offered to conversation and task sessions (and intentionally not to a pipeline node's agent, to avoid unintended recursive pipeline launches):
+Four built-in tools are offered to conversation and task sessions (and intentionally not to a pipeline node's agent, which works within its own run through the `pipeline_*` tools and must not launch runs recursively):
 
 - **`list_project_pipelines({ includeDisabled? })`**: Lists pipelines configured for the current project along with their stages and `entryInputSchema` (JSON Schema of `nodes[0].input`).
 - **`dispatch_pipeline_run({ pipelineId, title, description?, externalKey?, externalUrl?, data?, metadata? })`**: Starts a new run (idempotent on `externalKey`), validates `data` against `nodes[0].input`, and records `createdBy` as `session:<sessionId>` (the session that called the tool).
+- **`list_pipeline_runs({ pipelineId?, status?, externalKey?, limit? })`**: Lists the project's runs, newest first (10 by default, at most 50), with status, current node and status summary. `externalKey` finds the run started with that key and requires `pipelineId`.
+- **`get_pipeline_run({ runId })`**: Reads one run of the project: status and status summary (the open question while `waiting_confirmation`), each node's latest output summary, rework loop counts, and the latest 20 recorded actions. A run of another project is reported as not found.

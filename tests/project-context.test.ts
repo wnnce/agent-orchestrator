@@ -71,6 +71,11 @@ function harness() {
       },
     },
     pipelines: {
+      getRun: async (runId: string) => {
+        throw new Error(`pipeline run not found: ${runId}`);
+      },
+      listHistory: async () => [],
+      listRuns: async () => [],
       start: async (params) => {
         startedRuns.push(params);
         return { created: true, run: { runId: "run_new" } as PipelineRunRecord };
