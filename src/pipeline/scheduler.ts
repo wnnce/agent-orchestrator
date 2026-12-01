@@ -71,7 +71,12 @@ export class PipelineScheduler {
     this.draining = (async () => {
       do {
         this.drainAgain = false;
-        await this.drainOnce();
+        await this.drainOnce().catch((error) =>
+          this.deps.logger.warn("pipeline scheduler failed to drain queue", {
+            projectId: this.deps.projectId,
+            error: (error as Error).message,
+          }),
+        );
       } while (this.drainAgain && !this.stopped);
     })().finally(() => {
       this.draining = null;

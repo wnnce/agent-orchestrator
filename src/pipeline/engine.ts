@@ -113,10 +113,6 @@ export class PipelineEngine {
   private definitions = new Map<string, LoadedPipeline>();
   private startupDefinitions = new Map<string, LoadedPipeline>();
   private readonly runDefinitions = new Map<string, PipelineDefinition>();
-  private readonly cleanupRetries = new Map<
-    string,
-    { readonly definition: PipelineDefinition | undefined; readonly reset: Promise<number> }
-  >();
   /** Revisions never change once written. */
   private readonly revisionNodes = new Map<string, readonly PipelineNodeSnapshot[]>();
   private readonly tsExecutions = new Map<string, AbortController>();
@@ -132,12 +128,7 @@ export class PipelineEngine {
       projectId: deps.project.id,
       store: deps.store,
       logger: deps.logger,
-      cleanupSpec: (run, name) => {
-        const retry = this.cleanupRetries.get(run.runId);
-        const definition = retry ? retry.definition : this.definitionForRun(run);
-        return definition?.cleanups[name];
-      },
-      retryFinished: (runId) => this.cleanupRetries.delete(runId),
+      cleanupSpec: (run, name) => this.definitionForRun(run)?.cleanups[name],
       createContext: (origin, options) => deps.createContext(origin, options),
       removeWorkspace: async (run) => {
         await this.removeWorkspace(run);
@@ -164,20 +155,28 @@ export class PipelineEngine {
 
   /** Loads the project's pipeline definitions, recovers work cut off by a restart, and starts. */
   async start(explicitDefinitions?: readonly PipelineDefinition[]): Promise<number> {
-    const loadedCount = await this.syncDefinitions(explicitDefinitions);
-    this.startupDefinitions = this.definitions;
-    for (const nodeRun of await this.deps.store.listNodeRunsByStatus(this.deps.project.id, [
-      "running",
-    ])) {
-      await this.transitionQuietly(nodeRun, { kind: "recover_after_restart" });
+    const next = await this.prepareDefinitions(explicitDefinitions);
+    const [running, settling] = await Promise.all([
+      this.deps.store.listNodeRunsByStatus(this.deps.project.id, ["running"]),
+      this.listRuns({ status: "settling", limit: 200 }),
+    ]);
+    for (const nodeRun of running) {
+      await this.transitionQuietly(
+        nodeRun,
+        { kind: "recover_after_restart" },
+        next.get(nodeRun.pipelineId)?.definition.name,
+      );
     }
+
+    this.definitions = next;
+    this.startupDefinitions = next;
     // Runs whose flow ended before the restart still have to be settled.
-    for (const run of await this.listRuns({ status: "settling", limit: 200 })) {
+    for (const run of settling) {
       this.track(this.settler.settle(run.runId));
     }
     this.scheduler.start();
     this.started = true;
-    return loadedCount;
+    return next.size;
   }
 
   /** Reloads the definitions, including recovery if startup could not load the project. */
@@ -195,6 +194,15 @@ export class PipelineEngine {
   }
 
   async syncDefinitions(explicitDefinitions?: readonly PipelineDefinition[]): Promise<number> {
+    const next = await this.prepareDefinitions(explicitDefinitions);
+    this.definitions = next;
+    this.scheduler.refresh();
+    return next.size;
+  }
+
+  private async prepareDefinitions(
+    explicitDefinitions?: readonly PipelineDefinition[],
+  ): Promise<Map<string, LoadedPipeline>> {
     const { project, store, logger } = this.deps;
     const loaded =
       explicitDefinitions ??
@@ -231,9 +239,7 @@ export class PipelineEngine {
         topologyHash: def.topologyHash.slice(0, 12),
       });
     }
-    this.definitions = next;
-    this.scheduler.refresh();
-    return next.size;
+    return next;
   }
 
   getDefinition(pipelineId: string): PipelineDefinition | undefined {
@@ -601,36 +607,12 @@ export class PipelineEngine {
    * Runs the run's failed cleanups again, each with a fresh set of attempts, in the background.
    * The run must have ended; its status does not change.
    */
-  async retryCleanups(runId: string): Promise<{ retried: number; run: PipelineRunRecord }> {
+  retryCleanups(runId: string): Promise<{ retried: number; run: PipelineRunRecord }> {
     const definitions = this.definitions;
-    const run = await this.requireRun(runId);
-    if (!run.outcome) {
-      throw new PipelineConflictError(`pipeline run ${runId} has not ended; its cleanups wait`);
-    }
-    if (!isFinal(run.status)) {
-      const retried = await this.settler.resetFailed(runId);
-      if (retried > 0) this.track(this.settler.settle(runId));
-      return { retried, run };
-    }
-
-    await this.settler.waitForPass(runId);
-    const current = this.cleanupRetries.get(runId);
-    if (current) return { retried: await current.reset, run };
-
-    const reset = this.settler.resetFailed(runId);
-    this.cleanupRetries.set(runId, {
-      definition: definitions.get(run.pipelineId)?.definition,
-      reset,
-    });
-    try {
-      const retried = await reset;
-      if (retried > 0) this.track(this.settler.settle(runId));
-      else this.cleanupRetries.delete(runId);
-      return { retried, run };
-    } catch (error) {
-      this.cleanupRetries.delete(runId);
-      throw error;
-    }
+    return this.settler.retryFailed(
+      runId,
+      (pipelineId) => definitions.get(pipelineId)?.definition.cleanups,
+    );
   }
 
   /** Wakes a waiting TS node now instead of at its next poll. */
@@ -655,6 +637,7 @@ export class PipelineEngine {
         | PipelineCommand
         | ((state: PipelineMachineState) => Promise<PipelineCommand> | PipelineCommand);
       readonly capacity?: number | undefined;
+      readonly recoveryName?: string | undefined;
     },
   ): Promise<PipelineRunRecord> {
     for (let attempt = 0; attempt < MAX_TRANSITION_ATTEMPTS; attempt += 1) {
@@ -717,8 +700,8 @@ export class PipelineEngine {
       if (result.status === "conflict") continue;
       if (result.status === "no_capacity") return state.run;
 
-      if (result.record) this.publishNodeFinished(result.run, result.record);
-      this.publishRunChanged(result.run, state.run.status);
+      if (result.record) this.publishNodeFinished(result.run, result.record, request.recoveryName);
+      this.publishRunChanged(result.run, state.run.status, request.recoveryName);
       await this.runEffects(state, result.run, transition.effects);
       if (changesSchedule(transition)) this.scheduler.refresh();
       return result.run;
@@ -748,9 +731,14 @@ export class PipelineEngine {
   private async transitionQuietly(
     nodeRun: Pick<PipelineNodeRunRecord, "runId" | "nodeRunId">,
     command: PipelineCommand,
+    recoveryName?: string,
   ): Promise<void> {
     try {
-      await this.transition(nodeRun.runId, { nodeRunId: nodeRun.nodeRunId, command });
+      await this.transition(nodeRun.runId, {
+        nodeRunId: nodeRun.nodeRunId,
+        command,
+        recoveryName,
+      });
     } catch (error) {
       if (!(error instanceof PipelineConflictError)) throw error;
       this.deps.logger.debug("pipeline transition no longer applies", {
@@ -1121,12 +1109,13 @@ export class PipelineEngine {
     return nodeRun;
   }
 
-  private runView(run: PipelineRunRecord): PipelineRunView {
+  private runView(run: PipelineRunRecord, recoveryName?: string): PipelineRunView {
     return {
       runId: run.runId,
       pipelineId: run.pipelineId,
       pipelineName:
         this.definitionForRun(run)?.name ??
+        recoveryName ??
         this.getDefinition(run.pipelineId)?.name ??
         run.pipelineId,
       title: run.title,
@@ -1159,18 +1148,26 @@ export class PipelineEngine {
     });
   }
 
-  private publishRunChanged(run: PipelineRunRecord, previousStatus?: PipelineRunStatus): void {
+  private publishRunChanged(
+    run: PipelineRunRecord,
+    previousStatus?: PipelineRunStatus,
+    recoveryName?: string,
+  ): void {
     const cause = readEventCause(run.metadata.cause);
     this.deps.events.publish({
       type: "pipeline.run.changed",
       projectId: run.projectId,
       subject: { kind: "pipeline_run", id: run.runId },
       ...(cause ? { cause } : {}),
-      data: { run: this.runView(run), ...(previousStatus ? { previousStatus } : {}) },
+      data: { run: this.runView(run, recoveryName), ...(previousStatus ? { previousStatus } : {}) },
     });
   }
 
-  private publishNodeFinished(run: PipelineRunRecord, record: PipelineActionRecord): void {
+  private publishNodeFinished(
+    run: PipelineRunRecord,
+    record: PipelineActionRecord,
+    recoveryName?: string,
+  ): void {
     const cause = readEventCause(run.metadata.cause);
     const { summary, data, metadata } = record.context;
     this.deps.events.publish({
@@ -1179,7 +1176,7 @@ export class PipelineEngine {
       subject: { kind: "pipeline_run", id: run.runId },
       ...(cause ? { cause } : {}),
       data: {
-        run: this.runView(run),
+        run: this.runView(run, recoveryName),
         nodeId: record.nodeId,
         ...(record.nodeRunId ? { nodeRunId: record.nodeRunId } : {}),
         action: record.action,

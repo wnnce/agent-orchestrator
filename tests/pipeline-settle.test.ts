@@ -594,6 +594,103 @@ describe("pipeline cleanups", () => {
     }
   });
 
+  it("retries a newly failed cleanup while another retry is still in backoff", async () => {
+    const broken = async () => {
+      throw new Error("service unavailable");
+    };
+    const initiallyBroken = defineCleanup({ maxAttempts: 1, run: broken });
+    const attempts: string[] = [];
+    const definition = (release: typeof initiallyBroken, notify: typeof initiallyBroken) =>
+      definePipeline({
+        id: "flow",
+        name: "Flow",
+        cleanups: { release, notify },
+        nodes: [
+          node.code({
+            id: "deploy",
+            name: "Deploy",
+            async run(ctx) {
+              await ctx.defer(release, {});
+              await ctx.defer(notify, {});
+              return { action: "next", summary: "deployed", content: "ok" };
+            },
+          }),
+        ],
+      });
+    const { engine, store, settledRun, compile } = await startEngine(
+      definition(initiallyBroken, defineCleanup({ maxAttempts: 1, run: broken })),
+      undefined,
+      { cleanupRetryBaseMs: 60_000 },
+    );
+    const resetting = Promise.withResolvers<void>();
+    const allowReset = Promise.withResolvers<void>();
+    const updateCleanup = store.pipelines.updateCleanup.bind(store.pipelines);
+    let resetWrites = 0;
+    store.pipelines.updateCleanup = async (runId, key, patch) => {
+      if (patch.attempts === 0) {
+        resetWrites += 1;
+        resetting.resolve();
+        await allowReset.promise;
+      }
+      await updateCleanup(runId, key, patch);
+    };
+    try {
+      const { run } = await engine.startRun({ pipelineId: "flow", title: "Run" });
+      await settledRun(run.runId);
+      const backoff = defineCleanup({
+        maxAttempts: 2,
+        async run(ctx) {
+          if (ctx.attempt === 1) throw new Error("try again");
+          attempts.push("original notify");
+        },
+      });
+      await engine.syncDefinitions([await compile(definition(initiallyBroken, backoff))]);
+      const first = engine.retryCleanups(run.runId);
+      await resetting.promise;
+      const overlapping = engine.retryCleanups(run.runId);
+      allowReset.resolve();
+      expect((await Promise.all([first, overlapping])).map(({ retried }) => retried)).toEqual([
+        2, 2,
+      ]);
+      expect(resetWrites).toBe(2);
+      await waitFor(async () => {
+        const [release, notify] = await engine.listCleanups(run.runId);
+        return release?.status === "failed" && notify?.nextAttemptAt !== undefined;
+      });
+
+      await engine.syncDefinitions([
+        await compile(
+          definition(
+            defineCleanup({
+              async run() {
+                attempts.push("replacement release");
+              },
+            }),
+            defineCleanup({
+              async run() {
+                attempts.push("replacement notify");
+              },
+            }),
+          ),
+        ),
+      ]);
+      expect((await engine.retryCleanups(run.runId)).retried).toBe(1);
+      await waitFor(async () => (await engine.listCleanups(run.runId))[0]?.status === "done");
+      expect((await engine.retryCleanups(run.runId)).retried).toBe(0);
+      expect(attempts).toEqual(["replacement release"]);
+
+      await store.pipelines.updateCleanup(run.runId, "notify", {
+        nextAttemptAt: new Date().toISOString(),
+      });
+      await engine.syncDefinitions([]);
+      await waitFor(async () => (await engine.listCleanups(run.runId))[1]?.status === "done");
+      expect(attempts).toEqual(["replacement release", "original notify"]);
+    } finally {
+      allowReset.resolve();
+      await engine.stop();
+    }
+  });
+
   it("do not keep a run from its final status when its workspace cannot be removed", async () => {
     const { engine, settledRun } = await startEngine(
       definePipeline({
@@ -734,7 +831,6 @@ describe("PipelineSettler", () => {
       projectId: "demo",
       store: store.pipelines,
       logger,
-      retryFinished: () => {},
       cleanupSpec: () =>
         defineCleanup({
           maxAttempts: 2,

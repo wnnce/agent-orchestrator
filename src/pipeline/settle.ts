@@ -3,6 +3,7 @@ import type { PipelineCleanupOrigin } from "../domain/origin.ts";
 import type { Logger } from "../observability/logger.ts";
 import { withSpan } from "../observability/tracing.ts";
 import type { PipelineStore } from "../persistence/types.ts";
+import { PipelineConflictError, PipelineNotFoundError } from "./errors.ts";
 import { validateCleanupData } from "./sdk.ts";
 import {
   isFinal,
@@ -10,6 +11,7 @@ import {
   type PipelineCleanupLogEntry,
   type PipelineCleanupRecord,
   type PipelineCleanupSpec,
+  type PipelineDefinition,
   type PipelineRunOutcome,
   type PipelineRunRecord,
 } from "./types.ts";
@@ -26,8 +28,6 @@ export interface PipelineSettlerDeps {
   readonly logger: Logger;
   /** The named cleanup in the definition this run uses. */
   readonly cleanupSpec: (run: PipelineRunRecord, name: string) => PipelineCleanupSpec | undefined;
-  /** An explicit retry on a final run has no pending cleanups left. */
-  readonly retryFinished: (runId: string) => void;
   /** The project's capabilities acting as one cleanup. */
   readonly createContext: (origin: PipelineCleanupOrigin, options: ContextOptions) => ScopedContext;
   /** Removes the run's workspace; a failure is logged and does not hold the run up. */
@@ -48,6 +48,11 @@ export interface PipelineSettlerDeps {
   readonly retryBaseMs?: number | undefined;
 }
 
+interface CleanupRetryResult {
+  readonly retried: number;
+  readonly run: PipelineRunRecord;
+}
+
 /**
  * Settles runs whose flow has ended: runs their registered cleanups last registered first,
  * retries the failed ones later, removes the workspace and moves the run to its final status.
@@ -57,6 +62,9 @@ export interface PipelineSettlerDeps {
 export class PipelineSettler {
   private readonly passes = new Map<string, Promise<void>>();
   private readonly again = new Set<string>();
+  private readonly resets = new Map<string, Promise<CleanupRetryResult>>();
+  /** Each cleanup can have been retried under a different definition. */
+  private readonly retrySpecs = new Map<string, Map<string, PipelineCleanupSpec | undefined>>();
   private readonly stopping = new AbortController();
 
   constructor(private readonly deps: PipelineSettlerDeps) {}
@@ -66,12 +74,16 @@ export class PipelineSettler {
    * one more pass, so a run's cleanups never run concurrently within this process.
    */
   settle(runId: string): Promise<void> {
+    if (this.stopping.signal.aborted) return Promise.resolve();
     const current = this.passes.get(runId);
     if (current) {
       this.again.add(runId);
       return current;
     }
+    const reset = this.resets.get(runId);
     const pass = (async () => {
+      // A reset may have requeued some cleanups even when it failed. The requester gets the error.
+      if (reset) await Promise.allSettled([reset]);
       do {
         this.again.delete(runId);
         await this.settleOnce(runId);
@@ -81,47 +93,70 @@ export class PipelineSettler {
     return pass;
   }
 
-  /** Waits for any pass already handling the run. */
-  async waitForPass(runId: string): Promise<void> {
-    await this.passes.get(runId);
-  }
-
   /** Settles every run that has a cleanup due by `asOf`. */
   async settleDue(asOf: Date = new Date()): Promise<void> {
     const runIds = await this.deps.store.listRunsWithDueCleanups(this.deps.projectId, asOf);
     for (const runId of runIds) {
       if (this.stopping.signal.aborted) return;
-      await this.settle(runId).catch((error) =>
-        this.deps.logger.warn("failed to settle pipeline run", {
-          projectId: this.deps.projectId,
-          runId,
-          error: (error as Error).message,
-        }),
-      );
+      await this.settle(runId).catch((error) => this.warnSettle(runId, error));
     }
   }
 
   /**
-   * Gives failed cleanups of an ended run a fresh set of attempts. They are due at once: the
-   * caller settles the run to run them.
+   * Gives the currently failed cleanups of an ended run a fresh set of attempts and schedules
+   * them in the background. Concurrent resets share one result until admission finishes.
    */
-  async resetFailed(runId: string): Promise<number> {
-    const failed = (await this.deps.store.listCleanups(runId)).filter((c) => c.status === "failed");
-    for (const cleanup of failed) {
-      await this.deps.store.updateCleanup(runId, cleanup.key, {
-        status: "pending",
-        attempts: 0,
-        clearNextAttemptAt: true,
-        clearFinishedAt: true,
-      });
-    }
-    return failed.length;
+  retryFailed(
+    runId: string,
+    publishedSpecs: (pipelineId: string) => PipelineDefinition["cleanups"] | undefined,
+  ): Promise<CleanupRetryResult> {
+    const current = this.resets.get(runId);
+    if (current) return current;
+    // Earlier passes finish before the reset. Later passes wait for the reset and its bindings.
+    const pass = this.passes.get(runId);
+    let retried = 0;
+    const reset = (async () => {
+      await pass;
+      const { store, projectId } = this.deps;
+      const run = await store.getRun(runId);
+      if (run?.projectId !== projectId) {
+        throw new PipelineNotFoundError(`pipeline run not found: ${runId}`);
+      }
+      if (!run.outcome) {
+        throw new PipelineConflictError(`pipeline run ${runId} has not ended; its cleanups wait`);
+      }
+      const bindings = isFinal(run.status)
+        ? (this.retrySpecs.get(runId) ?? new Map<string, PipelineCleanupSpec | undefined>())
+        : undefined;
+      const specs = bindings && publishedSpecs(run.pipelineId);
+      for (const cleanup of await store.listCleanups(runId)) {
+        if (cleanup.status !== "failed") continue;
+        await store.updateCleanup(runId, cleanup.key, {
+          status: "pending",
+          attempts: 0,
+          clearNextAttemptAt: true,
+          clearFinishedAt: true,
+        });
+        if (bindings) {
+          bindings.set(cleanup.key, specs?.[cleanup.cleanupName]);
+          this.retrySpecs.set(runId, bindings);
+        }
+        retried += 1;
+      }
+      return { retried, run };
+    })().finally(() => {
+      this.resets.delete(runId);
+      // Run even a partially successful reset. It does not need to wait for the alarm.
+      if (retried > 0) void this.settle(runId).catch((error) => this.warnSettle(runId, error));
+    });
+    this.resets.set(runId, reset);
+    return reset;
   }
 
   /** Interrupts running cleanups (their attempt does not count) and waits for them. */
   async stop(): Promise<void> {
     this.stopping.abort(new Error("pipeline engine stopping"));
-    await Promise.allSettled([...this.passes.values()]);
+    await Promise.allSettled([...this.resets.values(), ...this.passes.values()]);
   }
 
   private async settleOnce(runId: string): Promise<void> {
@@ -141,13 +176,9 @@ export class PipelineSettler {
       await this.runCleanup(run, run.outcome, cleanup);
     }
 
-    if (this.stopping.signal.aborted) return;
+    if (this.stopping.signal.aborted || isFinal(run.status)) return;
     const cleanups = await store.listCleanups(runId);
     if (cleanups.some((c) => c.status === "pending")) return;
-    if (isFinal(run.status)) {
-      this.deps.retryFinished(runId);
-      return;
-    }
     // The workspace is the orchestrator's own: a failure to remove it needs a person, and is no
     // reason to keep the run from its final status. It stays recorded as active.
     try {
@@ -172,7 +203,10 @@ export class PipelineSettler {
     cleanup: PipelineCleanupRecord,
   ): Promise<void> {
     const attempt = cleanup.attempts + 1;
-    const spec = this.deps.cleanupSpec(run, cleanup.cleanupName);
+    const bindings = this.retrySpecs.get(run.runId);
+    const spec = bindings?.has(cleanup.key)
+      ? bindings.get(cleanup.key)
+      : this.deps.cleanupSpec(run, cleanup.cleanupName);
     const logs: PipelineCleanupLogEntry[] = [];
     const error = spec
       ? await withSpan(
@@ -203,6 +237,7 @@ export class PipelineSettler {
         clearNextAttemptAt: true,
         clearLastError: true,
       });
+      this.releaseRetrySpec(run.runId, cleanup.key);
       return;
     }
 
@@ -234,6 +269,7 @@ export class PipelineSettler {
       finishedAt,
       clearNextAttemptAt: true,
     });
+    this.releaseRetrySpec(run.runId, cleanup.key);
     this.deps.cleanupFailed(run, {
       ...cleanup,
       status: "failed",
@@ -241,6 +277,21 @@ export class PipelineSettler {
       lastError: error,
       logs,
       finishedAt,
+    });
+  }
+
+  private releaseRetrySpec(runId: string, key: string): void {
+    const bindings = this.retrySpecs.get(runId);
+    if (!bindings) return;
+    bindings.delete(key);
+    if (bindings.size === 0) this.retrySpecs.delete(runId);
+  }
+
+  private warnSettle(runId: string, error: unknown): void {
+    this.deps.logger.warn("failed to settle pipeline run", {
+      projectId: this.deps.projectId,
+      runId,
+      error: (error as Error).message,
     });
   }
 

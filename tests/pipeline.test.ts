@@ -17,6 +17,7 @@ import {
   loadSinglePipelineFile,
   toNodesSnapshot,
 } from "../src/pipeline/index.ts";
+import { PipelineScheduler } from "../src/pipeline/scheduler.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import {
@@ -445,6 +446,50 @@ export default definePipeline({
     expect(tsNode?.inputSchema).toBeDefined();
     expect(tsNode?.inputJsonSchema).toBeDefined();
     expect(Object.keys(featureDelivery!.cleanups)).toEqual(["releaseVerifyEnv"]);
+  });
+});
+
+describe("PipelineScheduler", () => {
+  it("logs a failed background queue query and handles a later refresh", async () => {
+    const store = new MemoryStore().pipelines;
+    const warn = Promise.withResolvers<string>();
+    const refreshed = Promise.withResolvers<void>();
+    let failQuery = false;
+    let failed = false;
+    store.listNodeRunsByStatus = async () => {
+      if (failQuery) {
+        failed = true;
+        throw new Error("queue query failed");
+      }
+      if (failed) refreshed.resolve();
+      return [];
+    };
+    const scheduler = new PipelineScheduler({
+      projectId: "demo",
+      store,
+      logger: new Logger({
+        sink: () => {},
+        onEntry: (entry) => {
+          if (entry.level === "warn") warn.resolve(String(entry.fields?.error));
+        },
+      }),
+      capacityOf: () => 1,
+      claim: async () => "skipped",
+      wake: async () => {},
+      settleDue: async () => {},
+    });
+    try {
+      scheduler.start();
+      await scheduler.drain();
+      failQuery = true;
+      scheduler.refresh();
+      expect(await warn.promise).toBe("queue query failed");
+      failQuery = false;
+      scheduler.refresh();
+      await refreshed.promise;
+    } finally {
+      await scheduler.stop();
+    }
   });
 });
 
@@ -1653,6 +1698,45 @@ export default definePipeline({
       expect(fresh.run.pipelineVersion).toBe(2);
     } finally {
       await env.projectRuntime.stop();
+    }
+  });
+
+  it("keeps pipelines unpublished until startup recovery succeeds during reload", async () => {
+    const store = new MemoryStore();
+    const listNodeRuns = store.pipelines.listNodeRunsByStatus.bind(store.pipelines);
+    store.pipelines.listNodeRunsByStatus = async () => {
+      throw new Error("running nodes query failed");
+    };
+    const { projectRuntime } = await createTestProjectRuntime({
+      store,
+      pipelineCode: `
+import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  name: "Delivery",
+  nodes: [node.human({ id: "review", name: "Review" })],
+});
+`,
+    });
+    const engine = projectRuntime.pipelines;
+    const listRuns = store.pipelines.listRuns.bind(store.pipelines);
+    store.pipelines.listNodeRunsByStatus = listNodeRuns;
+    store.pipelines.listRuns = async () => {
+      throw new Error("settling runs query failed");
+    };
+
+    try {
+      await expect(engine.reload()).rejects.toThrow("settling runs query failed");
+      expect(engine.listDefinitions()).toEqual([]);
+      await expect(
+        engine.startRun({ pipelineId: "delivery", title: "Unavailable" }),
+      ).rejects.toThrow("pipeline not found");
+
+      store.pipelines.listRuns = listRuns;
+      expect(await engine.reload()).toBe(1);
+      const { run } = await engine.startRun({ pipelineId: "delivery", title: "Recovered" });
+      expect(run.pipelineVersion).toBe(1);
+    } finally {
+      await projectRuntime.stop();
     }
   });
 

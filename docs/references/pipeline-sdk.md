@@ -237,9 +237,9 @@ use that definition through settlement. Edits to those executable fields leave `
 unchanged. Edits to the topology snapshot, such as changing a node's gate, create a new revision.
 
 After a restart, unfinished runs keep their persisted topology snapshot and use the executable
-definitions loaded at startup. A manual cleanup retry on a completed or cancelled run uses the
-definition published when the retry is requested, including for any subsequent attempts in that
-retry.
+definitions loaded at startup. On a completed or cancelled run, a manual retry requeues the
+currently failed cleanups. Each requeued cleanup uses the definition published when its retry
+was requested, including during automatic backoff attempts.
 
 ## 9. Triggering Pipelines from Agent Conversations & Tasks
 
