@@ -90,6 +90,8 @@ export interface PipelineEngineDeps {
   ) => ScopedContext;
   /** Polls of waiting TS nodes are aligned to this window so nearby polls run together. */
   readonly minPollCoalesceMs?: number | undefined;
+  /** The delay before a failed cleanup's first retry; default 30s. */
+  readonly cleanupRetryBaseMs?: number | undefined;
 }
 
 /** How often a transition is recomputed when the run changed between reading and committing. */
@@ -128,6 +130,8 @@ export class PipelineEngine {
         await this.transitionQuietlyForRun(runId, { kind: "settled", cleanups });
       },
       cleanupFailed: (run, cleanup) => this.publishCleanupFailed(run, cleanup),
+      retryScheduled: () => this.scheduler.refresh(),
+      retryBaseMs: deps.cleanupRetryBaseMs,
     });
     this.scheduler = new PipelineScheduler({
       projectId: deps.project.id,
@@ -571,16 +575,17 @@ export class PipelineEngine {
   }
 
   /**
-   * Runs the run's failed cleanups again, each with a fresh set of attempts. The run must have
-   * ended; its status does not change.
+   * Runs the run's failed cleanups again, each with a fresh set of attempts, in the background.
+   * The run must have ended; its status does not change.
    */
   async retryCleanups(runId: string): Promise<{ retried: number; run: PipelineRunRecord }> {
     const run = await this.requireRun(runId);
     if (!run.outcome) {
       throw new PipelineConflictError(`pipeline run ${runId} has not ended; its cleanups wait`);
     }
-    const retried = await this.settler.retryFailed(runId);
-    return { retried, run: await this.requireRun(runId) };
+    const retried = await this.settler.resetFailed(runId);
+    if (retried > 0) this.track(this.settler.settle(runId));
+    return { retried, run };
   }
 
   /** Wakes a waiting TS node now instead of at its next poll. */

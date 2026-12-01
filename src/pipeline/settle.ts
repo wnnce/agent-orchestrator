@@ -16,8 +16,8 @@ import {
 
 /** Logs kept of one cleanup attempt. */
 const MAX_CLEANUP_LOGS = 200;
-/** A failed attempt is retried after 30s, then twice as long each time, up to 30min. */
-const RETRY_BASE_MS = 30_000;
+/** A failed attempt is retried after 30s by default, then twice as long each time, up to 30min. */
+const DEFAULT_RETRY_BASE_MS = 30_000;
 const RETRY_MAX_MS = 30 * 60_000;
 
 export interface PipelineSettlerDeps {
@@ -28,6 +28,7 @@ export interface PipelineSettlerDeps {
   readonly cleanupSpec: (pipelineId: string, name: string) => PipelineCleanupSpec | undefined;
   /** The project's capabilities acting as one cleanup. */
   readonly createContext: (origin: PipelineCleanupOrigin, options: ContextOptions) => ScopedContext;
+  /** Removes the run's workspace; a failure is logged and does not hold the run up. */
   readonly removeWorkspace: (run: PipelineRunRecord) => Promise<void>;
   /** Moves a settling run, whose cleanups have all run, to its final status. */
   readonly settled: (
@@ -36,6 +37,13 @@ export interface PipelineSettlerDeps {
   ) => Promise<void>;
   /** A cleanup gave up after its last attempt. */
   readonly cleanupFailed: (run: PipelineRunRecord, cleanup: PipelineCleanupRecord) => void;
+  /**
+   * A cleanup retry was scheduled. Nothing else changes when that happens, so the scheduler is
+   * told to set its alarm for it.
+   */
+  readonly retryScheduled: () => void;
+  /** The delay before the first retry; it doubles with each further one. Default 30s. */
+  readonly retryBaseMs?: number | undefined;
 }
 
 /**
@@ -86,8 +94,11 @@ export class PipelineSettler {
     }
   }
 
-  /** Gives failed cleanups of an ended run a fresh set of attempts and runs them now. */
-  async retryFailed(runId: string): Promise<number> {
+  /**
+   * Gives failed cleanups of an ended run a fresh set of attempts. They are due at once: the
+   * caller settles the run to run them.
+   */
+  async resetFailed(runId: string): Promise<number> {
     const failed = (await this.deps.store.listCleanups(runId)).filter((c) => c.status === "failed");
     for (const cleanup of failed) {
       await this.deps.store.updateCleanup(runId, cleanup.key, {
@@ -97,7 +108,6 @@ export class PipelineSettler {
         clearFinishedAt: true,
       });
     }
-    if (failed.length > 0) await this.settle(runId);
     return failed.length;
   }
 
@@ -127,7 +137,18 @@ export class PipelineSettler {
     if (run.status !== "settling" || this.stopping.signal.aborted) return;
     const cleanups = await store.listCleanups(runId);
     if (cleanups.some((c) => c.status === "pending")) return;
-    await this.deps.removeWorkspace((await store.getRun(runId)) ?? run);
+    // The workspace is the orchestrator's own: a failure to remove it needs a person, and is no
+    // reason to keep the run from its final status. It stays recorded as active.
+    try {
+      await this.deps.removeWorkspace((await store.getRun(runId)) ?? run);
+    } catch (error) {
+      this.deps.logger.warn("failed to remove pipeline workspace", {
+        projectId: run.projectId,
+        runId,
+        workspacePath: run.workspacePath,
+        error: (error as Error).message,
+      });
+    }
     await this.deps.settled(runId, {
       done: cleanups.filter((c) => c.status === "done").length,
       failed: cleanups.filter((c) => c.status === "failed").length,
@@ -183,13 +204,15 @@ export class PipelineSettler {
     });
     // An undefined cleanup cannot succeed by retrying.
     if (spec && attempt < spec.maxAttempts) {
-      const delay = Math.min(RETRY_BASE_MS * 2 ** (attempt - 1), RETRY_MAX_MS);
+      const base = this.deps.retryBaseMs ?? DEFAULT_RETRY_BASE_MS;
+      const delay = Math.min(base * 2 ** (attempt - 1), RETRY_MAX_MS);
       await this.deps.store.updateCleanup(run.runId, cleanup.key, {
         attempts: attempt,
         lastError: error,
         logs,
         nextAttemptAt: new Date(Date.now() + delay).toISOString(),
       });
+      this.deps.retryScheduled();
       return;
     }
     await this.deps.store.updateCleanup(run.runId, cleanup.key, {

@@ -285,7 +285,7 @@ describe("pipeline state machine", () => {
       )!;
       expect(cancelled.runPatch).toEqual({
         status: "cancelled",
-        statusSummary: "not needed (1 cleanup failed)",
+        statusSummary: "not needed",
         finishedAt: NOW,
       });
       expect(cancelled.record).toMatchObject({ action: "system_settled", toStatus: "cancelled" });

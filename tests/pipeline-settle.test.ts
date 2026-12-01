@@ -43,8 +43,19 @@ async function waitFor<T>(
   throw new Error(`waitFor timed out after ${timeoutMs}ms`);
 }
 
+/** Workspaces whose removal fails, as when files in them belong to another user. */
+class UnremovableWorkspaces extends WorkspaceManager {
+  override async removePipelineWorkspace(): Promise<void> {
+    throw new Error("EACCES: permission denied");
+  }
+}
+
 /** An engine running `blueprint` with code nodes only, on a project without a repository. */
-async function startEngine(blueprint: PipelineBlueprint, store = new MemoryStore()) {
+async function startEngine(
+  blueprint: PipelineBlueprint,
+  store = new MemoryStore(),
+  options: { cleanupRetryBaseMs?: number; unremovableWorkspaces?: boolean } = {},
+) {
   const root = await mkdtemp(path.join(os.tmpdir(), "ao-pipe-settle-"));
   tempDirs.push(root);
   const project = testProject({
@@ -56,7 +67,7 @@ async function startEngine(blueprint: PipelineBlueprint, store = new MemoryStore
   const engine = new PipelineEngine({
     project,
     store: store.pipelines,
-    workspaces: new WorkspaceManager(
+    workspaces: new (options.unremovableWorkspaces ? UnremovableWorkspaces : WorkspaceManager)(
       path.join(root, "sessions"),
       path.join(root, "bases"),
       path.join(root, "secrets"),
@@ -75,6 +86,7 @@ async function startEngine(blueprint: PipelineBlueprint, store = new MemoryStore
     },
     createContext: contextFactory(testContextServices(project)),
     minPollCoalesceMs: 10,
+    cleanupRetryBaseMs: options.cleanupRetryBaseMs,
   });
   const definition = await compilePipelineBlueprint(blueprint, {
     projectId: "demo",
@@ -380,7 +392,7 @@ describe("pipeline cleanups", () => {
       const ended = await settledRun(run.runId);
       expect(ended).toMatchObject({
         status: "completed",
-        statusSummary: "deployed (1 cleanup failed)",
+        statusSummary: "deployed",
         workspaceStatus: "cleaned",
       });
       const [failed] = await engine.listCleanups(run.runId);
@@ -402,7 +414,119 @@ describe("pipeline cleanups", () => {
       const { retried, run: after } = await engine.retryCleanups(run.runId);
       expect(retried).toBe(1);
       expect(after.status).toBe("completed");
+      await waitFor(async () => (await engine.listCleanups(run.runId))[0]?.status === "done");
       expect(await engine.listCleanups(run.runId)).toMatchObject([{ status: "done", attempts: 1 }]);
+    } finally {
+      await engine.stop();
+    }
+  });
+
+  it("are retried by the scheduler's own alarm when nothing else happens in the project", async () => {
+    let attempts = 0;
+    const release = defineCleanup({
+      async run() {
+        attempts += 1;
+        if (attempts === 1) throw new Error("flaky");
+      },
+    });
+    const { engine, settledRun } = await startEngine(
+      definePipeline({
+        id: "flow",
+        name: "Flow",
+        cleanups: { release },
+        nodes: [
+          node.code({
+            id: "deploy",
+            name: "Deploy",
+            async run(ctx) {
+              await ctx.defer(release, {});
+              return { action: "next", summary: "deployed", content: "ok" };
+            },
+          }),
+        ],
+      }),
+      undefined,
+      { cleanupRetryBaseMs: 50 },
+    );
+    try {
+      const { run } = await engine.startRun({ pipelineId: "flow", title: "Run" });
+      const ended = await settledRun(run.runId);
+      expect(ended.status).toBe("completed");
+      expect(attempts).toBe(2);
+      expect(await engine.listCleanups(run.runId)).toMatchObject([{ status: "done", attempts: 2 }]);
+    } finally {
+      await engine.stop();
+    }
+  });
+
+  it("run in the background when retried by hand", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let broken = true;
+    const cleanup = defineCleanup({
+      maxAttempts: 1,
+      async run() {
+        if (broken) throw new Error("service unavailable");
+        await gate;
+      },
+    });
+    const { engine, settledRun } = await startEngine(
+      definePipeline({
+        id: "flow",
+        name: "Flow",
+        cleanups: { cleanup },
+        nodes: [
+          node.code({
+            id: "deploy",
+            name: "Deploy",
+            async run(ctx) {
+              await ctx.defer(cleanup, {});
+              return { action: "next", summary: "deployed", content: "ok" };
+            },
+          }),
+        ],
+      }),
+    );
+    try {
+      const { run } = await engine.startRun({ pipelineId: "flow", title: "Run" });
+      await settledRun(run.runId);
+      broken = false;
+      // Returns while the cleanup is still running
+      expect((await engine.retryCleanups(run.runId)).retried).toBe(1);
+      expect((await engine.listCleanups(run.runId))[0]?.status).toBe("pending");
+      release();
+      await waitFor(async () => (await engine.listCleanups(run.runId))[0]?.status === "done");
+    } finally {
+      await engine.stop();
+    }
+  });
+
+  it("do not keep a run from its final status when its workspace cannot be removed", async () => {
+    const { engine, settledRun } = await startEngine(
+      definePipeline({
+        id: "flow",
+        name: "Flow",
+        nodes: [
+          node.code({
+            id: "deploy",
+            name: "Deploy",
+            async run() {
+              return { action: "next", summary: "deployed", content: "ok" };
+            },
+          }),
+        ],
+      }),
+      undefined,
+      { unremovableWorkspaces: true },
+    );
+    try {
+      const { run } = await engine.startRun({ pipelineId: "flow", title: "Run" });
+      const ended = await settledRun(run.runId);
+      expect(ended.status).toBe("completed");
+      // Left for a person to look at
+      expect(ended.workspaceStatus).toBe("active");
     } finally {
       await engine.stop();
     }
@@ -512,6 +636,7 @@ describe("PipelineSettler", () => {
     });
 
     let attempts = 0;
+    let retriesScheduled = 0;
     const settled: Array<{ done: number; failed: number }> = [];
     const failed: PipelineCleanupRecord[] = [];
     const settler = new PipelineSettler({
@@ -532,9 +657,13 @@ describe("PipelineSettler", () => {
         settled.push(counts);
       },
       cleanupFailed: (_run, cleanup) => failed.push(cleanup),
+      retryScheduled: () => {
+        retriesScheduled += 1;
+      },
     });
 
     await settler.settle("prun_1");
+    expect(retriesScheduled).toBe(1);
     const [pending] = await store.pipelines.listCleanups("prun_1");
     expect(pending).toMatchObject({ status: "pending", attempts: 1, lastError: "flaky" });
     expect(Date.parse(pending!.nextAttemptAt!)).toBeGreaterThan(Date.now());

@@ -894,17 +894,15 @@ function settled(
     throw new PipelineConflictError(`settling pipeline run ${run.runId} has no outcome`);
   }
   const status: PipelineRunStatus = outcome.kind === "cancelled" ? "cancelled" : "completed";
-  const summary =
-    cleanups.failed > 0
-      ? `${outcome.summary} (${cleanups.failed} cleanup${cleanups.failed === 1 ? "" : "s"} failed)`
-      : outcome.summary;
+  // Failed cleanups show in the run's cleanups, which a retry can still change; the summary
+  // of a final run cannot change, so it does not count them.
   return {
-    runPatch: { status, statusSummary: summary, finishedAt: env.now },
+    runPatch: { status, statusSummary: outcome.summary, finishedAt: env.now },
     record: actionRecord(state, env, {
       action: "system_settled",
       actorType: "system",
       toStatus: status,
-      context: { summary },
+      context: { summary: outcome.summary },
       result: { cleanups },
     }),
     effects: [],

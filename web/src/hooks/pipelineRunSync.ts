@@ -15,6 +15,8 @@ export function pipelineRunDetailPollInterval(
   if (!connected) {
     return detail && isFinalRunStatus(detail.run.status) ? false : POLL_INTERVAL_MS;
   }
+  // Settling has no event for a cleanup retry being scheduled or a cleanup finishing.
+  if (detail?.run.status === "settling") return POLL_INTERVAL_MS;
   if (detail?.run.status !== "running" && detail?.run.status !== "waiting") return false;
 
   const activeNodeRun = detail.nodeRuns.find(

@@ -167,7 +167,7 @@ function endFlow(
 ```
 
 - `finish`：人发起，规则同 `cancel`，结局不同。“结束”表示事情已经有了结论，“取消”表示放弃。
-- `settled`：收尾执行器发出，要求 `status === "settling"`。`runPatch`：最终状态、`finishedAt`、`statusSummary`（有清理失败时注明）；记一条 `system_settled`（`toStatus` 为最终状态，`result` 为清理计数）。
+- `settled`：收尾执行器发出，要求 `status === "settling"`。`runPatch`：最终状态、`finishedAt`、`statusSummary`（结局的 summary，不写清理失败数，见第 10 节）；记一条 `system_settled`（`toStatus` 为最终状态，`result` 为清理计数）。
 - 流程命令（`approve`、`reject`、`retry`、`finish`、`cancel`、`ts_result`、`register_decision` 等）在 `settling` 和最终状态下一律拒绝（`PipelineConflictError`）。
 
 #### 节点的 `finish`
@@ -211,7 +211,7 @@ export class PipelineSettler {
 1. 同一运行在进程内单飞（`Map<runId, Promise>`）。读运行，不是 `settling` 就返回。
 2. 取该运行 `pending` 且到期（`nextAttemptAt` 为空或已过）的清理，按登记顺序**倒序**逐个执行（见 4.5）。成功记 `done`；失败 `attempts + 1`，未到上限就按退避写 `nextAttemptAt` 继续下一个，到上限记 `failed` 并发出 `pipeline.cleanup.failed`。
 3. 还有 `pending`（等重试）就结束这一轮，等 scheduler 到期再来。
-4. 没有 `pending` 了：删除工作区（`workspaces.removePipelineWorkspace`，失败打 warn 并重试到下一轮；工作区是编排器自己的东西，不会无限失败）。
+4. 没有 `pending` 了：删除工作区（`workspaces.removePipelineWorkspace`，失败打 warn，`workspaceStatus` 保持 `active` 留给人处理，不挡住运行进入最终状态）。
 5. 发 `settled` 命令，带上 `done` / `failed` 计数。
 
 驱动：
@@ -462,7 +462,11 @@ review 时按本文的建议定下：
 - **五个阶段一次完成。** 阶段 1（收敛结束路径）与阶段 2（去掉 `node.end`）合在一起实现，否则要先给 `node.end` 的伪节点运行补一套 `settling` 逻辑再删掉。
 - **重试的退避** 是 30s 起每次翻倍（30s、1min、2min……），上限 30min；第 6 节已改为这个说法。
 - **到期查询覆盖所有已结束的运行。** `listRunsWithDueCleanups` / `getNextCleanupAttemptAt` 查的是 `settling`、`completed`、`cancelled` 运行上 `pending` 的清理，而不只 `settling`：手动重试一个已结束运行的失败清理后，它的退避重试也要由 scheduler 驱动。流程未结束的运行上登记的清理不在其中。
-- **手动重试重置尝试次数**（`attempts = 0`），给失败的清理一整轮新的尝试；运行状态不变。
+- **手动重试重置尝试次数**（`attempts = 0`），给失败的清理一整轮新的尝试；运行状态不变。接口只重置状态，清理在后台执行，接口立即返回，与 `retry` / `finish` / `cancel` 一致。
+- **排好重试后通知 scheduler。** 写入 `nextAttemptAt` 不经过状态转换，scheduler 的闹钟原本只在转换后和闹钟触发后重设，所以收尾执行器排好重试后调用 `retryScheduled`（接 `scheduler.refresh()`）。`PipelineEngineDeps.cleanupRetryBaseMs` 可以改首次重试的间隔（默认 30s），测试用它走真实闹钟。
+- **删工作区失败不重试。** 打 warn、保持 `workspaceStatus: "active"`，运行照常进入最终状态，和改动前 `remove_workspace` effect 失败时一样；它是编排器自己的东西，删不掉需要人看。
+- **`statusSummary` 不写清理失败数。** 最终状态的运行改不了摘要，而手动重试能让失败的清理变成成功；失败看清理列表、`pipeline.cleanup.failed` 事件和 Web 的收尾清理面板。
+- **Web 在 `settling` 时轮询运行详情**（排重试、清理完成都没有事件）。
 - **清理名已不在定义里** 时直接记为 `failed`（不重试），因为重试也不会成功。
 - **服务停止时** 正在执行的清理被中止，这次尝试不计数，重启后重新执行；`PipelineEngine.stop()` 先停 scheduler，再停收尾执行器，再中止 code 节点。
 - **`pipelineStatusAlerts`** 改为订阅 `pipeline.run.changed`（和可选的 `pipeline.cleanup.failed`），状态在 `filter` 里判断而不是 `where`，因为 `where.status` 对清理失败事件不适用；返回类型随之变为 `DefinedListener<"pipeline.run.changed" | "pipeline.cleanup.failed">`。完成通知会写明“提前结束”。

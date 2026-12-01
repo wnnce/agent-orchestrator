@@ -239,6 +239,14 @@ test("stopping during cancellation skips restarting the snapshot queries", async
   }
 });
 
+test("live detail polling follows a settling run, whose cleanup retries publish no events", () => {
+  const detail = runningDetail();
+  detail.run.status = "settling";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(10_000);
+  detail.run.status = "completed";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
+});
+
 test("offline detail polling keeps failed runs eligible for retry", () => {
   const detail = runningDetail();
   expect(pipelineRunDetailPollInterval(false)).toBe(10_000);
