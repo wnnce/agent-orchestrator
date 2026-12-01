@@ -55,6 +55,11 @@ interface RunnerDeps {
   readonly logger: Logger;
 }
 
+interface ListenerDelivery {
+  readonly event: DomainEvent;
+  readonly listener: LoadedListener;
+}
+
 /**
  * Hands one listener its events. Events of the same subject are handled one after another in
  * the order they were published; different subjects are handled side by side, up to the
@@ -62,7 +67,7 @@ interface RunnerDeps {
  */
 class ListenerRunner {
   /** Waiting events, per subject; a subject is here only while it has some. */
-  private readonly pending = new Map<string, DomainEvent[]>();
+  private readonly pending = new Map<string, ListenerDelivery[]>();
   /** Subjects with waiting events and nobody handling them, oldest first. */
   private readonly ready: string[] = [];
   /** Subjects being handled now. */
@@ -74,7 +79,7 @@ class ListenerRunner {
   private lastError?: { message: string; at: string };
 
   constructor(
-    readonly listener: LoadedListener,
+    public listener: LoadedListener,
     private readonly deps: RunnerDeps,
   ) {}
 
@@ -93,7 +98,7 @@ class ListenerRunner {
   /** Takes an event the bus matched. Only memory work: handling happens later. */
   offer(event: DomainEvent): void {
     const { listener, deps } = this;
-    if (!this.passesFilter(event)) return;
+    if (!this.passesFilter(listener, event)) return;
     if ((event.cause?.depth ?? 0) >= MAX_LISTENER_DEPTH) {
       this.counts.skipped++;
       deps.logger.warn("listener skipped an event caused by too many listeners", {
@@ -107,10 +112,13 @@ class ListenerRunner {
 
     const key = `${event.subject.kind}:${event.subject.id}`;
     const queue = this.pending.get(key);
+    const delivery = { event, listener };
     if (queue && STATE_EVENT_TYPES.has(event.type)) {
-      const stale = queue.findIndex((waiting) => waiting.type === event.type);
+      const stale = queue.findIndex(
+        (waiting) => waiting.listener === listener && waiting.event.type === event.type,
+      );
       if (stale >= 0) {
-        queue[stale] = event;
+        queue[stale] = delivery;
         return;
       }
     }
@@ -123,9 +131,9 @@ class ListenerRunner {
       });
       return;
     }
-    if (queue) queue.push(event);
+    if (queue) queue.push(delivery);
     else {
-      this.pending.set(key, [event]);
+      this.pending.set(key, [delivery]);
       if (!this.active.has(key)) this.ready.push(key);
     }
     this.pendingCount++;
@@ -146,13 +154,13 @@ class ListenerRunner {
     this.notifyIfIdle();
   }
 
-  private passesFilter(event: DomainEvent): boolean {
-    if (!this.listener.filter) return true;
+  private passesFilter(listener: LoadedListener, event: DomainEvent): boolean {
+    if (!listener.filter) return true;
     try {
-      return this.listener.filter(event);
+      return listener.filter(event);
     } catch (error) {
       this.deps.logger.warn("listener filter failed", {
-        listenerId: this.listener.id,
+        listenerId: listener.id,
         eventId: event.id,
         error,
       });
@@ -174,18 +182,18 @@ class ListenerRunner {
     try {
       for (;;) {
         const queue = this.pending.get(key);
-        const event = queue?.shift();
-        if (!event) break;
+        const delivery = queue?.shift();
+        if (!delivery) break;
         if (queue!.length === 0) this.pending.delete(key);
         this.pendingCount--;
         try {
-          await this.handle(event);
+          await this.handle(delivery);
         } catch (error) {
           // `handle` records the handler's own failures; this is a failure around it.
           this.counts.failed++;
           this.deps.logger.error("listener could not handle an event", {
-            listenerId: this.listener.id,
-            eventId: event.id,
+            listenerId: delivery.listener.id,
+            eventId: delivery.event.id,
             error,
           });
         }
@@ -197,8 +205,8 @@ class ListenerRunner {
     }
   }
 
-  private async handle(event: DomainEvent): Promise<void> {
-    const { listener, deps } = this;
+  private async handle({ event, listener }: ListenerDelivery): Promise<void> {
+    const { deps } = this;
     const origin: ListenerOrigin = {
       kind: "listener",
       listenerId: listener.id,
@@ -260,43 +268,71 @@ export interface ProjectListenersDeps {
   readonly logger: Logger;
 }
 
+interface ListenerSubscription {
+  readonly runner: ListenerRunner;
+  unsubscribe: Unsubscribe | undefined;
+}
+
 /**
  * The listeners of one project (`projects/<id>/listeners/`) or the global ones
  * (`projects/.listeners/`), subscribed to the event bus once loaded.
  */
 export class ProjectListeners {
-  private runners: ListenerRunner[] = [];
-  private subscriptions: Unsubscribe[] = [];
+  private subscriptions = new Map<string, ListenerSubscription>();
+  private readonly retiring = new Map<string, ListenerRunner>();
 
   constructor(private readonly deps: ProjectListenersDeps) {}
 
-  /** Loads the listeners in `dir` and subscribes them. */
-  async load(dir: string): Promise<void> {
+  /** Replaces subscriptions after the full directory has been read. */
+  async load(dir: string, rootDir = dir): Promise<number> {
     const { scope, logger } = this.deps;
-    const listeners = await loadListeners(dir, logger);
-    for (const listener of listeners) this.add(listener);
+    const listeners = await loadListeners(dir, logger, rootDir);
+    const previous = this.subscriptions;
+    this.subscriptions = new Map();
+    for (const subscription of previous.values()) subscription.unsubscribe?.();
+    for (const listener of listeners) {
+      this.subscribe(listener, previous.get(listener.id)?.runner);
+      previous.delete(listener.id);
+    }
+    for (const [id, { runner }] of previous) this.retire(id, runner);
     if (listeners.length > 0) {
       logger.info("listeners loaded", {
         scope,
         listeners: listeners.map((listener) => listener.id),
       });
     }
+    return listeners.length;
   }
 
-  /** Subscribes one listener. */
+  /** Subscribes one listener, replacing its subscription if already present. */
   add(listener: LoadedListener): void {
-    const runner = new ListenerRunner(listener, this.deps);
-    this.runners.push(runner);
+    const previous = this.subscriptions.get(listener.id);
+    previous?.unsubscribe?.();
+    this.subscribe(listener, previous?.runner);
+  }
+
+  private subscribe(listener: LoadedListener, existing?: ListenerRunner): void {
+    const runner =
+      existing ?? this.retiring.get(listener.id) ?? new ListenerRunner(listener, this.deps);
+    this.retiring.delete(listener.id);
+    runner.listener = listener;
     const { scope, bus } = this.deps;
-    this.subscriptions.push(
-      bus.subscribe({ projectId: scope, types: listener.types, where: listener.where }, (event) =>
-        runner.offer(event),
-      ),
+    const unsubscribe = bus.subscribe(
+      { projectId: scope, types: listener.types, where: listener.where },
+      (event) => runner.offer(event),
     );
+    this.subscriptions.set(listener.id, { runner, unsubscribe });
+  }
+
+  private retire(id: string, runner: ListenerRunner): void {
+    this.retiring.set(id, runner);
+    void runner.idle().then(() => {
+      if (this.retiring.get(id) === runner) this.retiring.delete(id);
+    });
   }
 
   list(): ListenerSummary[] {
-    return this.runners.map(({ listener, stats }) => ({
+    return [...this.subscriptions.values()].map(({ runner: { listener, stats } }) => ({
       id: listener.id,
       name: listener.name,
       ...(listener.description ? { description: listener.description } : {}),
@@ -311,13 +347,18 @@ export class ProjectListeners {
    * shutting-down project are still handled. What is left after that is dropped.
    */
   async stop(): Promise<void> {
-    for (const unsubscribe of this.subscriptions.splice(0)) unsubscribe();
+    const runners = [...this.retiring.values()];
+    for (const subscription of this.subscriptions.values()) {
+      subscription.unsubscribe?.();
+      subscription.unsubscribe = undefined;
+      runners.push(subscription.runner);
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<"timeout">((resolve) => {
       timer = setTimeout(() => resolve("timeout"), STOP_DRAIN_MS);
     });
     const outcome = await Promise.race([
-      Promise.all(this.runners.map((runner) => runner.idle())),
+      Promise.all(runners.map((runner) => runner.idle())),
       timedOut,
     ]);
     clearTimeout(timer);
@@ -325,7 +366,7 @@ export class ProjectListeners {
       this.deps.logger.warn("listeners did not finish in time; dropping what is left", {
         scope: this.deps.scope,
       });
-      for (const runner of this.runners) runner.discardPending();
+      for (const runner of runners) runner.discardPending();
     }
   }
 }

@@ -27,8 +27,13 @@ export interface LoadedListener {
  * Loads the listeners in `dir`, in file name order. A file that fails to load is logged and
  * skipped; when two files declare the same id, the first one is kept.
  */
-export function loadListeners(dir: string, logger: Logger): Promise<LoadedListener[]> {
+export function loadListeners(
+  dir: string,
+  logger: Logger,
+  rootDir = dir,
+): Promise<LoadedListener[]> {
   return loadModules(dir, {
+    rootDir,
     kind: "listener",
     logger,
     toItems: toLoadedListener,

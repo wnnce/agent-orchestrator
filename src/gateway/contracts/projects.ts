@@ -1,12 +1,15 @@
 import { PIPELINE_RUN_STATUSES } from "../../pipeline/types.ts";
 import { createRoute, z } from "@hono/zod-openapi";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
+import { PROJECT_RELOAD_KINDS } from "../../project/reload.ts";
 import { isValidTimeZone } from "../../persistence/stats-helpers.ts";
 import {
   badRequestResponse,
+  errorResponseSchema,
   jsonContent,
   notFoundResponse,
   projectIdParamSchema,
+  unauthorizedResponse,
 } from "./common.ts";
 
 export const projectRoutingSchema = z
@@ -260,6 +263,33 @@ export const listProjectsRoute = createRoute({
       z.object({ projects: z.array(projectSummarySchema) }),
       "List of configured projects",
     ),
+  },
+});
+
+const projectReloadKindSchema = z.enum(PROJECT_RELOAD_KINDS);
+
+export const reloadProjectRoute = createRoute({
+  method: "post",
+  path: "/projects/{projectId}/reload/{kind}",
+  tags: ["Projects"],
+  summary: "Reload one kind of project module",
+  request: {
+    params: projectIdParamSchema.extend({ kind: projectReloadKindSchema }),
+  },
+  responses: {
+    200: jsonContent(
+      z.object({
+        projectId: z.string(),
+        kind: projectReloadKindSchema,
+        loadedCount: z.number().int().nonnegative(),
+      }),
+      "Modules published for new executions",
+    ),
+    400: badRequestResponse,
+    401: unauthorizedResponse,
+    404: notFoundResponse,
+    500: jsonContent(errorResponseSchema, "Module reload failed"),
+    503: jsonContent(errorResponseSchema, "Project is not accepting reloads"),
   },
 });
 

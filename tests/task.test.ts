@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, jest, spyOn } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -517,6 +517,41 @@ describe("TaskScheduler", () => {
     scheduler.stop();
     expect(scheduler.getScheduledTasks()).toHaveLength(0);
   });
+
+  it("dispatches the updated task on the next cron tick when its schedule is unchanged", () => {
+    const logger = new Logger({ sink: () => {} });
+    const engine = new TaskEngine(undefined, logger);
+    const dispatch = spyOn(engine, "dispatch").mockReturnValue(true);
+    const scheduler = new TaskScheduler(engine, logger);
+    const original: TaskDefinition = {
+      taskKey: "p1:hourly",
+      projectId: "p1",
+      taskId: "hourly",
+      name: "Original Hourly Task",
+      cron: "0 * * * *",
+      timezone: "UTC",
+      enabled: true,
+      promptTemplate: "Run hourly",
+      type: "agent",
+      filePath: "/tasks/hourly.md",
+    };
+    const updated = { ...original, name: "Updated Hourly Task" };
+
+    jest.useFakeTimers({ now: new Date("2026-01-01T00:59:30Z") });
+    try {
+      scheduler.reloadTasks([original]);
+      jest.advanceTimersByTime(15_000);
+      scheduler.reloadTasks([updated]);
+
+      expect(dispatch).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(15_000);
+      expect(dispatch.mock.calls).toEqual([[updated]]);
+    } finally {
+      scheduler.stop();
+      jest.useRealTimers();
+      dispatch.mockRestore();
+    }
+  });
 });
 
 describe("ProjectRuntime Task Integration", () => {
@@ -638,6 +673,26 @@ Clean up project {{project.id}} with state: {{state}}
 
       const secondExecutions = await store.listTaskExecutions(task.taskKey);
       expect(secondExecutions).toHaveLength(2);
+
+      const taskFile = path.join(tasksDir, "cleanup-task.md");
+      const editedTask = (enabled: boolean) =>
+        `---\nname: Edited Cleanup\ncron: "15 0 * * *"\nenabled: ${enabled}\n---\nEdited prompt`;
+      await writeFile(taskFile, editedTask(true));
+      expect(runtime.tasks.list()[0]?.promptTemplate).toContain("Clean up project");
+      expect(runtime.tasks.scheduler.getScheduledTasks()[0]?.cron).toBe("0 0 * * *");
+      await runtime.tasks.reload();
+      expect(runtime.tasks.list()[0]?.promptTemplate).toBe("Edited prompt");
+      expect(runtime.tasks.scheduler.getScheduledTasks()[0]?.cron).toBe("15 0 * * *");
+
+      await writeFile(taskFile, editedTask(false));
+      await runtime.tasks.reload();
+      expect(runtime.tasks.scheduler.isScheduled(task.taskKey)).toBe(false);
+      await rm(taskFile);
+      await runtime.tasks.reload();
+      expect(runtime.tasks.list()).toEqual([]);
+      await expect(runtime.tasks.run("cleanup-task")).rejects.toMatchObject({
+        code: "task_not_found",
+      });
     } finally {
       await runtime.stop();
       await rm(tmpDir, { recursive: true, force: true });

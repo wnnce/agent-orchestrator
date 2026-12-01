@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ArtifactStore } from "../src/artifacts/store.ts";
@@ -17,6 +17,7 @@ import {
   loadSinglePipelineFile,
   toNodesSnapshot,
 } from "../src/pipeline/index.ts";
+import { PipelineScheduler } from "../src/pipeline/scheduler.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import {
@@ -270,7 +271,7 @@ export default definePipeline({
     // An agent may end the run only when allowed to; a code node's result is its author's call
     expect(def.nodes.map((n) => n.allowFinish)).toEqual([false, true]);
 
-    // Prompts, handlers and concurrency are read live, so changing them keeps the revision
+    // Prompts, handlers and concurrency are executable fields, so changes keep the revision
     const hashBefore = def.topologyHash;
     const liveOnlyChange = def.nodes.map((n) => ({ ...n, concurrency: 7, promptTemplate: "x" }));
     expect(computeTopologyHash(toNodesSnapshot(liveOnlyChange))).toBe(hashBefore);
@@ -448,12 +449,57 @@ export default definePipeline({
   });
 });
 
+describe("PipelineScheduler", () => {
+  it("logs a failed background queue query and handles a later refresh", async () => {
+    const store = new MemoryStore().pipelines;
+    const warn = Promise.withResolvers<string>();
+    const refreshed = Promise.withResolvers<void>();
+    let failQuery = false;
+    let failed = false;
+    store.listNodeRunsByStatus = async () => {
+      if (failQuery) {
+        failed = true;
+        throw new Error("queue query failed");
+      }
+      if (failed) refreshed.resolve();
+      return [];
+    };
+    const scheduler = new PipelineScheduler({
+      projectId: "demo",
+      store,
+      logger: new Logger({
+        sink: () => {},
+        onEntry: (entry) => {
+          if (entry.level === "warn") warn.resolve(String(entry.fields?.error));
+        },
+      }),
+      capacityOf: () => 1,
+      claim: async () => "skipped",
+      wake: async () => {},
+      settleDue: async () => {},
+    });
+    try {
+      scheduler.start();
+      await scheduler.drain();
+      failQuery = true;
+      scheduler.refresh();
+      expect(await warn.promise).toBe("queue query failed");
+      failQuery = false;
+      scheduler.refresh();
+      await refreshed.promise;
+    } finally {
+      await scheduler.stop();
+    }
+  });
+});
+
 describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & Fallback", () => {
   async function createTestProjectRuntime(options?: {
     pipelineCode?: string;
     pipelineId?: string;
     tsHandlerCode?: string;
     tsTaskCode?: string;
+    store?: MemoryStore;
   }) {
     const rootDir = await makeTempDir("ao-pipe-e2e-");
     const repoDir = await createTempGitRepo(rootDir);
@@ -498,7 +544,7 @@ describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & F
       await writeFile(path.join(projectDir, "tasks", "trigger.ts"), options.tsTaskCode, "utf8");
     }
 
-    const store = new MemoryStore();
+    const store = options?.store ?? new MemoryStore();
     const logger = new Logger({ level: "error" });
 
     const project: ProjectConfig = {
@@ -1581,6 +1627,215 @@ export default definePipeline({
         return r?.status === "completed" ? r : undefined;
       });
       expect(JSON.parse(await Bun.file(countFile).text()).calls).toBe(1);
+    } finally {
+      await env.projectRuntime.stop();
+    }
+  });
+
+  it("keeps the published definition available during a revision write and after a failed write", async () => {
+    const code = (name: string) => `
+import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  name: ${JSON.stringify(name)},
+  nodes: [node.human({ id: "review", name: ${JSON.stringify(name)} })],
+});
+`;
+    const store = new MemoryStore();
+    const env = await createTestProjectRuntime({ pipelineCode: code("Original"), store });
+    const engine = env.projectRuntime.pipelines;
+    const pipelineFile = path.join(env.projectDir, "pipelines", "delivery.ts");
+    const createRevision = store.pipelines.createRevision.bind(store.pipelines);
+    const writing = Promise.withResolvers<void>();
+    const write = Promise.withResolvers<void>();
+    store.pipelines.createRevision = async (revision) => {
+      writing.resolve();
+      await write.promise;
+      return createRevision(revision);
+    };
+
+    try {
+      await writeFile(pipelineFile, code("Replacement"));
+      await utimes(pipelineFile, new Date(), new Date(Date.now() + 1000));
+      const loading = engine.syncDefinitions();
+      await Promise.race([
+        writing.promise,
+        loading.then(() => {
+          throw new Error("reload finished without writing a revision");
+        }),
+      ]);
+      try {
+        expect(engine.getDefinition("delivery")?.name).toBe("Original");
+        const { run } = await engine.startRun({ pipelineId: "delivery", title: "During write" });
+        expect(run.pipelineVersion).toBe(1);
+      } finally {
+        write.reject(new Error("revision write failed"));
+        await expect(loading).rejects.toThrow("revision write failed");
+      }
+      expect(engine.getDefinition("delivery")?.name).toBe("Original");
+      expect(engine.getCurrentVersion("delivery")).toBe(1);
+
+      // Hold creation at its first lookup and publish the replacement in between.
+      store.pipelines.createRevision = createRevision;
+      const findRun = store.pipelines.findRunByExternalKey.bind(store.pipelines);
+      const lookup = Promise.withResolvers<void>();
+      store.pipelines.findRunByExternalKey = async (...args) => {
+        await lookup.promise;
+        return findRun(...args);
+      };
+      const starting = engine.startRun({
+        pipelineId: "delivery",
+        title: "Before reload",
+        externalKey: "before-reload",
+      });
+      try {
+        await engine.syncDefinitions();
+      } finally {
+        lookup.resolve();
+        await starting;
+      }
+      expect((await starting).run.pipelineVersion).toBe(1);
+      const fresh = await engine.startRun({ pipelineId: "delivery", title: "After reload" });
+      expect(fresh.run.pipelineVersion).toBe(2);
+    } finally {
+      await env.projectRuntime.stop();
+    }
+  });
+
+  it("keeps pipelines unpublished until startup recovery succeeds during reload", async () => {
+    const store = new MemoryStore();
+    const listNodeRuns = store.pipelines.listNodeRunsByStatus.bind(store.pipelines);
+    store.pipelines.listNodeRunsByStatus = async () => {
+      throw new Error("running nodes query failed");
+    };
+    const { projectRuntime } = await createTestProjectRuntime({
+      store,
+      pipelineCode: `
+import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  name: "Delivery",
+  nodes: [node.human({ id: "review", name: "Review" })],
+});
+`,
+    });
+    const engine = projectRuntime.pipelines;
+    const listRuns = store.pipelines.listRuns.bind(store.pipelines);
+    store.pipelines.listNodeRunsByStatus = listNodeRuns;
+    store.pipelines.listRuns = async () => {
+      throw new Error("settling runs query failed");
+    };
+
+    try {
+      await expect(engine.reload()).rejects.toThrow("settling runs query failed");
+      expect(engine.listDefinitions()).toEqual([]);
+      await expect(
+        engine.startRun({ pipelineId: "delivery", title: "Unavailable" }),
+      ).rejects.toThrow("pipeline not found");
+
+      store.pipelines.listRuns = listRuns;
+      expect(await engine.reload()).toBe(1);
+      const { run } = await engine.startRun({ pipelineId: "delivery", title: "Recovered" });
+      expect(run.pipelineVersion).toBe(1);
+    } finally {
+      await projectRuntime.stop();
+    }
+  });
+
+  it("reloads referenced prompts for new runs and keeps the old prompt for an active run", async () => {
+    const env = await createTestProjectRuntime({
+      pipelineCode: `
+import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  name: "Review and design",
+  nodes: [
+    node.human({ id: "review", name: "Review" }),
+    node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md" }),
+  ],
+});
+`,
+    });
+    const engine = env.projectRuntime.pipelines;
+    const prompts: string[] = [];
+    const start = async (title: string) => {
+      const { run } = await engine.startRun({ pipelineId: "delivery", title });
+      await waitFor(async () => (await engine.getRun(run.runId)).status === "waiting_confirmation");
+      return run;
+    };
+    try {
+      const oldRun = await start("Old");
+      await writeFile(
+        path.join(env.projectDir, "pipelines", "prompts", "design.md"),
+        "Edited design",
+      );
+      await engine.syncDefinitions();
+      const newRun = await start("New");
+      expect(newRun.pipelineVersion).toBe(oldRun.pipelineVersion);
+
+      for (const run of [oldRun, newRun]) {
+        env.runtime.enqueueTurnHandler(async ({ input, callAction }) => {
+          prompts.push(input);
+          await callAction("pipeline_next", { summary: "ready", content: "done" });
+        });
+        await engine.approveRun(run.runId);
+        await waitFor(async () => (await engine.getRun(run.runId)).status === "completed");
+      }
+      expect(prompts[0]).toContain("Design prompt");
+      expect(prompts[1]).toContain("Edited design");
+    } finally {
+      await env.projectRuntime.stop();
+    }
+  });
+
+  it("reloads a top-level prompt read and registers the matching cleanup for each run", async () => {
+    const sdk = JSON.stringify(PIPELINE_SDK_PATH);
+    const env = await createTestProjectRuntime({
+      pipelineCode: `
+import { definePipeline, node } from ${sdk};
+import { release, handler } from "./handlers/ci.ts";
+const prompt = await Bun.file(new URL("./prompts/design.md", import.meta.url)).text();
+export default definePipeline({
+  name: "Design",
+  nodes: [node.human({ id: "review", name: "Review" }), node.code({ id: "work", name: "Work", handler: handler(prompt) })],
+  cleanups: { release },
+});
+`,
+      tsHandlerCode: `
+import { defineCleanup, defineHandler, z } from ${sdk};
+export const release = defineCleanup({ input: z.object({ prompt: z.string() }), run() {} });
+export const handler = (prompt) => defineHandler({
+  async run(ctx) {
+    await ctx.defer(release, { prompt });
+    return { action: "next", summary: "Done", content: prompt };
+  },
+});
+`,
+    });
+    const { pipelines, reloads } = env.projectRuntime;
+    const start = async (title: string) => {
+      const { run } = await pipelines.startRun({ pipelineId: "delivery", title });
+      await waitFor(
+        async () => (await pipelines.getRun(run.runId)).status === "waiting_confirmation",
+      );
+      return run.runId;
+    };
+    try {
+      const oldRun = await start("Old");
+      await writeFile(
+        path.join(env.projectDir, "pipelines", "prompts", "design.md"),
+        "Edited design",
+      );
+      expect(await reloads.reload("pipelines")).toBe(1);
+      const newRun = await start("New");
+
+      for (const [runId, prompt] of [
+        [oldRun, "Design prompt"],
+        [newRun, "Edited design"],
+      ] as const) {
+        await pipelines.approveRun(runId);
+        await waitFor(async () => (await pipelines.getRun(runId)).status === "completed");
+        expect(await pipelines.listCleanups(runId)).toMatchObject([
+          { key: "release", status: "done", data: { prompt } },
+        ]);
+      }
     } finally {
       await env.projectRuntime.stop();
     }

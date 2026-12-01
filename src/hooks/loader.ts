@@ -19,6 +19,7 @@ export async function loadProjectHooks(
   logger: Logger,
 ): Promise<Map<string, LoadedHook>> {
   const hooks = await loadModules(path.join(projectDir, "hooks"), {
+    rootDir: projectDir,
     kind: "project hook",
     logger,
     logFields: { projectId },

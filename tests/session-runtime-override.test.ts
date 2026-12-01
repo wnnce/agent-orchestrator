@@ -282,6 +282,8 @@ Triage open issues for {{project.id}}.
 `,
     );
 
+    await projectRt.tasks.reload();
+
     // Verify GET /api/v1/projects/:projectId/tasks exposes task runtime configuration
     const listRes = await gateway.app.request("/api/v1/projects/demo/tasks");
     expect(listRes.status).toBe(200);
@@ -376,6 +378,7 @@ Run on claude default model.
 `,
     );
 
+    await projectRt.tasks.reload();
     await projectRt.tasks.run("model-only");
     await projectRt.tasks.engine.drain();
 

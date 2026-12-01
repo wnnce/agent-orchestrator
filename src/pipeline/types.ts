@@ -128,8 +128,8 @@ export interface PipelineDefinition {
 /**
  * The part of a node that a PipelineRun is bound to for its whole life. Every field here takes
  * part in the topology hash, so editing any of them creates a new revision instead of silently
- * changing the rules of runs already in flight. Prompts, handlers, input schemas, runtimes and
- * concurrency are read from the live definition instead.
+ * changing the rules of runs already in flight. The engine binds executable fields in memory
+ * and falls back to the startup definition for runs restored from storage.
  */
 export interface PipelineNodeSnapshot {
   readonly id: string;

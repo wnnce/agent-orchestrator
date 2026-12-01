@@ -13,7 +13,7 @@ import type {
 } from "../types.ts";
 
 export interface TsTaskExecutorOptions {
-  readonly resolveHandler: (task: TaskDefinition) => Promise<TaskRun>;
+  readonly resolveHandler: (task: TaskDefinition) => TaskRun;
   /** The project's capabilities acting for one task execution. */
   readonly createContext: (origin: TaskOrigin, options: ContextOptions) => ScopedContext;
   readonly appendLogs?: ((logs: readonly TaskExecutionLogRecord[]) => Promise<void>) | undefined;
@@ -143,7 +143,7 @@ export class TsTaskExecutor implements ITaskExecutor {
     };
 
     try {
-      const handler = await this.options.resolveHandler(task);
+      const handler = this.options.resolveHandler(task);
 
       this.logger.info("starting ts task execution", {
         executionId: context.executionId,

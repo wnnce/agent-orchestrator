@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createGateway } from "./helpers/gateway.ts";
@@ -25,7 +25,7 @@ const sampleProject: ProjectConfig = {
   repository: { url: "", baseBranch: "main" },
 };
 
-function createTestGateway(customConfig?: Partial<AppConfig>) {
+function createTestGateway(customConfig?: Partial<AppConfig>, project = sampleProject) {
   const config: AppConfig = {
     port: 7070,
     host: "127.0.0.1",
@@ -41,7 +41,7 @@ function createTestGateway(customConfig?: Partial<AppConfig>) {
   };
   const store = new MemoryStore();
   const logger = new Logger();
-  const projectManager = new ProjectManager([sampleProject], store, config, logger);
+  const projectManager = new ProjectManager([project], store, config, logger);
   const gateway = createGateway(config, store, projectManager, logger);
   return { gateway, projectManager, store };
 }
@@ -82,6 +82,126 @@ describe("Gateway with Hono", () => {
       expect(unknown.status).toBe(404);
     } finally {
       await projectManager.stop();
+    }
+  });
+
+  it("reloads all four project module kinds through the authenticated API", async () => {
+    const projectDir = await mkdtemp(path.join(os.tmpdir(), "ao-reload-api-"));
+    const { gateway, projectManager } = createTestGateway(
+      {
+        allowUnauthenticated: false,
+        apiToken: "reload-test-token",
+        dataDir: path.join(projectDir, "data"),
+      },
+      { ...sampleProject, projectDir },
+    );
+    const base = "/api/v1/projects/test-proj";
+    const headers = { authorization: "Bearer reload-test-token" };
+    const reload = (kind: string, prefix = base) =>
+      gateway.app.request(`${prefix}/reload/${kind}`, { method: "POST", headers });
+    const get = (kind: string) => gateway.app.request(`${base}/${kind}`, { headers });
+    const sdk = (module: string) => JSON.stringify(path.resolve(import.meta.dir, "../src", module));
+    const files = {
+      tasks: ["daily.md", '---\nname: Daily\ncron: "0 9 * * *"\n---\nCheck updates.'],
+      hooks: [
+        "ping.ts",
+        `import { defineHook } from ${sdk("hooks/sdk.ts")};
+        export default defineHook({ name: "Ping", handle: () => new Response("pong") });`,
+      ],
+      listeners: [
+        "watch.ts",
+        `import { defineListener } from ${sdk("listeners/sdk.ts")};
+        export default defineListener({ name: "Watch", on: "turn.finished", handle() {} });`,
+      ],
+      pipelines: [
+        "review.ts",
+        `import { definePipeline, node } from ${sdk("pipeline/index.ts")};
+        export default definePipeline({ name: "Review", nodes: [node.human({ id: "check", name: "Check" })] });`,
+      ],
+    } as const;
+    try {
+      await projectManager.start();
+      const unauthorized = await gateway.app.request(`${base}/reload/hooks`, { method: "POST" });
+      expect(unauthorized.status).toBe(401);
+      const invalid = await reload("tools");
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toMatchObject({ error: "validation_error" });
+      for (const id of ["missing", "_global_"]) {
+        const unknown = await reload("tasks", `/api/v1/projects/${id}`);
+        expect(unknown.status).toBe(404);
+        expect(await unknown.json()).toMatchObject({ error: "project_not_found" });
+      }
+
+      for (const [kind, [file, body]] of Object.entries(files)) {
+        const dir = path.join(projectDir, kind);
+        await mkdir(dir);
+        await writeFile(path.join(dir, file), body);
+        expect(await (await get(kind)).json()).toMatchObject({ [kind]: [] });
+
+        const response = await reload(kind);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ projectId: "test-proj", kind, loadedCount: 1 });
+        const listed = await get(kind);
+        expect(listed.status).toBe(200);
+        expect(await listed.json()).toMatchObject({ [kind]: [expect.any(Object)] });
+      }
+
+      const hooksDir = path.join(projectDir, "hooks");
+      await rename(hooksDir, path.join(projectDir, "previous-hooks"));
+      await writeFile(hooksDir, "a file cannot be scanned as a directory");
+      const failed = await reload("hooks");
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toMatchObject({ error: "internal_error" });
+      expect(await (await get("hooks")).json()).toMatchObject({ hooks: [{ id: "ping" }] });
+      expect(await (await gateway.app.request("/hooks/test-proj/ping")).text()).toBe("pong");
+
+      await rm(hooksDir);
+      expect(await (await reload("hooks")).json()).toMatchObject({ loadedCount: 0 });
+      expect((await gateway.app.request("/hooks/test-proj/ping")).status).toBe(404);
+    } finally {
+      await projectManager.stop();
+      await rm(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it("starts scheduling pipelines after reloading a directory that failed at startup", async () => {
+    const projectDir = await mkdtemp(path.join(os.tmpdir(), "ao-reload-recovery-"));
+    const { gateway, projectManager } = createTestGateway(
+      { dataDir: path.join(projectDir, "data") },
+      { ...sampleProject, projectDir },
+    );
+    const pipelines = path.join(projectDir, "pipelines");
+    const base = "/api/v1/projects/test-proj";
+    try {
+      await writeFile(pipelines, "unreadable as a directory");
+      await projectManager.start();
+      await rm(pipelines);
+      await mkdir(pipelines);
+      const sdk = JSON.stringify(path.resolve(import.meta.dir, "../src/pipeline/index.ts"));
+      await writeFile(
+        path.join(pipelines, "review.ts"),
+        `
+        import { definePipeline, node } from ${sdk};
+        export default definePipeline({
+          name: "Review",
+          nodes: [node.human({ id: "review", name: "Review" })],
+        });
+      `,
+      );
+
+      const response = await gateway.app.request(`${base}/reload/pipelines`, { method: "POST" });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ loadedCount: 1 });
+
+      const engine = projectManager.get("test-proj").pipelines;
+      const { run } = await engine.startRun({ pipelineId: "review", title: "After reload" });
+      for (let i = 0; i < 100 && (await engine.getRun(run.runId)).status === "queued"; i++) {
+        await Bun.sleep(5);
+      }
+      expect((await engine.getRun(run.runId)).status).toBe("waiting_confirmation");
+    } finally {
+      await projectManager.stop();
+      await rm(projectDir, { recursive: true, force: true });
     }
   });
 

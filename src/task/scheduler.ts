@@ -25,7 +25,8 @@ export class TaskScheduler {
    * @returns true if scheduled; false if disabled or failed.
    */
   scheduleTask(task: TaskDefinition): boolean {
-    this.unscheduleTask(task.taskKey);
+    const { taskKey } = task;
+    this.unscheduleTask(taskKey);
 
     if (!task.enabled) {
       this.logger.info("task schedule skipped because it is disabled", {
@@ -44,13 +45,7 @@ export class TaskScheduler {
         },
         () =>
           // A cron run starts its own trace; the timer may have been set up during a request.
-          detached(() => {
-            this.logger.info("cron triggered task execution", {
-              taskKey: task.taskKey,
-              name: task.name,
-            });
-            this.engine.dispatch(task);
-          }),
+          detached(() => this.dispatchScheduled(taskKey)),
       );
 
       this.jobs.set(task.taskKey, job);
@@ -101,16 +96,14 @@ export class TaskScheduler {
       newTaskKeys.add(task.taskKey);
       const existing = this.definitions.get(task.taskKey);
 
-      // Reschedule if task is new or schedule/content properties changed
-      if (
-        !existing ||
-        existing.cron !== task.cron ||
-        existing.timezone !== task.timezone ||
-        existing.enabled !== task.enabled ||
-        existing.promptTemplate !== task.promptTemplate ||
-        existing.fileMtimeMs !== task.fileMtimeMs
-      ) {
-        this.scheduleTask(task);
+      if (!task.enabled && existing) {
+        this.unscheduleTask(task.taskKey);
+      } else if (task.enabled) {
+        if (existing && existing.cron === task.cron && existing.timezone === task.timezone) {
+          this.definitions.set(task.taskKey, task);
+        } else {
+          this.scheduleTask(task);
+        }
       }
     }
 
@@ -120,6 +113,13 @@ export class TaskScheduler {
         this.unscheduleTask(taskKey);
       }
     }
+  }
+
+  private dispatchScheduled(taskKey: string): void {
+    const task = this.definitions.get(taskKey);
+    if (!task) return;
+    this.logger.info("cron triggered task execution", { taskKey, name: task.name });
+    this.engine.dispatch(task);
   }
 
   /**

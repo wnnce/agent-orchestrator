@@ -85,6 +85,7 @@ export function loadProjectPipelines(
   options: LoadPipelinesOptions & { readonly logger: Logger },
 ): Promise<PipelineDefinition[]> {
   return loadModules(path.join(options.projectDir, "pipelines"), {
+    rootDir: options.projectDir,
     kind: "pipeline",
     logger: options.logger,
     logFields: { projectId: options.projectId },
@@ -98,7 +99,8 @@ export async function loadSinglePipelineFile(
   filePath: string,
   options: LoadPipelinesOptions,
 ): Promise<PipelineDefinition> {
-  return compileModule(await importDefault(filePath), path.resolve(filePath), options);
+  const exported = await importDefault(filePath, { rootDir: options.projectDir });
+  return compileModule(exported, path.resolve(filePath), options);
 }
 
 function compileModule(

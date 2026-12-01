@@ -278,6 +278,7 @@ export default [
     );
 
     const projectRt = manager.get("demo");
+    await projectRt.tasks.reload();
     await projectRt.tasks.run("bulk-log");
     await projectRt.tasks.engine.drain();
 

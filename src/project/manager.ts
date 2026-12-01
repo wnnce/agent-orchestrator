@@ -5,6 +5,7 @@ import { ArtifactStore } from "../artifacts/store.ts";
 import { WorkspaceManager } from "../workspace/workspace.ts";
 import { RuntimeRegistry, defaultRuntimeRegistry, type AgentRuntime } from "../runtime/index.ts";
 import { ProjectRuntime } from "./runtime.ts";
+import type { ProjectReloadKind } from "./reload.ts";
 import type { AppConfig } from "../config/config.ts";
 import path from "node:path";
 import type { Logger } from "../observability/logger.ts";
@@ -106,6 +107,21 @@ export class ProjectManager {
     }
     return runtime;
   }
+  async reload(
+    projectId: string,
+    kind: ProjectReloadKind,
+  ): Promise<{
+    projectId: string;
+    kind: ProjectReloadKind;
+    loadedCount: number;
+  }> {
+    if (projectId === GLOBAL_PROJECT_ID) {
+      throw new NotFoundError(`project not found: ${projectId}`, ErrorCode.PROJECT_NOT_FOUND);
+    }
+    const loadedCount = await this.get(projectId).reloads.reload(kind);
+    return { projectId, kind, loadedCount };
+  }
+
   /** The runtime of the project that owns `sessionId`. */
   async runtimeForSession(sessionId: string): Promise<ProjectRuntime> {
     const route = await this.store.getSession(sessionId);

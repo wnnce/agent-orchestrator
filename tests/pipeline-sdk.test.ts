@@ -303,7 +303,7 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
     ).rejects.toThrow('Pipeline "stale" has unknown fields: notifyOn');
   });
 
-  it("keeps topologyHash stable when only a node's `input` schema changes (live contract)", async () => {
+  it("keeps topologyHash stable when only a node's `input` schema changes", async () => {
     const projectDir = await makeTempDir("ao-pipe-hash-");
     const opts = {
       projectId: "p1",
@@ -520,9 +520,7 @@ export default definePipeline({
         type: "object",
         required: ["suggestedBranch"],
       });
-      expect(toJsonSchema(engine.pipelineNextInput("typed-flow", "design")!)).toEqual(
-        designNextJson,
-      );
+      expect(toJsonSchema(engine.pipelineNextInput(nodeOwner("design"))!)).toEqual(designNextJson);
 
       // For `implement` -> next node is `untyped_step` (no input schema) -> `data` is omitted!
       const piImplTools = piToolsFor(sessionToolsAt("implement"));

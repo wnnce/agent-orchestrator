@@ -24,14 +24,15 @@ export interface PipelineSchedulerDeps {
 
 /**
  * Starts queued node runs, wakes waiting TS nodes when their next poll is due and settles ended
- * runs when a cleanup retry is due. It keeps no state of its own beyond one timer: what is queued,
- * running or due is read from the store every time, so a missed call or a restart cannot leave it
- * out of step.
+ * runs when a cleanup retry is due. It uses a single timer and reads what is queued, running or
+ * due from the store on every pass.
  */
 export class PipelineScheduler {
   private draining: Promise<void> | null = null;
   private drainAgain = false;
   private alarm: { timer: Timer; atMs: number } | null = null;
+  private alarmRefreshId = 0;
+  private alarmRefreshCutoff = 0;
   private stopped = true;
 
   constructor(private readonly deps: PipelineSchedulerDeps) {}
@@ -43,6 +44,7 @@ export class PipelineScheduler {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.alarmRefreshCutoff = this.alarmRefreshId;
     this.clearAlarm();
     await this.draining;
   }
@@ -71,7 +73,12 @@ export class PipelineScheduler {
     this.draining = (async () => {
       do {
         this.drainAgain = false;
-        await this.drainOnce();
+        await this.drainOnce().catch((error) =>
+          this.deps.logger.warn("pipeline scheduler failed to drain queue", {
+            projectId: this.deps.projectId,
+            error: (error as Error).message,
+          }),
+        );
       } while (this.drainAgain && !this.stopped);
     })().finally(() => {
       this.draining = null;
@@ -133,10 +140,14 @@ export class PipelineScheduler {
 
   private async armAlarm(): Promise<void> {
     if (this.stopped) return;
+    const refreshId = ++this.alarmRefreshId;
     const [nextPoll, nextCleanup] = await Promise.all([
       this.deps.store.getNextPollAt(this.deps.projectId),
       this.deps.store.getNextCleanupAttemptAt(this.deps.projectId),
     ]);
+    // Only successful queries supersede earlier results while the scheduler is running.
+    if (this.stopped || refreshId <= this.alarmRefreshCutoff) return;
+    this.alarmRefreshCutoff = refreshId;
     const times = [nextPoll, nextCleanup].flatMap((at) => (at ? [Date.parse(at)] : []));
     const atMs = times.length > 0 ? Math.min(...times) : Number.NaN;
     if (!Number.isFinite(atMs)) {
