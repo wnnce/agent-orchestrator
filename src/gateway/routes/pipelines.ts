@@ -5,6 +5,7 @@ import type { ProjectManager } from "../../project/manager.ts";
 import {
   approvePipelineRunRoute,
   cancelPipelineRunRoute,
+  finishPipelineRunRoute,
   getPipelineRunDetailRoute,
   listPipelineNodeLogsRoute,
   listPipelineRunActionsRoute,
@@ -12,6 +13,7 @@ import {
   listProjectPipelinesRoute,
   pipelineEventsStreamRoute,
   rejectPipelineRunRoute,
+  retryPipelineCleanupsRoute,
   retryPipelineRunRoute,
   signalPipelineRunRoute,
   startPipelineRunRoute,
@@ -19,7 +21,11 @@ import {
 import { createOpenAPIApp } from "../openapi.ts";
 
 /** The events the pipeline views follow. */
-const PIPELINE_EVENT_TYPES = ["pipeline.run.changed", "pipeline.node.finished"] as const;
+const PIPELINE_EVENT_TYPES = [
+  "pipeline.run.changed",
+  "pipeline.node.finished",
+  "pipeline.cleanup.failed",
+] as const;
 
 export interface PipelinesRouteDeps {
   readonly projects: ProjectManager;
@@ -132,6 +138,20 @@ export function createPipelinesRouter(deps: PipelinesRouteDeps): OpenAPIHono {
     const runtime = await deps.projects.runtimeForPipelineRun(runId);
     const run = await runtime.pipelines.retryRun(runId, c.req.valid("json"));
     return c.json({ run }, 200);
+  });
+
+  router.openapi(finishPipelineRunRoute, async (c) => {
+    const { runId } = c.req.valid("param");
+    const runtime = await deps.projects.runtimeForPipelineRun(runId);
+    const run = await runtime.pipelines.finishRun(runId, c.req.valid("json"));
+    return c.json({ run }, 200);
+  });
+
+  router.openapi(retryPipelineCleanupsRoute, async (c) => {
+    const { runId } = c.req.valid("param");
+    const runtime = await deps.projects.runtimeForPipelineRun(runId);
+    const result = await runtime.pipelines.retryCleanups(runId);
+    return c.json(result, 200);
   });
 
   router.openapi(cancelPipelineRunRoute, async (c) => {

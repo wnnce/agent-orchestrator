@@ -2,13 +2,16 @@ export { z } from "zod";
 export * from "./types.ts";
 export * from "./errors.ts";
 export {
+  defineCleanup,
   defineHandler,
   definePipeline,
+  isCleanupSpec,
   isPipelineBlueprint,
   isTsHandlerSpec,
   isZodObjectSchema,
   node,
   toNodeInputJsonSchema,
+  validateCleanupData,
   validateNodeInputData,
   type AgentNodeSpec,
   type CodeNodeSpec,
@@ -16,7 +19,6 @@ export {
   type HumanNodeSpec,
   type PipelineBlueprint,
   type PipelineNodeSpec,
-  type TerminalNodeSpec,
   type TsHandlerSpec,
 } from "./sdk.ts";
 export {
@@ -44,4 +46,5 @@ export {
   type PipelineSchedulerDeps,
 } from "./scheduler.ts";
 export { runTsNode, type TsNodeExecution, type TsNodeOutcome } from "./ts-node.ts";
+export { PipelineSettler, type PipelineSettlerDeps } from "./settle.ts";
 export { PipelineEngine, type PipelineEngineDeps, type PipelineSessionPort } from "./engine.ts";

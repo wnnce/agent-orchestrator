@@ -55,18 +55,21 @@ export default defineListener({
 
 ## Events
 
-| Event                     | Subject        | `data`                                                                                                    |
-| ------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
-| `session.created`         | session        | `session`                                                                                                 |
-| `session.ended`           | session        | `session`, `reason` (`closed` or `archived`), `detail?`                                                   |
-| `turn.finished`           | turn           | `session`, `turnId`, `status` (`completed`, `failed`, `interrupted`), `error?`, `outputPreview?`          |
-| `pipeline.run.changed`    | pipeline run   | `run`, `previousStatus?` (absent for a new run). Published on every transition, not only status changes   |
-| `pipeline.node.finished`  | pipeline run   | `run`, `nodeId`, `nodeRunId?`, `action`, `summary?`, `data?`, `metadata?`                                 |
-| `task.execution.finished` | task execution | `taskId`, `taskName`, `executionId`, `status` (`success`, `failed`), `durationMs`, `error?`, `sessionId?` |
+| Event                     | Subject        | `data`                                                                                                     |
+| ------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `session.created`         | session        | `session`                                                                                                  |
+| `session.ended`           | session        | `session`, `reason` (`closed` or `archived`), `detail?`                                                    |
+| `turn.finished`           | turn           | `session`, `turnId`, `status` (`completed`, `failed`, `interrupted`), `error?`, `outputPreview?`           |
+| `pipeline.run.changed`    | pipeline run   | `run`, `previousStatus?` (absent for a new run). Published on every transition, not only status changes    |
+| `pipeline.node.finished`  | pipeline run   | `run`, `nodeId`, `nodeRunId?`, `action`, `summary?`, `data?`, `metadata?`                                  |
+| `pipeline.cleanup.failed` | pipeline run   | `run`, `key`, `cleanupName`, `attempts`, `error`. A cleanup of an ended run gave up after its last attempt |
+| `task.execution.finished` | task execution | `taskId`, `taskName`, `executionId`, `status` (`success`, `failed`), `durationMs`, `error?`, `sessionId?`  |
 
 `session` is `{ sessionId, title?, source, owner?, runtime? }`; `run` is
 `{ runId, pipelineId, pipelineName, title, status, currentNodeId, statusSummary?, externalKey?,
-externalUrl?, createdBy, data, metadata }`. Every event also has `id`, `at`, `projectId`,
+externalUrl?, outcome?, createdBy, data, metadata }`; `outcome` (how the flow ended: `kind`
+`completed`, `finished` or `cancelled`, the node, who and why) is set from `settling` on. A run
+that ends publishes `settling`, then its final status once its cleanups have run. Every event also has `id`, `at`, `projectId`,
 `subject`, and `cause` when a listener caused it.
 
 ## What `ctx` can do
@@ -141,7 +144,10 @@ export default defineListener({
 ```ts
 // projects/<id>/listeners/pipeline-alerts.ts
 import { pipelineStatusAlerts } from "../../../src/listeners/index.ts";
-export default pipelineStatusAlerts({ statuses: ["failed", "waiting_confirmation", "completed"] });
+export default pipelineStatusAlerts({
+  statuses: ["failed", "waiting_confirmation", "completed"],
+  cleanupFailures: true,
+});
 
 // projects/<id>/listeners/turn-alerts.ts
 import { turnFailureAlerts } from "../../../src/listeners/index.ts";
@@ -149,7 +155,8 @@ export default turnFailureAlerts();
 ```
 
 `pipelineStatusAlerts` notifies once each time a run enters one of the statuses (optionally only
-for some `pipelines`); `turnFailureAlerts` notifies about failed turns with the runtime's reason
+for some `pipelines`), saying when a completed run was finished early, and with `cleanupFailures`
+also when a run's cleanup gives up; `turnFailureAlerts` notifies about failed turns with the runtime's reason
 (optionally only for some session `sources`).
 
 ## Seeing them

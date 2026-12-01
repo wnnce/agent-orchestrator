@@ -91,6 +91,7 @@ export interface ProjectOverviewStoreSnapshot {
     running: number;
     waiting: number;
     waitingConfirmation: number;
+    settling: number;
     failed: number;
     completed: number;
     cancelled: number;

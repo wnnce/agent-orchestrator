@@ -7,18 +7,23 @@ import {
   gt,
   inArray,
   isNotNull,
+  isNull,
   lt,
   lte,
   max,
   min,
+  or,
   sql,
 } from "drizzle-orm";
 import type {
   ListPipelineActionsFilter,
   ListPipelineNodeLogsFilter,
   ListPipelineRunsFilter,
+  NewPipelineCleanup,
   NewPipelineNodeRun,
   PipelineActionRecord,
+  PipelineCleanupPatch,
+  PipelineCleanupRecord,
   PipelineNodeLogRecord,
   PipelineNodeRunPatch,
   PipelineNodeRunRecord,
@@ -36,11 +41,13 @@ import {
   pipelineNodeLogs,
   pipelineNodeRuns,
   pipelineRevisions,
+  pipelineRunCleanups,
   pipelineRuns,
   type PipelineActionRecordRow,
   type PipelineNodeLogRow,
   type PipelineNodeRunRow,
   type PipelineRevisionRow,
+  type PipelineRunCleanupRow,
   type PipelineRunRow,
 } from "../schema.ts";
 import { clampLimit, type PipelineStore } from "../types.ts";
@@ -136,6 +143,7 @@ export class PostgresPipelineRepo implements PipelineStore {
           statusSummary: run.statusSummary ?? null,
           activeNodeRunId: run.activeNodeRunId ?? null,
           latestNodeOutputs: run.latestNodeOutputs,
+          outcome: run.outcome ?? null,
           createdBy: run.createdBy,
           stateVersion: run.stateVersion,
           createdAt: new Date(run.createdAt),
@@ -270,6 +278,7 @@ export class PostgresPipelineRepo implements PipelineStore {
           ...(patch.latestNodeOutputs !== undefined
             ? { latestNodeOutputs: patch.latestNodeOutputs }
             : {}),
+          ...(patch.outcome !== undefined ? { outcome: patch.outcome } : {}),
           ...(patch.finishedAt !== undefined ? { finishedAt: new Date(patch.finishedAt) } : {}),
           stateVersion: sql`${pipelineRuns.stateVersion} + 1`,
           updatedAt: new Date(),
@@ -474,6 +483,110 @@ export class PostgresPipelineRepo implements PipelineStore {
       .where(eq(pipelineNodeLogs.nodeRunId, nodeRunId));
     return rows[0]?.latest ?? 0;
   }
+
+  async upsertCleanup(cleanup: NewPipelineCleanup): Promise<void> {
+    const now = new Date();
+    await this.db
+      .insert(pipelineRunCleanups)
+      .values({
+        runId: cleanup.runId,
+        projectId: cleanup.projectId,
+        key: cleanup.key,
+        cleanupName: cleanup.cleanupName,
+        data: cleanup.data,
+        sequence: sql`(select coalesce(max(${pipelineRunCleanups.sequence}), 0) + 1 from ${pipelineRunCleanups} where ${pipelineRunCleanups.runId} = ${cleanup.runId})`,
+        registeredBy: cleanup.registeredBy,
+        status: "pending",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [pipelineRunCleanups.runId, pipelineRunCleanups.key],
+        set: {
+          cleanupName: cleanup.cleanupName,
+          data: cleanup.data,
+          registeredBy: cleanup.registeredBy,
+          updatedAt: now,
+        },
+      });
+  }
+
+  async deleteCleanup(runId: string, key: string): Promise<void> {
+    await this.db
+      .delete(pipelineRunCleanups)
+      .where(and(eq(pipelineRunCleanups.runId, runId), eq(pipelineRunCleanups.key, key)));
+  }
+
+  async listCleanups(runId: string): Promise<PipelineCleanupRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(pipelineRunCleanups)
+      .where(eq(pipelineRunCleanups.runId, runId))
+      .orderBy(asc(pipelineRunCleanups.sequence));
+    return rows.map(toCleanup);
+  }
+
+  async updateCleanup(runId: string, key: string, patch: PipelineCleanupPatch): Promise<void> {
+    await this.db
+      .update(pipelineRunCleanups)
+      .set({
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.attempts !== undefined ? { attempts: patch.attempts } : {}),
+        ...(patch.clearNextAttemptAt
+          ? { nextAttemptAt: null }
+          : patch.nextAttemptAt !== undefined
+            ? { nextAttemptAt: new Date(patch.nextAttemptAt) }
+            : {}),
+        ...(patch.clearLastError
+          ? { lastError: null }
+          : patch.lastError !== undefined
+            ? { lastError: patch.lastError }
+            : {}),
+        ...(patch.logs !== undefined ? { logs: [...patch.logs] } : {}),
+        ...(patch.clearFinishedAt
+          ? { finishedAt: null }
+          : patch.finishedAt !== undefined
+            ? { finishedAt: new Date(patch.finishedAt) }
+            : {}),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(pipelineRunCleanups.runId, runId), eq(pipelineRunCleanups.key, key)));
+  }
+
+  async listRunsWithDueCleanups(projectId: string, asOf: Date): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ runId: pipelineRunCleanups.runId })
+      .from(pipelineRunCleanups)
+      .innerJoin(pipelineRuns, eq(pipelineRuns.runId, pipelineRunCleanups.runId))
+      .where(
+        and(
+          eq(pipelineRunCleanups.projectId, projectId),
+          eq(pipelineRunCleanups.status, "pending"),
+          inArray(pipelineRuns.status, ["settling", "completed", "cancelled"]),
+          or(
+            isNull(pipelineRunCleanups.nextAttemptAt),
+            lte(pipelineRunCleanups.nextAttemptAt, asOf),
+          ),
+        ),
+      );
+    return rows.map((row) => row.runId);
+  }
+
+  async getNextCleanupAttemptAt(projectId: string): Promise<string | null> {
+    const rows = await this.db
+      .select({ next: min(pipelineRunCleanups.nextAttemptAt) })
+      .from(pipelineRunCleanups)
+      .innerJoin(pipelineRuns, eq(pipelineRuns.runId, pipelineRunCleanups.runId))
+      .where(
+        and(
+          eq(pipelineRunCleanups.projectId, projectId),
+          eq(pipelineRunCleanups.status, "pending"),
+          inArray(pipelineRuns.status, ["settling", "completed", "cancelled"]),
+          isNotNull(pipelineRunCleanups.nextAttemptAt),
+        ),
+      );
+    return rows[0]?.next?.toISOString() ?? null;
+  }
 }
 
 /** Inserts a node run with the next sequence of its run and the next attempt of its node. */
@@ -587,6 +700,7 @@ function toRun(row: PipelineRunRow): PipelineRunRecord {
     ...(row.statusSummary !== null ? { statusSummary: row.statusSummary } : {}),
     ...(row.activeNodeRunId !== null ? { activeNodeRunId: row.activeNodeRunId } : {}),
     latestNodeOutputs: row.latestNodeOutputs ?? {},
+    ...(row.outcome !== null ? { outcome: row.outcome } : {}),
     createdBy: row.createdBy,
     stateVersion: row.stateVersion,
     createdAt: row.createdAt.toISOString(),
@@ -648,6 +762,27 @@ function toActionRecord(row: PipelineActionRecordRow): PipelineActionRecord {
     context: row.context ?? {},
     result: row.result ?? {},
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toCleanup(row: PipelineRunCleanupRow): PipelineCleanupRecord {
+  return {
+    id: row.id,
+    runId: row.runId,
+    projectId: row.projectId,
+    key: row.key,
+    cleanupName: row.cleanupName,
+    data: row.data ?? {},
+    sequence: row.sequence,
+    registeredBy: row.registeredBy,
+    status: row.status,
+    attempts: row.attempts,
+    ...(row.nextAttemptAt !== null ? { nextAttemptAt: row.nextAttemptAt.toISOString() } : {}),
+    ...(row.lastError !== null ? { lastError: row.lastError } : {}),
+    logs: row.logs ?? [],
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    ...(row.finishedAt !== null ? { finishedAt: row.finishedAt.toISOString() } : {}),
   };
 }
 

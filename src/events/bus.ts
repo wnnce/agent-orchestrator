@@ -85,6 +85,11 @@ function fieldOf(event: DomainEvent, key: EventWhereKey): string | undefined {
       }
       return key === "nodeId" ? run.currentNodeId : undefined;
     }
+    case "pipeline.cleanup.failed": {
+      const { run } = event.data;
+      if (key === "pipelineId") return run.pipelineId;
+      return key === "runId" ? run.runId : undefined;
+    }
     case "task.execution.finished":
       if (key === "taskId") return event.data.taskId;
       return key === "status" ? event.data.status : undefined;

@@ -1,3 +1,4 @@
+import { PIPELINE_RUN_STATUSES } from "../../pipeline/types.ts";
 import { createRoute, z } from "@hono/zod-openapi";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
 import { isValidTimeZone } from "../../persistence/stats-helpers.ts";
@@ -99,15 +100,7 @@ const projectOverviewPipelineRunItemSchema = z.object({
   pipelineVersion: z.number().int(),
   title: z.string(),
   currentNodeId: z.string(),
-  status: z.enum([
-    "queued",
-    "running",
-    "waiting",
-    "waiting_confirmation",
-    "completed",
-    "failed",
-    "cancelled",
-  ]),
+  status: z.enum(PIPELINE_RUN_STATUSES),
   statusSummary: z.string().optional(),
   updatedAt: z.string(),
   createdAt: z.string(),
@@ -119,7 +112,7 @@ const projectOverviewPipelineNodeItemSchema = z.object({
   pipelineId: z.string(),
   runTitle: z.string().optional(),
   nodeId: z.string(),
-  executorType: z.enum(["agent", "ts", "human", "terminal"]),
+  executorType: z.enum(["agent", "ts", "human"]),
   status: z.enum([
     "queued",
     "running",
@@ -166,6 +159,7 @@ export const projectOverviewSchema = z
       running: z.number().int(),
       waiting: z.number().int(),
       waitingConfirmation: z.number().int(),
+      settling: z.number().int(),
       failed: z.number().int(),
       completed: z.number().int(),
       cancelled: z.number().int(),

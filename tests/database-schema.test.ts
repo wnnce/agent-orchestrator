@@ -6,7 +6,7 @@ import { NOT_DELETED, type BaseEntity, type BaseLogRecord } from "../src/domain/
 import { schema } from "../src/persistence/schema.ts";
 
 describe("database schema definition", () => {
-  test("defines the 15 active tables in Drizzle schema without legacy unused tables", () => {
+  test("defines the 16 active tables in Drizzle schema without legacy unused tables", () => {
     const tableConfigs = Object.values(schema).map((table) => getTableConfig(table));
     const tableNames = tableConfigs.map((cfg) => cfg.name).sort();
 
@@ -21,6 +21,7 @@ describe("database schema definition", () => {
         "pipeline_node_logs",
         "pipeline_node_runs",
         "pipeline_revisions",
+        "pipeline_run_cleanups",
         "pipeline_runs",
         "scheduled_jobs",
         "sessions",

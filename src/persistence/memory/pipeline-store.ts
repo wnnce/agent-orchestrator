@@ -2,8 +2,11 @@ import type {
   ListPipelineActionsFilter,
   ListPipelineNodeLogsFilter,
   ListPipelineRunsFilter,
+  NewPipelineCleanup,
   NewPipelineNodeRun,
   PipelineActionRecord,
+  PipelineCleanupPatch,
+  PipelineCleanupRecord,
   PipelineNodeLogRecord,
   PipelineNodeRunPatch,
   PipelineNodeRunRecord,
@@ -15,7 +18,7 @@ import type {
   PipelineTransitionWrite,
   PipelineVersionRunCounts,
 } from "../../pipeline/types.ts";
-import { isActivePipelineRunStatus } from "../../pipeline/types.ts";
+import { isFinal, isFlowOpen } from "../../pipeline/types.ts";
 import { clampLimit, type PipelineStore } from "../types.ts";
 
 /**
@@ -28,6 +31,7 @@ export class MemoryPipelineStore implements PipelineStore {
   private readonly nodeRuns = new Map<string, PipelineNodeRunRecord>();
   private readonly actionRecords = new Map<string, PipelineActionRecord[]>();
   private readonly nodeLogs = new Map<string, PipelineNodeLogRecord[]>();
+  private readonly cleanups = new Map<string, PipelineCleanupRecord[]>();
   private nextId = 0;
 
   async createRevision(revision: PipelineRevisionRecord): Promise<PipelineRevisionRecord> {
@@ -140,7 +144,7 @@ export class MemoryPipelineStore implements PipelineStore {
       if (run.projectId !== projectId || run.pipelineId !== pipelineId) continue;
       const entry = counts.get(run.pipelineVersion) ?? { active: 0, total: 0 };
       entry.total += 1;
-      if (isActivePipelineRunStatus(run.status)) entry.active += 1;
+      if (!isFinal(run.status)) entry.active += 1;
       counts.set(run.pipelineVersion, entry);
     }
     return [...counts.entries()]
@@ -311,6 +315,83 @@ export class MemoryPipelineStore implements PipelineStore {
 
   async getLatestNodeLogSequence(nodeRunId: string): Promise<number> {
     return (this.nodeLogs.get(nodeRunId) ?? []).reduce((max, r) => Math.max(max, r.sequence), 0);
+  }
+
+  async upsertCleanup(cleanup: NewPipelineCleanup): Promise<void> {
+    const list = this.cleanups.get(cleanup.runId) ?? [];
+    const index = list.findIndex((c) => c.key === cleanup.key);
+    const timestamp = now();
+    const existing = list[index];
+    if (existing) {
+      list[index] = {
+        ...existing,
+        cleanupName: cleanup.cleanupName,
+        data: copy(cleanup.data),
+        registeredBy: cleanup.registeredBy,
+        updatedAt: timestamp,
+      };
+    } else {
+      list.push({
+        ...copy(cleanup),
+        id: ++this.nextId,
+        sequence: list.reduce((max, c) => Math.max(max, c.sequence), 0) + 1,
+        status: "pending",
+        attempts: 0,
+        logs: [],
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+    }
+    this.cleanups.set(cleanup.runId, list);
+  }
+
+  async deleteCleanup(runId: string, key: string): Promise<void> {
+    const list = this.cleanups.get(runId);
+    if (list)
+      this.cleanups.set(
+        runId,
+        list.filter((c) => c.key !== key),
+      );
+  }
+
+  async listCleanups(runId: string): Promise<PipelineCleanupRecord[]> {
+    return [...(this.cleanups.get(runId) ?? [])].sort((a, b) => a.sequence - b.sequence).map(copy);
+  }
+
+  async updateCleanup(runId: string, key: string, patch: PipelineCleanupPatch): Promise<void> {
+    const list = this.cleanups.get(runId) ?? [];
+    const index = list.findIndex((c) => c.key === key);
+    const existing = list[index];
+    if (!existing) return;
+    const { clearNextAttemptAt, clearLastError, clearFinishedAt, ...fields } = patch;
+    const next: PipelineCleanupRecord = { ...existing, ...copy(fields), updatedAt: now() };
+    if (clearNextAttemptAt) delete (next as { nextAttemptAt?: string }).nextAttemptAt;
+    if (clearLastError) delete (next as { lastError?: string }).lastError;
+    if (clearFinishedAt) delete (next as { finishedAt?: string }).finishedAt;
+    list[index] = next;
+  }
+
+  async listRunsWithDueCleanups(projectId: string, asOf: Date): Promise<string[]> {
+    return this.pendingOfEndedRuns(projectId)
+      .filter((c) => !c.nextAttemptAt || Date.parse(c.nextAttemptAt) <= asOf.getTime())
+      .map((c) => c.runId)
+      .filter((runId, index, all) => all.indexOf(runId) === index);
+  }
+
+  async getNextCleanupAttemptAt(projectId: string): Promise<string | null> {
+    const times = this.pendingOfEndedRuns(projectId)
+      .flatMap((c) => (c.nextAttemptAt ? [c.nextAttemptAt] : []))
+      .sort((a, b) => Date.parse(a) - Date.parse(b));
+    return times[0] ?? null;
+  }
+
+  private pendingOfEndedRuns(projectId: string): PipelineCleanupRecord[] {
+    return [...this.cleanups.values()].flat().filter((c) => {
+      const run = this.runs.get(c.runId);
+      return (
+        c.projectId === projectId && c.status === "pending" && !!run && !isFlowOpen(run.status)
+      );
+    });
   }
 
   private insertNodeRun(nodeRun: NewPipelineNodeRun): void {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { pipelineNextInput } from "../tools/builtin/pipeline-node.ts";
-import type { PipelineOrigin } from "../domain/origin.ts";
+import type { PipelineCleanupOrigin, PipelineOrigin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
 import type { ContextOptions, ScopedContext } from "../context/index.ts";
 import { readEventCause, type EventPublisher, type PipelineRunView } from "../events/index.ts";
@@ -10,11 +10,11 @@ import { activeTraceparent, detached, linksTo, withSpan } from "../observability
 import type { PipelineStore } from "../persistence/types.ts";
 import type { WorkspaceManager } from "../workspace/workspace.ts";
 import {
-  MISSING_ACTION_REMINDER,
   buildAgentNodePrompt,
   buildGlobalContext,
   getHistoryDetail,
   listHistory,
+  missingActionReminder,
   resolveApprovalHandoff,
   type PipelineHistoryQuery,
 } from "./context.ts";
@@ -29,32 +29,35 @@ import {
   type PipelineTransition,
 } from "./machine.ts";
 import { PipelineScheduler, type PipelineClaimResult } from "./scheduler.ts";
+import { PipelineSettler } from "./settle.ts";
 import { validateNodeInputData } from "./sdk.ts";
 import { runTsNode } from "./ts-node.ts";
-import type {
-  ListPipelineActionsFilter,
-  ListPipelineNodeLogsFilter,
-  ListPipelineRunsFilter,
-  NewPipelineNodeRun,
-  PipelineActionContextPayload,
-  PipelineActionName,
-  PipelineHistoryFilter,
-  PipelineActionRecord,
-  PipelineDefinition,
-  PipelineFlowActionName,
-  PipelineGlobalContextView,
-  PipelineHistoryEntrySummary,
-  PipelineNodeConfig,
-  PipelineNodeLogRecord,
-  PipelineNodeRunRecord,
-  PipelineNodeRuntimeConfig,
-  PipelineNodeSnapshot,
-  PipelineRevisionRecord,
-  PipelineRunRecord,
-  PipelineRunStatus,
-  PipelineSummaryWithVersions,
-  StartPipelineRunParams,
-  StartPipelineRunResult,
+import {
+  isFinal,
+  type ListPipelineActionsFilter,
+  type ListPipelineNodeLogsFilter,
+  type ListPipelineRunsFilter,
+  type NewPipelineNodeRun,
+  type PipelineActionContextPayload,
+  type PipelineActionName,
+  type PipelineHistoryFilter,
+  type PipelineActionRecord,
+  type PipelineCleanupRecord,
+  type PipelineDefinition,
+  type PipelineFlowActionName,
+  type PipelineGlobalContextView,
+  type PipelineHistoryEntrySummary,
+  type PipelineNodeConfig,
+  type PipelineNodeLogRecord,
+  type PipelineNodeRunRecord,
+  type PipelineNodeRuntimeConfig,
+  type PipelineNodeSnapshot,
+  type PipelineRevisionRecord,
+  type PipelineRunRecord,
+  type PipelineRunStatus,
+  type PipelineSummaryWithVersions,
+  type StartPipelineRunParams,
+  type StartPipelineRunResult,
 } from "./types.ts";
 
 /** The session operations the engine needs from the project runtime. */
@@ -80,8 +83,11 @@ export interface PipelineEngineDeps {
   readonly events: EventPublisher;
   readonly logger: Logger;
   readonly sessions: PipelineSessionPort;
-  /** The project's capabilities acting as one node run, for code nodes. */
-  readonly createContext: (origin: PipelineOrigin, options: ContextOptions) => ScopedContext;
+  /** The project's capabilities acting as one code node run or one cleanup. */
+  readonly createContext: (
+    origin: PipelineOrigin | PipelineCleanupOrigin,
+    options: ContextOptions,
+  ) => ScopedContext;
   /** Polls of waiting TS nodes are aligned to this window so nearby polls run together. */
   readonly minPollCoalesceMs?: number | undefined;
 }
@@ -92,8 +98,9 @@ const MAX_TRANSITION_ATTEMPTS = 5;
 /**
  * Runs a project's pipelines. Every state change goes the same way: read the run, let the state
  * machine (`machine.ts`) decide, commit the result in one transaction that only succeeds if the
- * run did not change meanwhile, then carry out the effects (sessions, TS handlers, workspaces).
- * The engine holds no lock while it does that, and no state the store does not have.
+ * run did not change meanwhile, then carry out the effects (sessions, TS handlers, settling).
+ * The engine holds no lock while it does that, and no state the store does not have. A run whose
+ * flow has ended is settled by `PipelineSettler`: its cleanups, then its workspace.
  */
 export class PipelineEngine {
   private readonly definitions = new Map<string, PipelineDefinition>();
@@ -103,10 +110,25 @@ export class PipelineEngine {
   private readonly tsExecutions = new Map<string, AbortController>();
   private readonly inFlight = new Set<Promise<void>>();
   private readonly scheduler: PipelineScheduler;
+  private readonly settler: PipelineSettler;
   private readonly minPollCoalesceMs: number;
 
   constructor(private readonly deps: PipelineEngineDeps) {
     this.minPollCoalesceMs = Math.max(10, deps.minPollCoalesceMs ?? 1000);
+    this.settler = new PipelineSettler({
+      projectId: deps.project.id,
+      store: deps.store,
+      logger: deps.logger,
+      cleanupSpec: (pipelineId, name) => this.definitions.get(pipelineId)?.cleanups[name],
+      createContext: (origin, options) => deps.createContext(origin, options),
+      removeWorkspace: async (run) => {
+        await this.removeWorkspace(run);
+      },
+      settled: async (runId, cleanups) => {
+        await this.transitionQuietlyForRun(runId, { kind: "settled", cleanups });
+      },
+      cleanupFailed: (run, cleanup) => this.publishCleanupFailed(run, cleanup),
+    });
     this.scheduler = new PipelineScheduler({
       projectId: deps.project.id,
       store: deps.store,
@@ -115,6 +137,7 @@ export class PipelineEngine {
       claim: (nodeRun) => this.claim(nodeRun),
       wake: (nodeRun) =>
         this.transitionQuietly(nodeRun, { kind: "wake", reason: "poll_due" }).then(() => {}),
+      settleDue: (asOf) => this.settler.settleDue(asOf),
     });
   }
 
@@ -126,11 +149,16 @@ export class PipelineEngine {
     ])) {
       await this.transitionQuietly(nodeRun, { kind: "recover_after_restart" });
     }
+    // Runs whose flow ended before the restart still have to be settled.
+    for (const run of await this.listRuns({ status: "settling", limit: 200 })) {
+      this.track(this.settler.settle(run.runId));
+    }
     this.scheduler.start();
   }
 
   async stop(): Promise<void> {
     await this.scheduler.stop();
+    await this.settler.stop();
     for (const controller of this.tsExecutions.values()) {
       controller.abort(new Error("pipeline engine stopping"));
     }
@@ -317,16 +345,24 @@ export class PipelineEngine {
     run: PipelineRunRecord;
     revision: PipelineRevisionRecord | null;
     nodeRuns: PipelineNodeRunRecord[];
+    cleanups: PipelineCleanupRecord[];
     actionCount: number;
   }> {
     const { store } = this.deps;
     const run = await this.requireRun(runId);
-    const [revision, nodeRuns, actionCount] = await Promise.all([
+    const [revision, nodeRuns, cleanups, actionCount] = await Promise.all([
       store.getRevision(run.projectId, run.pipelineId, run.pipelineVersion),
       store.listNodeRuns(run.runId),
+      store.listCleanups(run.runId),
       store.getLatestActionSequence(run.runId),
     ]);
-    return { run, revision, nodeRuns, actionCount };
+    return { run, revision, nodeRuns, cleanups, actionCount };
+  }
+
+  /** The cleanups registered on a run, in the order they were first registered. */
+  async listCleanups(runId: string): Promise<PipelineCleanupRecord[]> {
+    await this.requireRun(runId);
+    return this.deps.store.listCleanups(runId);
   }
 
   async listRunActions(
@@ -496,7 +532,31 @@ export class PipelineEngine {
     });
   }
 
-  /** Stops the run for good: interrupts its node, archives its session, removes its workspace. */
+  /**
+   * Ends the run: it has reached its conclusion and nothing is left to do. Stops its node, then
+   * settles it like any ended run.
+   */
+  async finishRun(
+    runId: string,
+    params: {
+      readonly summary: string;
+      readonly reason?: string | undefined;
+      readonly actorId?: string | undefined;
+    },
+  ): Promise<PipelineRunRecord> {
+    const summary = params.summary.trim();
+    if (!summary) throw new PipelineValidationError("summary is required to finish a pipeline run");
+    return this.transition(runId, {
+      command: {
+        kind: "finish",
+        summary,
+        reason: params.reason?.trim() || undefined,
+        actorId: params.actorId,
+      },
+    });
+  }
+
+  /** Gives up on the run: stops its node, then settles it like any ended run. */
   async cancelRun(
     runId: string,
     options?: { readonly reason?: string | undefined; readonly actorId?: string | undefined },
@@ -508,6 +568,19 @@ export class PipelineEngine {
         actorId: options?.actorId,
       },
     });
+  }
+
+  /**
+   * Runs the run's failed cleanups again, each with a fresh set of attempts. The run must have
+   * ended; its status does not change.
+   */
+  async retryCleanups(runId: string): Promise<{ retried: number; run: PipelineRunRecord }> {
+    const run = await this.requireRun(runId);
+    if (!run.outcome) {
+      throw new PipelineConflictError(`pipeline run ${runId} has not ended; its cleanups wait`);
+    }
+    const retried = await this.settler.retryFailed(runId);
+    return { retried, run: await this.requireRun(runId) };
   }
 
   /** Wakes a waiting TS node now instead of at its next poll. */
@@ -596,11 +669,26 @@ export class PipelineEngine {
 
       if (result.record) this.publishNodeFinished(result.run, result.record);
       this.publishRunChanged(result.run, state.run.status);
-      const run = await this.runEffects(state, result.run, transition.effects);
+      await this.runEffects(state, result.run, transition.effects);
       if (changesSchedule(transition)) this.scheduler.refresh();
-      return run;
+      return result.run;
     }
     throw new PipelineConflictError(`pipeline run ${runId} kept changing; try again`);
+  }
+
+  /** Like `transitionQuietly`, for a command about the run rather than one of its node runs. */
+  private async transitionQuietlyForRun(runId: string, command: PipelineCommand): Promise<void> {
+    try {
+      await this.transition(runId, { command });
+    } catch (error) {
+      if (!(error instanceof PipelineConflictError)) throw error;
+      this.deps.logger.debug("pipeline transition no longer applies", {
+        projectId: this.deps.project.id,
+        runId,
+        command: command.kind,
+        reason: error.message,
+      });
+    }
   }
 
   /**
@@ -662,10 +750,9 @@ export class PipelineEngine {
 
   private async runEffects(
     state: PipelineMachineState,
-    committed: PipelineRunRecord,
+    run: PipelineRunRecord,
     effects: readonly PipelineEffect[],
-  ): Promise<PipelineRunRecord> {
-    let run = committed;
+  ): Promise<void> {
     for (const effect of effects) {
       try {
         switch (effect.kind) {
@@ -674,17 +761,17 @@ export class PipelineEngine {
             this.track(detached(() => this.launchNode(run.runId, state.nodeRun.nodeRunId)));
             break;
           case "send_reminder":
-            await this.sendReminder(state.nodeRun, effect.sessionId);
+            await this.sendReminder(state, effect.sessionId);
             break;
           case "stop_node":
-            this.tsExecutions.get(effect.nodeRunId)?.abort(new Error("pipeline run cancelled"));
+            this.tsExecutions.get(effect.nodeRunId)?.abort(new Error("pipeline run ended"));
             if (effect.sessionId) await this.deps.sessions.interrupt(effect.sessionId);
             break;
           case "archive_session":
             await this.deps.sessions.archive(effect.sessionId);
             break;
-          case "remove_workspace":
-            run = await this.removeWorkspace(run);
+          case "start_settle":
+            this.track(this.settler.settle(run.runId));
             break;
         }
       } catch (error) {
@@ -696,7 +783,6 @@ export class PipelineEngine {
         });
       }
     }
-    return run;
   }
 
   /** Prepares the shared workspace, then starts the claimed node's agent or TS handler. */
@@ -740,9 +826,10 @@ export class PipelineEngine {
   private async startNode(state: PipelineMachineState, node: PipelineNodeConfig): Promise<void> {
     const run = await withSpan("workspace.prepare", {}, () => this.ensureWorkspace(state.run));
     if (!(await this.isRunning(state.nodeRun))) {
-      // The run was cancelled while its workspace was being prepared.
+      // The run ended while its workspace was being prepared. A settling run removes the
+      // workspace itself once its cleanups have run; one already settled does not come back.
       const latest = await this.requireRun(run.runId);
-      if (latest.status === "cancelled") await this.removeWorkspace(latest);
+      if (isFinal(latest.status)) await this.removeWorkspace(latest);
       return;
     }
     if (node.executor === "agent") {
@@ -792,9 +879,12 @@ export class PipelineEngine {
     await this.startAgentTurn(nodeRun, session.sessionId, prompt);
   }
 
-  private async sendReminder(nodeRun: PipelineNodeRunRecord, sessionId: string): Promise<void> {
+  private async sendReminder(state: PipelineMachineState, sessionId: string): Promise<void> {
+    const { nodeRun } = state;
+    const node = state.nodes.find((n) => n.id === nodeRun.nodeId);
     try {
-      await this.startAgentTurn(nodeRun, sessionId, MISSING_ACTION_REMINDER);
+      if (!node) throw new Error(`node "${nodeRun.nodeId}" is not part of the run's revision`);
+      await this.startAgentTurn(nodeRun, sessionId, missingActionReminder(node));
     } catch (error) {
       this.deps.logger.warn("failed to send pipeline reminder turn", {
         projectId: this.deps.project.id,
@@ -838,6 +928,7 @@ export class PipelineEngine {
         nodes: state.nodes,
         nodeRun: state.nodeRun,
         node,
+        cleanups: this.definitions.get(run.pipelineId)?.cleanups ?? {},
         workspacePath: run.workspacePath!,
         signal: controller.signal,
         logger: this.deps.logger,
@@ -982,10 +1073,28 @@ export class PipelineEngine {
       ...(run.statusSummary ? { statusSummary: run.statusSummary } : {}),
       ...(run.externalKey ? { externalKey: run.externalKey } : {}),
       ...(run.externalUrl ? { externalUrl: run.externalUrl } : {}),
+      ...(run.outcome ? { outcome: run.outcome } : {}),
       createdBy: run.createdBy,
       data: run.data,
       metadata: run.metadata,
     };
+  }
+
+  private publishCleanupFailed(run: PipelineRunRecord, cleanup: PipelineCleanupRecord): void {
+    const cause = readEventCause(run.metadata.cause);
+    this.deps.events.publish({
+      type: "pipeline.cleanup.failed",
+      projectId: run.projectId,
+      subject: { kind: "pipeline_run", id: run.runId },
+      ...(cause ? { cause } : {}),
+      data: {
+        run: this.runView(run),
+        key: cleanup.key,
+        cleanupName: cleanup.cleanupName,
+        attempts: cleanup.attempts,
+        error: cleanup.lastError ?? "unknown error",
+      },
+    });
   }
 
   private publishRunChanged(run: PipelineRunRecord, previousStatus?: PipelineRunStatus): void {

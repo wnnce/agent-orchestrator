@@ -17,20 +17,19 @@ function node(overrides: Partial<PipelineNodeSnapshot> & { id: string }): Pipeli
   return {
     name: overrides.id,
     executor: "agent",
-    terminal: false,
     gate: "auto",
     allowPrev: false,
     prevTargets: [],
     maxLoops: 3,
+    allowFinish: false,
     ...overrides,
   };
 }
 
 const NODES: readonly PipelineNodeSnapshot[] = [
-  node({ id: "design", gate: "manual" }),
+  node({ id: "design", gate: "manual", allowFinish: true }),
   node({ id: "implement", allowPrev: true, prevTargets: ["design"], maxLoops: 2 }),
-  node({ id: "ci", executor: "ts" }),
-  node({ id: "done", executor: "terminal", terminal: true }),
+  node({ id: "ci", executor: "ts", allowFinish: true }),
 ];
 
 function state(
@@ -141,14 +140,167 @@ describe("pipeline state machine", () => {
     expect(t.effects).toEqual([{ kind: "archive_session", sessionId: "ses_1" }]);
   });
 
-  it("completes the run and removes its workspace on entering the terminal node", () => {
-    const t = apply(state("ci", "running"), {
-      kind: "ts_result",
-      result: { action: "next", summary: "green", content: "ok" },
-    })!;
-    expect(t.runPatch).toMatchObject({ status: "completed", finishedAt: NOW });
-    expect(t.newNodeRun).toMatchObject({ nodeId: "done", status: "completed" });
-    expect(t.effects).toContainEqual({ kind: "remove_workspace" });
+  describe("ending the flow", () => {
+    it("ends it when the last node goes on, and settles the run", () => {
+      const t = apply(state("ci", "running"), {
+        kind: "ts_result",
+        result: { action: "next", summary: "green", content: "ok" },
+      })!;
+      expect(t.runPatch).toMatchObject({
+        status: "settling",
+        statusSummary: "green",
+        outcome: { kind: "completed", nodeId: "ci", action: "pipeline_next", actorType: "ts" },
+      });
+      expect(t.runPatch.finishedAt).toBeUndefined();
+      expect(t.newNodeRun).toBeUndefined();
+      expect(t.nodeRunPatch).toMatchObject({ status: "completed", finalAction: "pipeline_next" });
+      expect(t.record).toMatchObject({ action: "pipeline_next", toStatus: "settling" });
+      expect(t.effects).toEqual([
+        { kind: "archive_session", sessionId: "ses_1" },
+        { kind: "start_settle" },
+      ]);
+    });
+
+    it("ends it when a code node finishes, without going on", () => {
+      const t = apply(state("ci", "running"), {
+        kind: "ts_result",
+        result: { action: "finish", summary: "nothing to do", reason: "already fixed" },
+      })!;
+      expect(t.runPatch).toMatchObject({
+        status: "settling",
+        outcome: { kind: "finished", nodeId: "ci", reason: "already fixed", actorType: "ts" },
+      });
+      expect(t.record).toMatchObject({ action: "pipeline_finish", toStatus: "settling" });
+    });
+
+    it("lets an agent finish only on a node that allows it, regardless of a manual gate", () => {
+      const finish = {
+        action: "pipeline_finish" as const,
+        context: { summary: "no change needed", reason: "duplicate" },
+      };
+      expect(() =>
+        apply(state("implement", "running"), { kind: "register_decision", decision: finish }),
+      ).toThrow(PipelineValidationError);
+
+      const s = state("design", "running", { nodeRun: { pendingDecision: finish } });
+      const t = apply(s, { kind: "turn_finished", turnId: "turn_agent", status: "completed" })!;
+      expect(t.runPatch).toMatchObject({
+        status: "settling",
+        outcome: { kind: "finished", actorType: "agent" },
+      });
+      expect(t.effects).toEqual([
+        { kind: "archive_session", sessionId: "ses_1" },
+        { kind: "start_settle" },
+      ]);
+    });
+
+    it("ends it on approval when the last node has a manual gate", () => {
+      const nodes = [node({ id: "design" }), node({ id: "review", gate: "manual" })];
+      const parked = apply(
+        {
+          ...state("design", "running"),
+          nodes,
+          nodeRun: {
+            ...state("design", "running").nodeRun,
+            nodeId: "review",
+            pendingDecision: next,
+          },
+        },
+        { kind: "turn_finished", turnId: "turn_agent", status: "completed" },
+      )!;
+      expect(parked.runPatch.status).toBe("waiting_confirmation");
+
+      const waiting = state("design", "waiting_confirmation");
+      const t = apply(
+        { ...waiting, nodes, nodeRun: { ...waiting.nodeRun, nodeId: "review" } },
+        { kind: "approve", handoff: { summary: "looks good" } },
+      )!;
+      expect(t.runPatch).toMatchObject({
+        status: "settling",
+        outcome: { kind: "completed", nodeId: "review", action: "human_approve" },
+      });
+    });
+
+    it("lets a person finish or cancel from any open state, stopping the node", () => {
+      const finished = apply(state("ci", "running"), {
+        kind: "finish",
+        summary: "done by hand",
+        actorId: "alice",
+      })!;
+      expect(finished.runPatch).toMatchObject({
+        status: "settling",
+        outcome: { kind: "finished", action: "human_finish", actorId: "alice" },
+      });
+      expect(finished.runPatch.latestNodeOutputs).toBeUndefined();
+      expect(finished.effects).toContainEqual({
+        kind: "stop_node",
+        nodeRunId: "pnr_1",
+        sessionId: "ses_1",
+      });
+
+      const cancelled = apply(state("ci", "waiting"), { kind: "cancel", reason: "not needed" })!;
+      expect(cancelled.runPatch).toMatchObject({
+        status: "settling",
+        outcome: { kind: "cancelled", action: "human_cancel", summary: "not needed" },
+      });
+      expect(cancelled.nodeRunPatch).toMatchObject({ status: "cancelled" });
+      expect(cancelled.effects).toContainEqual({ kind: "start_settle" });
+
+      const fromFailed = apply(state("implement", "failed"), { kind: "finish", summary: "skip" })!;
+      expect(fromFailed.nodeRunPatch).toBeUndefined();
+      expect(fromFailed.runPatch.status).toBe("settling");
+    });
+
+    it("refuses flow commands once the flow has ended", () => {
+      const settling = state("ci", "completed", { run: { status: "settling" } });
+      for (const command of [
+        { kind: "cancel", reason: "x" },
+        { kind: "finish", summary: "x" },
+        { kind: "approve", handoff: {} },
+        { kind: "retry", preserveStepState: false },
+      ] as const) {
+        expect(() => apply(settling, command)).toThrow(PipelineConflictError);
+      }
+      expect(() =>
+        apply(state("ci", "completed", { run: { status: "completed" } }), {
+          kind: "cancel",
+          reason: "x",
+        }),
+      ).toThrow(PipelineConflictError);
+    });
+
+    it("moves a settled run to the final status its outcome calls for", () => {
+      const outcome = {
+        nodeId: "ci",
+        action: "human_cancel" as const,
+        actorType: "human" as const,
+        summary: "not needed",
+        at: NOW,
+      };
+      const cancelled = apply(
+        state("ci", "cancelled", {
+          run: { status: "settling", outcome: { ...outcome, kind: "cancelled" } },
+        }),
+        { kind: "settled", cleanups: { done: 1, failed: 1 } },
+      )!;
+      expect(cancelled.runPatch).toEqual({
+        status: "cancelled",
+        statusSummary: "not needed (1 cleanup failed)",
+        finishedAt: NOW,
+      });
+      expect(cancelled.record).toMatchObject({ action: "system_settled", toStatus: "cancelled" });
+
+      const finished = apply(
+        state("ci", "completed", {
+          run: { status: "settling", outcome: { ...outcome, kind: "finished" } },
+        }),
+        { kind: "settled", cleanups: { done: 0, failed: 0 } },
+      )!;
+      expect(finished.runPatch).toMatchObject({ status: "completed", statusSummary: "not needed" });
+      expect(() =>
+        apply(state("ci", "running"), { kind: "settled", cleanups: { done: 0, failed: 0 } }),
+      ).toThrow(PipelineConflictError);
+    });
   });
 
   it("stops an agent from sending work back more often than maxLoops", () => {
@@ -232,19 +384,6 @@ describe("pipeline state machine", () => {
       });
       expect(second.runPatch.status).toBe("waiting_confirmation");
     });
-  });
-
-  it("cancels a run from any active state and cleans up after it", () => {
-    const t = apply(state("ci", "waiting"), { kind: "cancel", reason: "not needed" })!;
-    expect(t.runPatch).toMatchObject({ status: "cancelled", finishedAt: NOW });
-    expect(t.effects).toContainEqual({ kind: "remove_workspace" });
-    expect(t.effects).toContainEqual({ kind: "stop_node", nodeRunId: "pnr_1", sessionId: "ses_1" });
-    expect(() =>
-      apply(state("ci", "completed", { run: { status: "completed" } }), {
-        kind: "cancel",
-        reason: "x",
-      }),
-    ).toThrow(PipelineConflictError);
   });
 
   it("fails a node that was running when the service restarted", () => {

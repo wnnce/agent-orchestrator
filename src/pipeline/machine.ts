@@ -1,6 +1,6 @@
 import { PipelineConflictError, PipelineValidationError } from "./errors.ts";
 import {
-  isActivePipelineRunStatus,
+  isFlowOpen,
   type NewPipelineActionRecord,
   type NewPipelineNodeRun,
   type PipelineActionContextPayload,
@@ -12,6 +12,8 @@ import {
   type PipelineNodeRunRecord,
   type PipelineNodeRunStatus,
   type PipelineNodeSnapshot,
+  type PipelineOutcomeKind,
+  type PipelineRunOutcome,
   type PipelineRunRecord,
   type PipelineRunStatePatch,
   type PipelineRunStatus,
@@ -102,7 +104,20 @@ export type PipelineCommand =
       readonly preserveStepState: boolean;
       readonly actorId?: string | undefined;
     }
+  /** A person ends the run: it has reached a conclusion, nothing is left to do. */
+  | {
+      readonly kind: "finish";
+      readonly summary: string;
+      readonly reason?: string | undefined;
+      readonly actorId?: string | undefined;
+    }
+  /** A person gives the run up. */
   | { readonly kind: "cancel"; readonly reason: string; readonly actorId?: string | undefined }
+  /** Every cleanup of a settling run has run (or given up) and its workspace is gone. */
+  | {
+      readonly kind: "settled";
+      readonly cleanups: { readonly done: number; readonly failed: number };
+    }
   /** The service restarted while the node was running. */
   | { readonly kind: "recover_after_restart" };
 
@@ -115,8 +130,11 @@ export type PipelineEffect =
   | { readonly kind: "stop_node"; readonly nodeRunId: string; readonly sessionId?: string }
   /** Make a finished node's session read-only. The shared workspace stays. */
   | { readonly kind: "archive_session"; readonly sessionId: string }
-  /** Remove the run's shared workspace. */
-  | { readonly kind: "remove_workspace" };
+  /**
+   * Start settling the run now. Only a hint: a settling run is picked up again from the store
+   * after a restart or when a cleanup retry is due.
+   */
+  | { readonly kind: "start_settle" };
 
 export interface PipelineTransition {
   readonly runPatch: PipelineRunStatePatch;
@@ -238,11 +256,44 @@ export function decide(
       requireRunStatus(run, "failed", "retry");
       return retry(state, command.preserveStepState, env, command.actorId);
 
+    case "finish":
+      requireFlowOpen(run);
+      return endFlow(
+        state,
+        {
+          kind: "finished",
+          action: "human_finish",
+          actorType: "human",
+          actorId: command.actorId,
+          summary: command.summary,
+          reason: command.reason,
+        },
+        {
+          summary: command.summary,
+          ...(command.reason ? { reason: command.reason } : {}),
+        },
+        env,
+      );
+
     case "cancel":
-      if (!isActivePipelineRunStatus(run.status)) {
-        throw new PipelineConflictError(`pipeline run ${run.runId} is already ${run.status}`);
-      }
-      return cancel(state, command.reason, env, command.actorId);
+      requireFlowOpen(run);
+      return endFlow(
+        state,
+        {
+          kind: "cancelled",
+          action: "human_cancel",
+          actorType: "human",
+          actorId: command.actorId,
+          summary: command.reason,
+          reason: command.reason,
+        },
+        { reason: command.reason, summary: command.reason },
+        env,
+      );
+
+    case "settled":
+      requireRunStatus(run, "settling", "settle");
+      return settled(state, command.cleanups, env);
 
     case "recover_after_restart":
       if (nodeRun.status !== "running") return null;
@@ -356,7 +407,7 @@ function tsResultToDecision(result: PipelineTsResult): {
   action: PipelineFlowActionName;
   context: PipelineActionContextPayload;
 } {
-  const data = result.data ? { data: result.data } : {};
+  const data = "data" in result && result.data ? { data: result.data } : {};
   const metadata = result.metadata ? { metadata: result.metadata } : {};
   switch (result.action) {
     case "next":
@@ -404,6 +455,16 @@ function tsResultToDecision(result: PipelineTsResult): {
           ...metadata,
         },
       };
+    case "finish":
+      return {
+        action: "pipeline_finish",
+        context: {
+          summary: result.summary.trim(),
+          ...(result.reason !== undefined ? { reason: result.reason.trim() } : {}),
+          ...(result.content !== undefined ? { content: result.content } : {}),
+          ...metadata,
+        },
+      };
   }
 }
 
@@ -432,15 +493,17 @@ function validateFlowAction(
   env: PipelineMachineEnv,
 ): void {
   if (action === "pipeline_next") {
-    const { node, index } = currentNode(state);
-    const nextNode = state.nodes[index + 1];
-    if (node.terminal || !nextNode) {
-      throw new PipelineValidationError(`node "${node.id}" has no next node`);
-    }
-    resolveTargetData(env, nextNode.id, context.data, "advance");
+    // On the last node `next` ends the run, so there is no input to check.
+    const nextNode = state.nodes[currentNode(state).index + 1];
+    if (nextNode) resolveTargetData(env, nextNode.id, context.data, "advance");
   } else if (action === "pipeline_prev") {
     const target = resolvePrevTarget(state, context.targetNodeId);
     resolveTargetData(env, target.id, context.data, "rework");
+  } else if (action === "pipeline_finish") {
+    const { node } = currentNode(state);
+    if (!node.allowFinish) {
+      throw new PipelineValidationError(`node "${node.id}" does not allow finishing the run`);
+    }
   }
 }
 
@@ -488,6 +551,20 @@ function applyFlowAction(
       );
     case "pipeline_fail":
       return failNode(state, actorType, context.reason ?? "Node declared failure", env, context);
+    // Finishing ends the run, so there is nothing downstream for a manual gate to protect.
+    case "pipeline_finish":
+      return endFlow(
+        state,
+        {
+          kind: "finished",
+          action,
+          actorType,
+          summary: context.summary ?? `Finished at "${node.name}"`,
+          reason: context.reason,
+        },
+        context,
+        env,
+      );
   }
 }
 
@@ -502,8 +579,14 @@ function advance(
   const { run, nodeRun } = state;
   const { node, index } = currentNode(state);
   const nextNode = state.nodes[index + 1];
-  if (node.terminal || !nextNode) {
-    throw new PipelineConflictError(`node "${node.id}" has no next node`);
+  if (!nextNode) {
+    const summary = context.summary ?? nodeRun.outputSummary ?? `Completed ${node.name}`;
+    return endFlow(
+      state,
+      { kind: "completed", action, actorType, actorId, summary },
+      withResolvedData(context, {}),
+      env,
+    );
   }
 
   const nextNodeData = resolveTargetData(env, nextNode.id, context.data, "advance");
@@ -528,7 +611,6 @@ function advance(
       ...(entered.statusSummary
         ? { statusSummary: entered.statusSummary }
         : { clearStatusSummary: true }),
-      ...(entered.runStatus === "completed" ? { finishedAt: env.now } : {}),
     },
     nodeRunPatch: finishNodeRun(nodeRun, "completed", action, summary, env),
     newNodeRun: entered.nodeRun,
@@ -539,12 +621,9 @@ function advance(
       toNodeId: nextNode.id,
       toStatus: entered.runStatus,
       context: recordContext,
-      result: { nextNodeId: nextNode.id, terminal: nextNode.terminal },
+      result: { nextNodeId: nextNode.id },
     }),
-    effects: [
-      ...archiveSession(nodeRun),
-      ...(entered.runStatus === "completed" ? [{ kind: "remove_workspace" } as const] : []),
-    ],
+    effects: archiveSession(nodeRun),
   };
 }
 
@@ -726,29 +805,69 @@ function retry(
   };
 }
 
-function cancel(
+/**
+ * Ends the flow: records how it ended and hands the run to its cleanups (`settling`). Every way a
+ * run ends comes through here: its last node going on, a node or a person finishing it, a person
+ * cancelling it.
+ */
+function endFlow(
   state: PipelineMachineState,
-  reason: string,
+  ending: {
+    readonly kind: PipelineOutcomeKind;
+    readonly action: PipelineActionName;
+    readonly actorType: PipelineActorType;
+    readonly actorId?: string | undefined;
+    readonly summary: string;
+    readonly reason?: string | undefined;
+  },
+  context: PipelineActionContextPayload,
   env: PipelineMachineEnv,
-  actorId?: string,
 ): PipelineTransition {
   const { nodeRun } = state;
-  const nodeIsLive = nodeRun.status !== "completed" && nodeRun.status !== "failed";
+  const outcome: PipelineRunOutcome = {
+    kind: ending.kind,
+    nodeId: nodeRun.nodeId,
+    action: ending.action,
+    actorType: ending.actorType,
+    ...(ending.actorId ? { actorId: ending.actorId } : {}),
+    summary: ending.summary,
+    ...(ending.reason ? { reason: ending.reason } : {}),
+    at: env.now,
+  };
+  const nodeIsLive =
+    nodeRun.status !== "completed" && nodeRun.status !== "failed" && nodeRun.status !== "cancelled";
+  // A person ending the run stops whatever the node is doing; a node ending it has stopped itself.
+  const endedByPerson = ending.action === "human_cancel" || ending.action === "human_finish";
   return {
-    runPatch: { status: "cancelled", statusSummary: reason, finishedAt: env.now },
+    runPatch: {
+      status: "settling",
+      statusSummary: ending.summary,
+      outcome,
+      ...(endedByPerson
+        ? {}
+        : { latestNodeOutputs: withNodeOutput(state, ending.action, ending.summary, env) }),
+    },
     ...(nodeIsLive
-      ? { nodeRunPatch: finishNodeRun(nodeRun, "cancelled", "human_cancel", reason, env) }
+      ? {
+          nodeRunPatch: finishNodeRun(
+            nodeRun,
+            ending.kind === "cancelled" ? "cancelled" : "completed",
+            ending.action,
+            ending.summary,
+            env,
+          ),
+        }
       : {}),
     record: actionRecord(state, env, {
-      action: "human_cancel",
-      actorType: "human",
-      actorId,
-      toStatus: "cancelled",
-      context: { reason, summary: reason },
-      result: {},
+      action: ending.action,
+      actorType: ending.actorType,
+      actorId: ending.actorId,
+      toStatus: "settling",
+      context,
+      result: { outcome: ending.kind },
     }),
     effects: [
-      ...(nodeIsLive
+      ...(nodeIsLive && endedByPerson
         ? [
             {
               kind: "stop_node",
@@ -758,12 +877,41 @@ function cancel(
           ]
         : []),
       ...archiveSession(nodeRun),
-      { kind: "remove_workspace" },
+      { kind: "start_settle" },
     ],
   };
 }
 
-/** A new node run for `node`: terminal nodes finish at once, human nodes wait for a person. */
+/** The run's cleanups are done: it takes the final status its outcome calls for. */
+function settled(
+  state: PipelineMachineState,
+  cleanups: { readonly done: number; readonly failed: number },
+  env: PipelineMachineEnv,
+): PipelineTransition {
+  const { run } = state;
+  const outcome = run.outcome;
+  if (!outcome) {
+    throw new PipelineConflictError(`settling pipeline run ${run.runId} has no outcome`);
+  }
+  const status: PipelineRunStatus = outcome.kind === "cancelled" ? "cancelled" : "completed";
+  const summary =
+    cleanups.failed > 0
+      ? `${outcome.summary} (${cleanups.failed} cleanup${cleanups.failed === 1 ? "" : "s"} failed)`
+      : outcome.summary;
+  return {
+    runPatch: { status, statusSummary: summary, finishedAt: env.now },
+    record: actionRecord(state, env, {
+      action: "system_settled",
+      actorType: "system",
+      toStatus: status,
+      context: { summary },
+      result: { cleanups },
+    }),
+    effects: [],
+  };
+}
+
+/** A new node run for `node`: human nodes wait for a person, the others are queued. */
 function enterNode(
   run: Pick<PipelineRunRecord, "runId" | "projectId" | "pipelineId">,
   node: PipelineNodeSnapshot,
@@ -779,11 +927,8 @@ function enterNode(
   readonly runStatus: PipelineRunStatus;
   readonly statusSummary?: string | undefined;
 } {
-  const status: PipelineNodeRunStatus = node.terminal
-    ? "completed"
-    : node.executor === "human"
-      ? "waiting_confirmation"
-      : "queued";
+  const status: PipelineNodeRunStatus =
+    node.executor === "human" ? "waiting_confirmation" : "queued";
   return {
     nodeRun: {
       nodeRunId,
@@ -799,12 +944,10 @@ function enterNode(
       pollCount: 0,
       reminderSent: false,
       ...(status !== "queued" ? { startedAt: now } : {}),
-      ...(node.terminal ? { finishedAt: now, durationMs: 0 } : {}),
       createdAt: now,
       updatedAt: now,
     },
     runStatus: status,
-    ...(node.terminal ? { statusSummary: "Completed" } : {}),
     ...(node.executor === "human"
       ? { statusSummary: `Waiting for human approval at "${node.name}"` }
       : {}),
@@ -932,6 +1075,12 @@ function singleTarget(node: PipelineNodeSnapshot): string {
   throw new PipelineValidationError(
     `node "${node.id}" has multiple prevTargets (${node.prevTargets.join(", ")}); targetNodeId is required`,
   );
+}
+
+function requireFlowOpen(run: PipelineRunRecord): void {
+  if (!isFlowOpen(run.status)) {
+    throw new PipelineConflictError(`pipeline run ${run.runId} is already ${run.status}`);
+  }
 }
 
 function requireRunStatus(run: PipelineRunRecord, status: PipelineRunStatus, verb: string): void {

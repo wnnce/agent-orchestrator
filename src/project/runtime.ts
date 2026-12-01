@@ -84,6 +84,8 @@ function sessionSourceMetadata(origin: Origin): Record<string, string> {
       return { sourceTaskId: origin.taskId, sourceTaskExecutionId: origin.executionId };
     case "pipeline":
       return { sourcePipelineRunId: origin.runId, sourcePipelineNodeId: origin.nodeId };
+    case "pipeline_cleanup":
+      return { sourcePipelineRunId: origin.runId, sourcePipelineCleanupKey: origin.key };
     case "hook":
       return {
         sourceHookId: origin.hookId,
@@ -282,6 +284,7 @@ export class ProjectRuntime {
             this.store.pipelines.findRunByExternalKey(this.project.id, pipelineId, externalKey),
           getRun: (runId) => this.pipelines.getRun(runId),
           listHistory: (runId) => this.pipelines.listHistory(runId),
+          listCleanups: (runId) => this.pipelines.listCleanups(runId),
           listRuns: (filter) => this.pipelines.listRuns(filter),
           signal: (runId) => this.pipelines.signalRun(runId),
           list: () => this.pipelines.listPipelinesWithVersions(),

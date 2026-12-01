@@ -21,8 +21,11 @@ import type {
   ListPipelineActionsFilter,
   ListPipelineNodeLogsFilter,
   ListPipelineRunsFilter,
+  NewPipelineCleanup,
   NewPipelineNodeRun,
   PipelineActionRecord,
+  PipelineCleanupPatch,
+  PipelineCleanupRecord,
   PipelineNodeLogRecord,
   PipelineNodeRunPatch,
   PipelineNodeRunRecord,
@@ -124,6 +127,23 @@ export interface PipelineStore {
     filter?: ListPipelineNodeLogsFilter,
   ): Promise<PipelineNodeLogRecord[]>;
   getLatestNodeLogSequence(nodeRunId: string): Promise<number>;
+
+  /**
+   * Registers a run's cleanup, or replaces the data of the one under the same key; a replaced
+   * cleanup keeps its place in the order.
+   */
+  upsertCleanup(cleanup: NewPipelineCleanup): Promise<void>;
+  deleteCleanup(runId: string, key: string): Promise<void>;
+  /** A run's cleanups in the order they were first registered. */
+  listCleanups(runId: string): Promise<PipelineCleanupRecord[]>;
+  updateCleanup(runId: string, key: string, patch: PipelineCleanupPatch): Promise<void>;
+  /**
+   * Runs whose flow has ended (settling, completed or cancelled) with a pending cleanup due by
+   * `asOf`. Cleanups of runs still in flow wait for the flow to end.
+   */
+  listRunsWithDueCleanups(projectId: string, asOf: Date): Promise<string[]>;
+  /** When the next pending cleanup of such a run is due for a retry. */
+  getNextCleanupAttemptAt(projectId: string): Promise<string | null>;
 }
 
 export interface Store {

@@ -299,6 +299,7 @@ describe("listener origin", () => {
           throw new Error(`pipeline run not found: ${runId}`);
         },
         listHistory: async () => [],
+        listCleanups: async () => [],
         listRuns: async () => [],
         start: async (params: unknown) => {
           started.push(params);

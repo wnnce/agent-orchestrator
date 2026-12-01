@@ -79,6 +79,7 @@ function harness(owner?: SessionOwner): Harness {
         throw new Error(`pipeline run not found: ${runId}`);
       },
       listHistory: async () => [],
+      listCleanups: async () => [],
       listRuns: async () => [],
       start: async () => ({ created: true, run: { runId: "run_new" } as PipelineRunRecord }),
       find: async () => null,
@@ -199,6 +200,7 @@ describe("which tools a session is offered", () => {
       "create_artifact",
       "dispatch_agent_task",
       "pipeline_fail",
+      "pipeline_finish",
       "pipeline_get_context",
       "pipeline_get_history_detail",
       "pipeline_list_history",

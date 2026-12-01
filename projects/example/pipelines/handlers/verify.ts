@@ -1,4 +1,19 @@
-import { defineHandler, z } from "../../../../src/pipeline/index.ts";
+import { defineCleanup, defineHandler, z } from "../../../../src/pipeline/index.ts";
+
+/**
+ * A cleanup registered with `ctx.defer`: it runs once the run has ended, whether it completed,
+ * was finished early or was cancelled. It runs at least once, so it must be idempotent.
+ */
+export const releaseVerifyEnv = defineCleanup({
+  input: z.object({ envId: z.string() }),
+  async run(ctx, data) {
+    // Replace with releasing the real environment (e.g. deleting a preview deployment).
+    ctx.logger.info("released verification environment", {
+      envId: data.envId,
+      outcome: ctx.outcome.kind,
+    });
+  },
+});
 
 /**
  * Reusable external TypeScript code-node handler created with `defineHandler`.
@@ -13,6 +28,18 @@ export const verifyHandler = defineHandler({
       .describe("Optional list of modified files reported by the implementation stage"),
   }),
   async run(ctx) {
+    // Nothing changed, so there is nothing to verify or approve: end the run here.
+    if (ctx.data.changedFiles.length === 0) {
+      return {
+        action: "finish",
+        summary: "Nothing to verify",
+        reason: "The implementation stage reported no changed files",
+      };
+    }
+
+    const env = await ctx.step("create-env", () => ({ envId: `verify-${ctx.run.id}` }));
+    await ctx.defer(releaseVerifyEnv, { envId: env.envId });
+
     const info = await ctx.step("collect-info", () => ({
       runId: ctx.run.id,
       branch: ctx.run.branchName ?? "unknown",

@@ -4,7 +4,9 @@ import type { Logger } from "../observability/logger.ts";
 import type { PipelineStore } from "../persistence/types.ts";
 import { buildGlobalContext, getHistoryDetail, listHistory, nodePromptScopes } from "./context.ts";
 import { PipelineNodeLogBuffer } from "./log-buffer.ts";
+import { validateCleanupData } from "./sdk.ts";
 import type {
+  PipelineCleanupSpec,
   PipelineNodeConfig,
   PipelineNodeRunRecord,
   PipelineNodeSnapshot,
@@ -37,6 +39,8 @@ export interface TsNodeExecution {
   readonly nodes: readonly PipelineNodeSnapshot[];
   readonly nodeRun: PipelineNodeRunRecord;
   readonly node: PipelineNodeConfig;
+  /** The pipeline's cleanups, which `ctx.defer` registers by name. */
+  readonly cleanups: Readonly<Record<string, PipelineCleanupSpec>>;
   readonly workspacePath: string;
   readonly signal: AbortSignal;
   readonly logger: Logger;
@@ -181,6 +185,29 @@ export async function runTsNode(execution: TsNodeExecution): Promise<TsNodeOutco
       return result;
     },
 
+    defer: async (cleanup, cleanupData, options) => {
+      throwIfAborted();
+      const name = Object.entries(execution.cleanups).find(([, spec]) => spec === cleanup)?.[0];
+      if (!name) {
+        throw new Error(
+          `ctx.defer: the cleanup is not one of pipeline "${run.pipelineId}"'s cleanups; list it in definePipeline({ cleanups })`,
+        );
+      }
+      await store.upsertCleanup({
+        runId: run.runId,
+        projectId: run.projectId,
+        key: options?.key?.trim() || name,
+        cleanupName: name,
+        data: validateCleanupData(name, cleanup.input, cleanupData),
+        registeredBy: nodeRun.nodeRunId,
+      });
+    },
+
+    undefer: async (key) => {
+      throwIfAborted();
+      await store.deleteCleanup(run.runId, key);
+    },
+
     history: {
       context: async () =>
         buildGlobalContext(store, (await store.getRun(run.runId)) ?? run, execution.nodes, nodeRun),
@@ -236,6 +263,7 @@ function validateTsResult(nodeId: string, result: unknown): PipelineTsResult {
     prev: ["reason", "feedback"],
     request_confirmation: ["summary", "question"],
     fail: ["reason"],
+    finish: ["summary"],
   };
   const action = String(value.action);
   const fields = Object.hasOwn(required, action) ? required[action] : undefined;

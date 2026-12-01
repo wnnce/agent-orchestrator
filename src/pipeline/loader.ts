@@ -8,18 +8,18 @@ import { importDefault, loadModules } from "../modules/index.ts";
 import { Logger } from "../observability/logger.ts";
 import { extractPromptVarRefs, findMissingProjectVars } from "../prompt/template.ts";
 import {
+  isCleanupSpec,
   isPipelineBlueprint,
   isZodObjectSchema,
   toNodeInputJsonSchema,
   type PipelineBlueprint,
-  type PipelineNodeSpec,
 } from "./sdk.ts";
 import type {
+  PipelineCleanupSpec,
   PipelineDefinition,
   PipelineInputSchema,
   PipelineNodeConfig,
   PipelineNodeSnapshot,
-  PipelineRunStatus,
 } from "./types.ts";
 
 const IDENTIFIER_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/;
@@ -40,6 +40,7 @@ const BLUEPRINT_FIELDS: ReadonlySet<string> = new Set([
   "description",
   "enabled",
   "nodes",
+  "cleanups",
 ]);
 
 /** The fields of each node that a run is bound to; see `PipelineNodeSnapshot`. */
@@ -48,11 +49,11 @@ export function toNodesSnapshot(nodes: readonly PipelineNodeConfig[]): PipelineN
     id: n.id,
     name: n.name,
     executor: n.executor,
-    terminal: n.terminal,
     gate: n.gate,
     allowPrev: n.allowPrev,
     prevTargets: [...n.prevTargets],
     maxLoops: n.maxLoops,
+    allowFinish: n.allowFinish,
   }));
 }
 
@@ -137,8 +138,8 @@ export async function compilePipelineBlueprint(
     throw new Error(`Pipeline "${pipelineId}" in ${filePath} requires a non-empty name`);
   }
 
-  if (!Array.isArray(blueprint.nodes) || blueprint.nodes.length < 2) {
-    throw new Error(`Pipeline "${pipelineId}" must contain at least 2 nodes`);
+  if (!Array.isArray(blueprint.nodes) || blueprint.nodes.length === 0) {
+    throw new Error(`Pipeline "${pipelineId}" must contain at least one node`);
   }
 
   const unknownFields = Object.keys(blueprint).filter((key) => !BLUEPRINT_FIELDS.has(key));
@@ -175,26 +176,19 @@ export async function compilePipelineBlueprint(
       throw new Error(`Pipeline "${pipelineId}" node "${id}" requires a non-empty name`);
     }
 
-    const isLast = i === rawNodes.length - 1;
-    const isTerminal = raw.executor === "terminal";
-
-    if (isLast && !isTerminal) {
+    if (raw.executor !== "agent" && raw.executor !== "ts" && raw.executor !== "human") {
       throw new Error(
-        `Pipeline "${pipelineId}" last node "${id}" must be a terminal node created with node.end(...)`,
+        `Pipeline "${pipelineId}" node "${id}" has unknown executor "${String((raw as { executor?: unknown }).executor)}"`,
       );
-    }
-    if (!isLast && isTerminal) {
-      throw new Error(`Pipeline "${pipelineId}" non-final node "${id}" cannot be terminal`);
     }
 
     // Validate prevTargets & allowPrev
-    const rawAllowPrev = isTerminal ? false : raw.allowPrev;
-    const allowPrev = isTerminal ? false : i === 0 ? false : (rawAllowPrev ?? true);
+    const rawAllowPrev = raw.allowPrev;
+    const allowPrev = i === 0 ? false : (rawAllowPrev ?? true);
     if (i === 0 && rawAllowPrev === true) {
       throw new Error(`Pipeline "${pipelineId}" first node "${id}" cannot set allowPrev: true`);
     }
-    const rawPrevTargets: readonly string[] | undefined =
-      raw.executor === "terminal" ? undefined : raw.prevTargets;
+    const rawPrevTargets: readonly string[] | undefined = raw.prevTargets;
     if (i === 0 && rawPrevTargets && rawPrevTargets.length > 0) {
       throw new Error(`Pipeline "${pipelineId}" first node "${id}" cannot define prevTargets`);
     }
@@ -243,6 +237,8 @@ export async function compilePipelineBlueprint(
     let gate: PipelineNodeConfig["gate"] = "auto";
     let timeoutMs: number | undefined;
     let maxLoops = 3;
+    // A code node's result is its author's decision; an agent is let end a run only explicitly.
+    let allowFinish = false;
 
     if (raw.executor === "agent") {
       if (!raw.prompt?.trim()) {
@@ -292,6 +288,7 @@ export async function compilePipelineBlueprint(
       gate = raw.gate ?? "auto";
       timeoutMs = validateTimeoutMs(pipelineId, id, raw.timeoutMs);
       maxLoops = validateMaxLoops(pipelineId, id, raw.maxLoops ?? 3);
+      allowFinish = raw.allowFinish ?? false;
     } else if (raw.executor === "ts") {
       if (typeof raw.run !== "function") {
         throw new Error(`Pipeline "${pipelineId}" code node "${id}" requires a run function`);
@@ -301,7 +298,8 @@ export async function compilePipelineBlueprint(
       gate = raw.gate ?? "auto";
       timeoutMs = validateTimeoutMs(pipelineId, id, raw.timeoutMs);
       maxLoops = validateMaxLoops(pipelineId, id, raw.maxLoops ?? 3);
-    } else if (raw.executor === "human") {
+      allowFinish = raw.allowFinish ?? true;
+    } else {
       gate = "manual";
       maxLoops = validateMaxLoops(pipelineId, id, raw.maxLoops ?? 3);
     }
@@ -310,7 +308,6 @@ export async function compilePipelineBlueprint(
       id,
       name: nodeName,
       executor: raw.executor,
-      terminal: isTerminal,
       ...(raw.description !== undefined ? { description: raw.description } : {}),
       ...(promptPath !== undefined ? { promptPath } : {}),
       ...(promptTemplate !== undefined ? { promptTemplate } : {}),
@@ -323,10 +320,12 @@ export async function compilePipelineBlueprint(
       allowPrev,
       prevTargets,
       maxLoops,
+      allowFinish,
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     });
   }
 
+  const cleanups = compileCleanups(pipelineId, blueprint.cleanups);
   const snapshot = toNodesSnapshot(nodes);
   const topologyHash = computeTopologyHash(snapshot);
 
@@ -337,9 +336,48 @@ export async function compilePipelineBlueprint(
     ...(blueprint.description !== undefined ? { description: blueprint.description } : {}),
     enabled: blueprint.enabled ?? true,
     nodes,
+    cleanups,
     filePath: path.resolve(filePath),
     topologyHash,
   };
+}
+
+function compileCleanups(
+  pipelineId: string,
+  raw: unknown,
+): Readonly<Record<string, PipelineCleanupSpec>> {
+  if (raw === undefined) return {};
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Error(`Pipeline "${pipelineId}" cleanups must be an object of defineCleanup(...)`);
+  }
+  const cleanups: Record<string, PipelineCleanupSpec> = {};
+  for (const [name, spec] of Object.entries(raw)) {
+    if (!IDENTIFIER_RE.test(name)) {
+      throw new Error(`Pipeline "${pipelineId}" has an invalid cleanup name "${name}"`);
+    }
+    if (!isCleanupSpec(spec)) {
+      throw new Error(
+        `Pipeline "${pipelineId}" cleanup "${name}" must be created with defineCleanup(...)`,
+      );
+    }
+    if (spec.input !== undefined && !isZodObjectSchema(spec.input)) {
+      throw new Error(
+        `Pipeline "${pipelineId}" cleanup "${name}" input must be a z.object(...) schema`,
+      );
+    }
+    if (!Number.isInteger(spec.timeoutMs) || spec.timeoutMs <= 0) {
+      throw new Error(
+        `Pipeline "${pipelineId}" cleanup "${name}" timeoutMs must be a positive integer`,
+      );
+    }
+    if (!Number.isInteger(spec.maxAttempts) || spec.maxAttempts < 1 || spec.maxAttempts > 20) {
+      throw new Error(
+        `Pipeline "${pipelineId}" cleanup "${name}" maxAttempts must be an integer between 1 and 20`,
+      );
+    }
+    cleanups[name] = spec;
+  }
+  return cleanups;
 }
 
 function validateConcurrency(pipelineId: string, nodeId: string, value: number): number {

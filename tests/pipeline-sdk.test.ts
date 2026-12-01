@@ -233,7 +233,6 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
           input: z.object({ repo: z.string(), issueNumber: z.number() }),
           prompt: "Repo: {{ data.repo }} #{{ data.issueNumber }} ({{ data.optionalNote | none }})",
         }),
-        node.end({ id: "done", name: "Done" }),
       ],
     });
     const compiled = await compilePipelineBlueprint(valid, {
@@ -254,7 +253,6 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
           input: z.object({ repo: z.string() }),
           prompt: "Issue: {{ data.issueNumber }}",
         }),
-        node.end({ id: "done", name: "Done" }),
       ],
     });
     await expect(
@@ -275,7 +273,6 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
           name: "Design",
           prompt: "Repo: {{ data.repo }}",
         }),
-        node.end({ id: "done", name: "Done" }),
       ],
     });
     await expect(
@@ -293,10 +290,7 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
       ...definePipeline({
         id: "stale",
         name: "Stale",
-        nodes: [
-          node.agent({ id: "design", name: "Design", prompt: "Design it" }),
-          node.end({ id: "done", name: "Done" }),
-        ],
+        nodes: [node.agent({ id: "design", name: "Design", prompt: "Design it" })],
       }),
       notifyOn: ["failed"],
     };
@@ -323,7 +317,6 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
         name: "Ver",
         nodes: [
           node.agent({ id: "a", name: "A", prompt: "hi", input: z.object({ issue: z.number() }) }),
-          node.end({ id: "done", name: "Done" }),
         ],
       }),
       opts,
@@ -339,7 +332,6 @@ describe("Typed Pipeline SDK (`definePipeline`, `defineHandler`, `node.*`)", () 
             prompt: "hi",
             input: z.object({ issue: z.number(), repo: z.string() }),
           }),
-          node.end({ id: "done", name: "Done" }),
         ],
       }),
       opts,
@@ -449,7 +441,6 @@ export default definePipeline({
       allowPrev: true,
       prevTargets: ["implement"],
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `,
@@ -625,7 +616,7 @@ export default definePipeline({
         const r = await store.pipelines.getRun(started.run.runId);
         return r?.status === "completed" ? r : undefined;
       });
-      expect(completed.currentNodeId).toBe("done");
+      expect(completed.currentNodeId).toBe("watch_pr");
 
       const observed = JSON.parse(await Bun.file(observedFile).text()) as Array<{
         node: string;
@@ -674,7 +665,6 @@ export default definePipeline({
         dryRun: z.boolean().default(false),
       }),
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `,
@@ -689,7 +679,6 @@ export default definePipeline({
   enabled: false,
   nodes: [
     node.human({ id: "wait", name: "Wait" }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `,
@@ -847,7 +836,12 @@ export default definePipeline({
       expect(keyWithoutPipeline.error).toContain("requires pipelineId");
 
       // 7. get_pipeline_run shows where a run is and how it got there
+      // Approving the last node ends the flow; the run completes once it has settled
       await projectRuntime.pipelines.approveRun(firstRun.runId, { humanNote: "ship it" });
+      await waitFor(async () => {
+        const r = await store.pipelines.getRun(firstRun.runId);
+        return r?.status === "completed" ? r : undefined;
+      });
       const completed = await chat.call("list_pipeline_runs", { status: "completed" });
       expect((completed.data as Listing).runs.map((r) => r.runId)).toEqual([firstRun.runId]);
       const detail = await chat.call("get_pipeline_run", { runId: firstRun.runId });
@@ -855,7 +849,9 @@ export default definePipeline({
       expect(detail.data).toMatchObject({
         runId: firstRun.runId,
         status: "completed",
-        currentNodeId: "done",
+        currentNodeId: "approve",
+        outcome: expect.objectContaining({ kind: "completed", action: "human_approve" }),
+        cleanups: [],
         nodeOutputs: [expect.objectContaining({ nodeId: "approve", action: "human_approve" })],
         history: expect.arrayContaining([
           expect.objectContaining({ fromNodeId: "approve", action: "human_approve" }),

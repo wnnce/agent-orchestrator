@@ -33,10 +33,13 @@ import type {
   PipelineActionName,
   PipelineAgentDecision,
   PipelineActorType,
+  PipelineCleanupLogEntry,
+  PipelineCleanupStatus,
   PipelineNodeExecutorType,
   PipelineNodeOutputSummary,
   PipelineNodeRunStatus,
   PipelineNodeSnapshot,
+  PipelineRunOutcome,
   PipelineRunStatus,
   PipelineStepState,
   PipelineWorkspaceStatus,
@@ -360,6 +363,7 @@ export const pipelineRuns = pgTable(
       .$type<Record<string, PipelineNodeOutputSummary>>()
       .notNull()
       .default({}),
+    outcome: jsonb("outcome").$type<PipelineRunOutcome>(),
     createdBy: varchar("created_by", { length: 100 }).notNull().default("system"),
     stateVersion: integer("state_version").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -479,6 +483,35 @@ export const pipelineNodeLogs = pgTable(
   ],
 );
 
+export const pipelineRunCleanups = pgTable(
+  "pipeline_run_cleanups",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    runId: varchar("run_id", { length: 100 }).notNull(),
+    projectId: varchar("project_id", { length: 100 }).notNull(),
+    key: varchar("key", { length: 200 }).notNull(),
+    cleanupName: varchar("cleanup_name", { length: 100 }).notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    sequence: integer("sequence").notNull(),
+    registeredBy: varchar("registered_by", { length: 100 }).notNull(),
+    status: varchar("status", { length: 20 }).$type<PipelineCleanupStatus>().notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    logs: jsonb("logs").$type<PipelineCleanupLogEntry[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("idx_pipeline_run_cleanups_key").on(table.runId, table.key),
+    index("idx_pipeline_run_cleanups_run_seq").on(table.runId, table.sequence),
+    index("idx_pipeline_run_cleanups_pending")
+      .on(table.projectId, table.nextAttemptAt)
+      .where(sql`status = 'pending'`),
+  ],
+);
+
 export const schema = {
   sessions,
   turns,
@@ -495,6 +528,7 @@ export const schema = {
   pipelineNodeRuns,
   pipelineActionRecords,
   pipelineNodeLogs,
+  pipelineRunCleanups,
 };
 
 export type SessionRow = typeof sessions.$inferSelect;
@@ -515,3 +549,4 @@ export type PipelineRunRow = typeof pipelineRuns.$inferSelect;
 export type PipelineNodeRunRow = typeof pipelineNodeRuns.$inferSelect;
 export type PipelineActionRecordRow = typeof pipelineActionRecords.$inferSelect;
 export type PipelineNodeLogRow = typeof pipelineNodeLogs.$inferSelect;
+export type PipelineRunCleanupRow = typeof pipelineRunCleanups.$inferSelect;

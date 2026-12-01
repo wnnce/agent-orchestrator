@@ -18,12 +18,15 @@ export interface PipelineSchedulerDeps {
   readonly claim: (nodeRun: PipelineNodeRunRecord) => Promise<PipelineClaimResult>;
   /** Queues a waiting node run whose next poll is due. */
   readonly wake: (nodeRun: PipelineNodeRunRecord) => Promise<void>;
+  /** Settles the ended runs that have a cleanup retry due. */
+  readonly settleDue: (asOf: Date) => Promise<void>;
 }
 
 /**
- * Starts queued node runs and wakes waiting TS nodes when their next poll is due. It keeps no
- * state of its own beyond one timer: which nodes are queued, running or due is read from the store
- * every time, so a missed call or a restart cannot leave it out of step.
+ * Starts queued node runs, wakes waiting TS nodes when their next poll is due and settles ended
+ * runs when a cleanup retry is due. It keeps no state of its own beyond one timer: what is queued,
+ * running or due is read from the store every time, so a missed call or a restart cannot leave it
+ * out of step.
  */
 export class PipelineScheduler {
   private draining: Promise<void> | null = null;
@@ -76,13 +79,21 @@ export class PipelineScheduler {
     return this.draining;
   }
 
-  /** Wakes every waiting node whose poll is due, then re-arms the alarm for the next one. */
+  /** Wakes every waiting node whose poll is due and settles runs whose cleanup retry is due. */
   async pollDue(asOf: Date = new Date()): Promise<number> {
     if (this.stopped) return 0;
     const due = await this.deps.store.listDueNodeRuns(this.deps.projectId, asOf);
     for (const nodeRun of due) {
       if (this.stopped) break;
       await this.deps.wake(nodeRun).catch((error) => this.warn("wake", nodeRun, error));
+    }
+    if (!this.stopped) {
+      await this.deps.settleDue(asOf).catch((error) =>
+        this.deps.logger.warn("pipeline scheduler failed to settle due runs", {
+          projectId: this.deps.projectId,
+          error: (error as Error).message,
+        }),
+      );
     }
     return due.length;
   }
@@ -122,8 +133,12 @@ export class PipelineScheduler {
 
   private async armAlarm(): Promise<void> {
     if (this.stopped) return;
-    const next = await this.deps.store.getNextPollAt(this.deps.projectId);
-    const atMs = next ? Date.parse(next) : Number.NaN;
+    const [nextPoll, nextCleanup] = await Promise.all([
+      this.deps.store.getNextPollAt(this.deps.projectId),
+      this.deps.store.getNextCleanupAttemptAt(this.deps.projectId),
+    ]);
+    const times = [nextPoll, nextCleanup].flatMap((at) => (at ? [Date.parse(at)] : []));
+    const atMs = times.length > 0 ? Math.min(...times) : Number.NaN;
     if (!Number.isFinite(atMs)) {
       this.clearAlarm();
       return;

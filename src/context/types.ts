@@ -5,6 +5,7 @@ import type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../mcp/inde
 import type { NotificationMessage, NotificationOptions } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import type {
+  PipelineCleanupRecord,
   PipelineHistoryEntrySummary,
   PipelineRunRecord,
   PipelineRunStatus,
@@ -115,10 +116,11 @@ export interface PipelineRunsFilter {
   readonly limit?: number | undefined;
 }
 
-/** A run and the actions recorded on it, oldest first. */
+/** A run, the actions recorded on it (oldest first) and the cleanups registered on it. */
 export interface PipelineRunView {
   readonly run: PipelineRunRecord;
   readonly history: readonly PipelineHistoryEntrySummary[];
+  readonly cleanups: readonly PipelineCleanupRecord[];
 }
 
 export interface ProjectPipelines {

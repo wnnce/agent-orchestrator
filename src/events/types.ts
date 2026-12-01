@@ -1,5 +1,9 @@
 import type { Origin, SessionOwner } from "../domain/origin.ts";
-import type { PipelineActionName, PipelineRunStatus } from "../pipeline/types.ts";
+import type {
+  PipelineActionName,
+  PipelineRunOutcome,
+  PipelineRunStatus,
+} from "../pipeline/types.ts";
 
 /**
  * Domain events: the discrete state changes of sessions, turns, pipeline runs and task
@@ -43,6 +47,8 @@ export interface PipelineRunView {
   readonly statusSummary?: string | undefined;
   readonly externalKey?: string | undefined;
   readonly externalUrl?: string | undefined;
+  /** How the flow ended; set from `settling` on. */
+  readonly outcome?: PipelineRunOutcome | undefined;
   readonly createdBy: string;
   readonly data: Readonly<Record<string, unknown>>;
   readonly metadata: Readonly<Record<string, unknown>>;
@@ -81,6 +87,14 @@ export interface DomainEventData {
     readonly data?: Readonly<Record<string, unknown>> | undefined;
     readonly metadata?: Readonly<Record<string, unknown>> | undefined;
   };
+  /** A cleanup of an ended run gave up after its last attempt. */
+  "pipeline.cleanup.failed": {
+    readonly run: PipelineRunView;
+    readonly key: string;
+    readonly cleanupName: string;
+    readonly attempts: number;
+    readonly error: string;
+  };
   "task.execution.finished": {
     readonly taskId: string;
     readonly taskName: string;
@@ -112,6 +126,7 @@ export const DOMAIN_EVENT_TYPES = [
   "turn.finished",
   "pipeline.run.changed",
   "pipeline.node.finished",
+  "pipeline.cleanup.failed",
   "task.execution.finished",
 ] as const satisfies readonly BuiltinEventType[];
 

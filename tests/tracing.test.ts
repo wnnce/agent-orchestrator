@@ -508,7 +508,6 @@ export default definePipeline({
         return { action: "next", summary: "Checked", content: "ok" };
       },
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `,

@@ -1,9 +1,11 @@
 /**
- * Who is acting on behalf of a project: an agent session, a task execution, a pipeline node, an
- * HTTP hook delivery or a listener handling an event. Attribution, audit, notification sources,
- * artifact owners, `createdBy` labels, log fields and span attributes all follow from it.
+ * Who is acting on behalf of a project: an agent session, a task execution, a pipeline node, a
+ * pipeline run's cleanup, an HTTP hook delivery or a listener handling an event. Attribution,
+ * audit, notification sources, artifact owners, `createdBy` labels, log fields and span
+ * attributes all follow from it.
  */
-export type Origin = SessionOrigin | TaskOrigin | PipelineOrigin | HookOrigin | ListenerOrigin;
+export type Origin =
+  SessionOrigin | TaskOrigin | PipelineOrigin | PipelineCleanupOrigin | HookOrigin | ListenerOrigin;
 
 export interface SessionOrigin {
   readonly kind: "session";
@@ -27,6 +29,15 @@ export interface PipelineOrigin {
   readonly nodeRunId: string;
 }
 
+/** A cleanup a pipeline run executes once its flow has ended. */
+export interface PipelineCleanupOrigin {
+  readonly kind: "pipeline_cleanup";
+  readonly pipelineId: string;
+  readonly runId: string;
+  /** The key the cleanup was registered under. */
+  readonly key: string;
+}
+
 export interface HookOrigin {
   readonly kind: "hook";
   readonly hookId: string;
@@ -42,7 +53,14 @@ export interface ListenerOrigin {
   readonly depth: number;
 }
 
-export const ORIGIN_KINDS = ["session", "task", "pipeline", "hook", "listener"] as const;
+export const ORIGIN_KINDS = [
+  "session",
+  "task",
+  "pipeline",
+  "pipeline_cleanup",
+  "hook",
+  "listener",
+] as const;
 
 export type OriginKind = Origin["kind"];
 
@@ -63,6 +81,8 @@ export function originRef(origin: Origin): OriginRef {
       return { kind: "task", id: origin.executionId };
     case "pipeline":
       return { kind: "pipeline", id: origin.nodeRunId };
+    case "pipeline_cleanup":
+      return { kind: "pipeline_cleanup", id: `${origin.runId}:${origin.key}` };
     case "hook":
       return { kind: "hook", id: origin.deliveryId ?? origin.hookId };
     case "listener":
@@ -78,6 +98,7 @@ export function originLabel(origin: Origin): string {
     case "task":
       return `task:${origin.taskId}`;
     case "pipeline":
+    case "pipeline_cleanup":
       return `pipeline:${origin.runId}`;
     case "hook":
       return `hook:${origin.hookId}`;
@@ -100,6 +121,8 @@ export function originLogFields(origin: Origin): Record<string, string> {
         nodeId: origin.nodeId,
         nodeRunId: origin.nodeRunId,
       };
+    case "pipeline_cleanup":
+      return { pipelineId: origin.pipelineId, runId: origin.runId, cleanupKey: origin.key };
     case "hook":
       return {
         hookId: origin.hookId,
@@ -126,6 +149,12 @@ export function originSpanAttributes(origin: Origin): Record<string, string> {
         "pipeline.run_id": origin.runId,
         "pipeline.node_id": origin.nodeId,
         "pipeline.node_run_id": origin.nodeRunId,
+      };
+    case "pipeline_cleanup":
+      return {
+        "pipeline.id": origin.pipelineId,
+        "pipeline.run_id": origin.runId,
+        "pipeline.cleanup_key": origin.key,
       };
     case "hook":
       return {

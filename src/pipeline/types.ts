@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { ProjectContext } from "../context/types.ts";
-import type { PipelineOrigin } from "../domain/origin.ts";
+import type { PipelineCleanupOrigin, PipelineOrigin } from "../domain/origin.ts";
 import type { ReasoningEffort, TaskExecutionLogLevel } from "../domain/types.ts";
 
 export type PipelineInputSchema = z.ZodObject<z.ZodRawShape>;
@@ -10,33 +10,75 @@ export type InferNodeData<TInput> =
     ? Readonly<z.infer<TInput>>
     : Readonly<Record<string, never>>;
 
-export type PipelineNodeExecutorType = "agent" | "ts" | "human" | "terminal";
+export type PipelineNodeExecutorType = "agent" | "ts" | "human";
 export type PipelineNodeGate = "auto" | "manual";
 
-export type PipelineRunStatus =
-  "queued" | "running" | "waiting" | "waiting_confirmation" | "failed" | "completed" | "cancelled";
+/**
+ * A run's lifecycle: the flow statuses while its nodes work, `settling` while its cleanups run
+ * once the flow has ended, then a final status.
+ */
+export const PIPELINE_RUN_STATUSES = [
+  "queued",
+  "running",
+  "waiting",
+  "waiting_confirmation",
+  "failed",
+  "settling",
+  "completed",
+  "cancelled",
+] as const;
+export type PipelineRunStatus = (typeof PIPELINE_RUN_STATUSES)[number];
 
 export type PipelineNodeRunStatus =
   "queued" | "running" | "waiting" | "waiting_confirmation" | "completed" | "failed" | "cancelled";
 
-/** A run that has not been completed or cancelled. A failed run is still active: it can be retried. */
-export function isActivePipelineRunStatus(status: PipelineRunStatus): boolean {
-  return status !== "completed" && status !== "cancelled";
+/** The flow has not ended: nodes may still act, and people may approve, retry, finish or cancel. */
+export function isFlowOpen(status: PipelineRunStatus): boolean {
+  return status !== "settling" && status !== "completed" && status !== "cancelled";
+}
+
+/** Nothing about the run will change any more. */
+export function isFinal(status: PipelineRunStatus): boolean {
+  return status === "completed" || status === "cancelled";
 }
 
 export type PipelineWorkspaceStatus = "none" | "active" | "cleaned";
 
-export type PipelineActionName =
-  | "pipeline_next"
-  | "pipeline_prev"
-  | "pipeline_request_confirmation"
-  | "pipeline_fail"
-  | "human_approve"
-  | "human_reject"
-  | "human_retry"
-  | "human_cancel"
-  | "system_fallback"
-  | "system_loop_breaker";
+export const PIPELINE_ACTION_NAMES = [
+  "pipeline_next",
+  "pipeline_prev",
+  "pipeline_request_confirmation",
+  "pipeline_fail",
+  "pipeline_finish",
+  "human_approve",
+  "human_reject",
+  "human_retry",
+  "human_finish",
+  "human_cancel",
+  "system_fallback",
+  "system_loop_breaker",
+  "system_settled",
+] as const;
+export type PipelineActionName = (typeof PIPELINE_ACTION_NAMES)[number];
+
+export const PIPELINE_OUTCOME_KINDS = ["completed", "finished", "cancelled"] as const;
+export type PipelineOutcomeKind = (typeof PIPELINE_OUTCOME_KINDS)[number];
+
+/**
+ * How a run's flow ended: `completed` (its last node went on), `finished` (a node or a person ended
+ * it early) or `cancelled` (a person gave it up).
+ */
+export interface PipelineRunOutcome {
+  readonly kind: PipelineOutcomeKind;
+  /** The node the flow ended at. */
+  readonly nodeId: string;
+  readonly action: PipelineActionName;
+  readonly actorType: PipelineActorType;
+  readonly actorId?: string | undefined;
+  readonly summary: string;
+  readonly reason?: string | undefined;
+  readonly at: string;
+}
 
 export type PipelineActorType = "agent" | "ts" | "human" | "system";
 
@@ -50,7 +92,6 @@ export interface PipelineNodeConfig {
   readonly id: string;
   readonly name: string;
   readonly executor: PipelineNodeExecutorType;
-  readonly terminal: boolean;
   readonly description?: string | undefined;
   readonly promptPath?: string | undefined;
   readonly promptTemplate?: string | undefined;
@@ -66,6 +107,8 @@ export interface PipelineNodeConfig {
   readonly allowPrev: boolean;
   readonly prevTargets: readonly string[];
   readonly maxLoops: number;
+  /** Whether the node may end the run with `finish`. */
+  readonly allowFinish: boolean;
   readonly timeoutMs?: number | undefined;
 }
 
@@ -76,6 +119,8 @@ export interface PipelineDefinition {
   readonly description?: string | undefined;
   readonly enabled: boolean;
   readonly nodes: readonly PipelineNodeConfig[];
+  /** The cleanups code nodes may register, by name. */
+  readonly cleanups: Readonly<Record<string, PipelineCleanupSpec>>;
   readonly filePath: string;
   readonly topologyHash: string;
 }
@@ -90,11 +135,11 @@ export interface PipelineNodeSnapshot {
   readonly id: string;
   readonly name: string;
   readonly executor: PipelineNodeExecutorType;
-  readonly terminal: boolean;
   readonly gate: PipelineNodeGate;
   readonly allowPrev: boolean;
   readonly prevTargets: readonly string[];
   readonly maxLoops: number;
+  readonly allowFinish: boolean;
 }
 
 export interface PipelineRevisionRecord {
@@ -139,6 +184,8 @@ export interface PipelineRunRecord {
   readonly statusSummary?: string | undefined;
   readonly activeNodeRunId?: string | undefined;
   readonly latestNodeOutputs: Record<string, PipelineNodeOutputSummary>;
+  /** Set when the flow ends; absent while it is open. */
+  readonly outcome?: PipelineRunOutcome | undefined;
   readonly createdBy: string;
   /** Incremented by every state transition; transitions commit only against the version they read. */
   readonly stateVersion: number;
@@ -168,8 +215,13 @@ export interface PipelineStepState {
   readonly waits?: Record<string, PipelineWaitStateEntry> | undefined;
 }
 
+/** The flow actions a node takes: an agent through its tools, a code node through its result. */
 export type PipelineFlowActionName =
-  "pipeline_next" | "pipeline_prev" | "pipeline_request_confirmation" | "pipeline_fail";
+  | "pipeline_next"
+  | "pipeline_prev"
+  | "pipeline_request_confirmation"
+  | "pipeline_fail"
+  | "pipeline_finish";
 
 /** A flow action an agent called during a turn; it takes effect when that turn finishes. */
 export interface PipelineAgentDecision {
@@ -306,6 +358,7 @@ export type PipelineRunStatePatch = Partial<
     | "statusSummary"
     | "activeNodeRunId"
     | "latestNodeOutputs"
+    | "outcome"
     | "finishedAt"
   >
 > & {
@@ -464,6 +517,14 @@ export type PipelineTsResult =
       readonly summary?: string | undefined;
       readonly data?: Record<string, unknown> | undefined;
       readonly metadata?: Record<string, unknown> | undefined;
+    }
+  | {
+      /** Ends the run here: there is no point in going on. Needs the node's `allowFinish`. */
+      readonly action: "finish";
+      readonly summary: string;
+      readonly reason?: string | undefined;
+      readonly content?: string | undefined;
+      readonly metadata?: Record<string, unknown> | undefined;
     };
 
 /**
@@ -505,6 +566,20 @@ export interface NodeContext<TData = Readonly<Record<string, unknown>>> extends 
     check: () => Promise<T | false> | T | false,
   ): Promise<T>;
 
+  /**
+   * Registers a cleanup to run once the flow ends (completed, finished or cancelled), last
+   * registered first. `cleanup` must be one of the pipeline's `cleanups`. Registering the same key
+   * again (by default the cleanup's name) replaces its data and keeps its place.
+   */
+  defer<TInput extends PipelineInputSchema | undefined>(
+    cleanup: PipelineCleanupSpec<TInput>,
+    data: InferNodeData<TInput>,
+    options?: { readonly key?: string | undefined },
+  ): Promise<void>;
+
+  /** Withdraws a registered cleanup, e.g. after the resource was released another way. */
+  undefer(key: string): Promise<void>;
+
   /** What happened in this run so far. Reads only. */
   readonly history: {
     /** Global pipeline overview, upstream handoff and latest node summaries. */
@@ -524,6 +599,91 @@ export interface NodeContext<TData = Readonly<Record<string, unknown>>> extends 
 export type PipelineTsHandler<TData = Readonly<Record<string, unknown>>> = (
   ctx: NodeContext<TData>,
 ) => Promise<PipelineTsResult> | PipelineTsResult;
+
+// =====================================================================
+// Cleanups (`defineCleanup`, `ctx.defer`)
+// =====================================================================
+
+/** A named function a run executes once its flow ends; see `defineCleanup`. */
+export interface PipelineCleanupSpec<
+  TInput extends PipelineInputSchema | undefined = PipelineInputSchema | undefined,
+> {
+  readonly __brand: "PipelineCleanupSpec";
+  readonly input?: TInput;
+  /** Per attempt. */
+  readonly timeoutMs: number;
+  /** Attempts before the cleanup is marked failed. */
+  readonly maxAttempts: number;
+  readonly run: (ctx: CleanupContext, data: InferNodeData<TInput>) => Promise<void> | void;
+}
+
+/** What a cleanup receives: the project context acting for it, and how the run ended. */
+export interface CleanupContext extends ProjectContext {
+  readonly origin: PipelineCleanupOrigin;
+  readonly run: {
+    readonly id: string;
+    readonly pipelineId: string;
+    readonly title: string;
+    readonly externalKey?: string | undefined;
+    readonly metadata: Readonly<Record<string, unknown>>;
+  };
+  readonly outcome: PipelineRunOutcome;
+  /** The run's workspace; it is removed only after every cleanup has run. */
+  readonly workspace?: string | undefined;
+  readonly key: string;
+  readonly attempt: number;
+}
+
+export type PipelineCleanupStatus = "pending" | "done" | "failed";
+
+export interface PipelineCleanupRecord {
+  readonly id?: number | undefined;
+  readonly runId: string;
+  readonly projectId: string;
+  readonly key: string;
+  readonly cleanupName: string;
+  readonly data: Record<string, unknown>;
+  /** Order of first registration; cleanups run last registered first. */
+  readonly sequence: number;
+  /** The node run that registered (or last re-registered) it. */
+  readonly registeredBy: string;
+  readonly status: PipelineCleanupStatus;
+  readonly attempts: number;
+  readonly nextAttemptAt?: string | undefined;
+  readonly lastError?: string | undefined;
+  /** Logs of the latest attempt. */
+  readonly logs: readonly PipelineCleanupLogEntry[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly finishedAt?: string | undefined;
+}
+
+export interface PipelineCleanupLogEntry {
+  readonly level: TaskExecutionLogLevel;
+  readonly message: string;
+  readonly fields?: Record<string, unknown> | undefined;
+  readonly createdAt: string;
+}
+
+export interface NewPipelineCleanup {
+  readonly runId: string;
+  readonly projectId: string;
+  readonly key: string;
+  readonly cleanupName: string;
+  readonly data: Record<string, unknown>;
+  readonly registeredBy: string;
+}
+
+export type PipelineCleanupPatch = Partial<
+  Pick<
+    PipelineCleanupRecord,
+    "status" | "attempts" | "nextAttemptAt" | "lastError" | "logs" | "finishedAt"
+  >
+> & {
+  readonly clearNextAttemptAt?: boolean | undefined;
+  readonly clearLastError?: boolean | undefined;
+  readonly clearFinishedAt?: boolean | undefined;
+};
 
 // =====================================================================
 // Start / Human Operation Inputs & SSE Stream Events

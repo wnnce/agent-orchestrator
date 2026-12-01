@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PipelineRunRecord } from "../../pipeline/types.ts";
+import { PIPELINE_RUN_STATUSES, type PipelineRunRecord } from "../../pipeline/types.ts";
 import { defineTool, type ToolSite } from "../types.ts";
 
 const nonEmptyText = z.string().trim().min(1);
@@ -42,18 +42,7 @@ export const dispatchPipelineRunParams = z.object({
 
 export const listPipelineRunsParams = z.object({
   pipelineId: nonEmptyText.optional().describe("Only runs of this pipeline"),
-  status: z
-    .enum([
-      "queued",
-      "running",
-      "waiting",
-      "waiting_confirmation",
-      "failed",
-      "completed",
-      "cancelled",
-    ])
-    .optional()
-    .describe("Only runs in this status"),
+  status: z.enum(PIPELINE_RUN_STATUSES).optional().describe("Only runs in this status"),
   externalKey: nonEmptyText
     .optional()
     .describe("The run started with this externalKey; requires pipelineId"),
@@ -82,6 +71,7 @@ function runSummary(run: PipelineRunRecord) {
     ...(run.statusSummary !== undefined ? { statusSummary: run.statusSummary } : {}),
     ...(run.externalKey !== undefined ? { externalKey: run.externalKey } : {}),
     ...(run.externalUrl !== undefined ? { externalUrl: run.externalUrl } : {}),
+    ...(run.outcome !== undefined ? { outcome: run.outcome } : {}),
     createdAt: run.createdAt,
     updatedAt: run.updatedAt,
     ...(run.finishedAt !== undefined ? { finishedAt: run.finishedAt } : {}),
@@ -112,7 +102,7 @@ export const listProjectPipelinesTool = defineTool({
           id: n.id,
           name: n.name,
           executor: n.executor,
-          terminal: n.terminal,
+          allowFinish: n.allowFinish,
         })),
         ...(p.entryInputSchema !== undefined ? { entryInputSchema: p.entryInputSchema } : {}),
       })),
@@ -171,16 +161,23 @@ export const listPipelineRunsTool = defineTool({
 
 export const getPipelineRunTool = defineTool({
   name: "get_pipeline_run",
-  description: `Read one pipeline run of the current project: its status, each node's latest output summary, rework loop counts, and its latest ${RUN_HISTORY_LIMIT} recorded actions (who moved it, where, and why).`,
+  description: `Read one pipeline run of the current project: its status and outcome, each node's latest output summary, rework loop counts, its cleanups, and its latest ${RUN_HISTORY_LIMIT} recorded actions (who moved it, where, and why).`,
   input: getPipelineRunParams,
   when: outsidePipelines,
   async run(input, ctx) {
-    const { run, history } = await ctx.pipelines.get(input.runId);
+    const { run, history, cleanups } = await ctx.pipelines.get(input.runId);
     return {
       ...runSummary(run),
       ...(run.branchName !== undefined ? { branchName: run.branchName } : {}),
       loopCounts: run.loopCounts,
       nodeOutputs: Object.values(run.latestNodeOutputs),
+      cleanups: cleanups.map((c) => ({
+        key: c.key,
+        cleanupName: c.cleanupName,
+        status: c.status,
+        attempts: c.attempts,
+        ...(c.lastError !== undefined ? { lastError: c.lastError } : {}),
+      })),
       historyCount: history.length,
       history: history.slice(-RUN_HISTORY_LIMIT),
     };

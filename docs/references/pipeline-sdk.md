@@ -13,7 +13,13 @@ Every `.ts` module in `pipelines/` (excluding `*.test.ts`, `*.spec.ts`, `*.d.ts`
 Import the authoring primitives from `src/pipeline/index.ts`:
 
 ```ts
-import { definePipeline, defineHandler, node, z } from "../../../src/pipeline/index.ts";
+import {
+  definePipeline,
+  defineHandler,
+  defineCleanup,
+  node,
+  z,
+} from "../../../src/pipeline/index.ts";
 ```
 
 | Export                           | Purpose                                                                                                                                                                                                      |
@@ -23,7 +29,7 @@ import { definePipeline, defineHandler, node, z } from "../../../src/pipeline/in
 | `node.agent(config)`             | AI Agent stage backed by a dedicated session and prompt template.                                                                                                                                            |
 | `node.code(config)`              | Deterministic TypeScript stage supporting durable `ctx.step` and zero-token `ctx.waitUntil`.                                                                                                                 |
 | `node.human(config)`             | Human review/approval gate (`waiting_confirmation`).                                                                                                                                                         |
-| `node.end(config)`               | Terminal stage (must be the final node in `nodes`).                                                                                                                                                          |
+| `defineCleanup(spec)`            | Declares a cleanup a run executes once its flow ends; code nodes register it with `ctx.defer` (see §11).                                                                                                     |
 
 ## 2. Node Data Contract (`data`) vs Free-Form `metadata`
 
@@ -34,7 +40,7 @@ Pipelines enforce an explicit, zero-workaround separation between **typed stage 
   - If a node does **not** declare `input`, its runtime `data` is unconditionally `{}` (and TypeScript infers `ctx.data` as `Readonly<Record<string, never>>`).
   - If a node **does** declare `input`, the engine validates incoming `data` with Zod before entering the node (applying any `.default(...)` values) and rejects malformed payloads with field-level errors.
 - **`metadata` is always free-form**:
-  - Any `startRun`, `pipeline_next`, `pipeline_prev`, `pipeline_request_confirmation`, `pipeline_fail`, `approveRun`, `rejectRun`, or `node.code` return value can attach arbitrary JSON in `metadata?: Record<string, unknown>`.
+  - Any `startRun`, `pipeline_next`, `pipeline_prev`, `pipeline_request_confirmation`, `pipeline_fail`, `pipeline_finish`, `approveRun`, `rejectRun`, or `node.code` return value can attach arbitrary JSON in `metadata?: Record<string, unknown>`.
   - `metadata` is never restricted by node schemas and merges run-level metadata with upstream handoff metadata (`{ ...run.metadata, ...upstream.metadata }`).
 
 ## 3. Native Dynamic `pipeline_next` Tool Schema
@@ -42,7 +48,7 @@ Pipelines enforce an explicit, zero-workaround separation between **typed stage 
 When an Agent runs at node $N$, the orchestrator inspects node $N+1$ and generates a **session-specific Zod/JSON Schema** for that session's `pipeline_next` tool across all runtimes (Codex, Claude, Pi, ACP):
 
 - **If node $N+1$ declares `input`**: `pipeline_next` natively exposes `data` as a **required** parameter with node $N+1$'s exact JSON Schema (types, required keys, descriptions, defaults). The LLM cannot advance without supplying valid structured fields.
-- **If node $N+1$ does NOT declare `input` (or is `node.end`)**: `pipeline_next` omits `data` completely (`{ summary, content, artifacts?, metadata? }`).
+- **If node $N+1$ does NOT declare `input` (or node $N$ is the last node)**: `pipeline_next` omits `data` completely (`{ summary, content, artifacts?, metadata? }`). On the last node, `pipeline_next` completes the run.
 - **Fallback**: if the next node cannot be resolved (e.g. the pipeline definition was deleted or renamed), `pipeline_next` keeps its generic schema where `data` is an optional JSON object; the engine still validates or drops `data` to `{}` before committing any transition.
 
 No prompt-injection hacks or parsing workarounds are needed.
@@ -153,6 +159,7 @@ node.code({
 | `ctx.run` (`id`, `pipelineId`, `branchName`), `ctx.node` (`id`, `runId`, `attempt`)  | Where the handler runs                                                                                                |
 | `ctx.workspace`                                                                      | The run's Git worktree                                                                                                |
 | `ctx.step(key, fn)`, `ctx.waitUntil(key, options, check)`                            | Durable steps and zero-token waits                                                                                    |
+| `ctx.defer(cleanup, data, { key? })`, `ctx.undefer(key)`                             | Register or withdraw a cleanup that runs once the run ends (§11)                                                      |
 | `ctx.history.context()`, `ctx.history.list(filter)`, `ctx.history.get(query)`        | Read the run's overview and recorded actions                                                                          |
 | `ctx.project` (`id`, `dir`, `env`, `vars`), `ctx.logger`, `ctx.signal`               | Project configuration, a logger whose lines are kept with the node run, cancellation                                  |
 | `ctx.notify`, `ctx.artifacts.create`, `ctx.mcp.call` / `ctx.mcp.list`                | Notifications, artifacts and MCP tools, attributed to this node run                                                   |
@@ -212,13 +219,11 @@ export default definePipeline({
       allowPrev: true,
       prevTargets: ["implement"],
     }),
-    node.end({
-      id: "done",
-      name: "Done",
-    }),
   ],
 });
 ```
+
+The run completes when the last node goes on (here: when a person approves `approve`). There is no end node.
 
 ## 8. Live Contract vs Topology Versioning
 
@@ -235,4 +240,78 @@ Four built-in tools are offered to conversation and task sessions (and intention
 - **`list_project_pipelines({ includeDisabled? })`**: Lists pipelines configured for the current project along with their stages and `entryInputSchema` (JSON Schema of `nodes[0].input`).
 - **`dispatch_pipeline_run({ pipelineId, title, description?, externalKey?, externalUrl?, data?, metadata? })`**: Starts a new run (idempotent on `externalKey`), validates `data` against `nodes[0].input`, and records `createdBy` as `session:<sessionId>` (the session that called the tool).
 - **`list_pipeline_runs({ pipelineId?, status?, externalKey?, limit? })`**: Lists the project's runs, newest first (10 by default, at most 50), with status, current node and status summary. `externalKey` finds the run started with that key and requires `pipelineId`.
-- **`get_pipeline_run({ runId })`**: Reads one run of the project: status and status summary (the open question while `waiting_confirmation`), each node's latest output summary, rework loop counts, and the latest 20 recorded actions. A run of another project is reported as not found.
+- **`get_pipeline_run({ runId })`**: Reads one run of the project: status and status summary (the open question while `waiting_confirmation`), its outcome once it has ended, each node's latest output summary, rework loop counts, its cleanups, and the latest 20 recorded actions. A run of another project is reported as not found.
+
+## 10. Ending a Run (`finish`) and the Run Lifecycle
+
+A node has five exits:
+
+| Action                 | Meaning                                                              |
+| ---------------------- | -------------------------------------------------------------------- |
+| `next`                 | Hand over to the next node; on the last node it completes the run    |
+| `prev`                 | Send the work back upstream for rework                               |
+| `request_confirmation` | Pause and ask a person                                               |
+| `fail`                 | Stop on an error; a person can retry the node                        |
+| `finish`               | End the whole run here: it has reached its conclusion, nothing to do |
+
+`finish` skips the remaining nodes and ignores a manual gate (there is nothing downstream for it to protect):
+
+```ts
+// node.code
+return { action: "finish", summary: "Not a bug, nothing to triage", reason: "issueType=Story" };
+```
+
+An agent node ends a run with the `pipeline_finish({ summary, reason, content?, metadata? })` tool. Whether a node may finish is part of its topology (`allowFinish`, hashed into `topologyHash`): code nodes may by default, agent nodes only with `allowFinish: true`. A person can finish a run too (`POST /pipeline-runs/:runId/finish`, or **Finish** in the Web Studio), which, unlike cancelling, records that the run reached its conclusion.
+
+Every way a run ends goes through the same path. The flow ends, the run records its **outcome** (`run.outcome`: `kind` `completed` | `finished` | `cancelled`, the node it ended at, who ended it and why) and enters `settling`. Settling runs the run's cleanups (§11) and removes its workspace, then the run takes its final status: `completed` (for `completed` and `finished` outcomes) or `cancelled`. Settling is durable: a restart resumes it. A `failed` run is still in flow (it can be retried), so it does not settle until a person retries, finishes or cancels it.
+
+```text
+queued → running ⇄ waiting ⇄ waiting_confirmation ⇄ failed ──(next on last node | finish | cancel)──▶ settling ──▶ completed | cancelled
+```
+
+`currentNodeId` stays at the node the flow ended at. Listeners see `pipeline.run.changed` for `settling` and again for the final status; `completed` means the cleanups have run too.
+
+## 11. Cleanups (`defineCleanup`, `ctx.defer`)
+
+A code node that acquires something (a preview environment, a lock, a temporary branch) registers its release with `ctx.defer`. The release then runs once the run's flow ends, whatever the outcome: the last node going on, a node or person finishing it, or a person cancelling it.
+
+```ts
+const releasePreview = defineCleanup({
+  input: z.object({ envId: z.string() }),
+  timeoutMs: 60_000, // per attempt (default 60s)
+  maxAttempts: 3, // default 3
+  async run(ctx, data) {
+    // ctx.outcome says how the run ended; ctx.workspace is still there
+    await deletePreviewEnv(data.envId);
+  },
+});
+
+export default definePipeline({
+  id: "preview",
+  name: "Preview",
+  cleanups: { releasePreview }, // the names cleanups are stored and found by
+  nodes: [
+    node.code({
+      id: "deploy",
+      name: "Deploy",
+      async run(ctx) {
+        const env = await ctx.step("create", () => createPreviewEnv());
+        await ctx.defer(releasePreview, { envId: env.id });
+        return { action: "next", summary: `Preview ${env.id}`, content: env.url };
+      },
+    }),
+    // ...
+  ],
+});
+```
+
+- `ctx.defer(cleanup, data, { key? })` stores the cleanup's name and its validated `data` with the run; `cleanup` must be listed in `definePipeline({ cleanups })`. The key defaults to the cleanup's name; pass a key to register one cleanup several times (e.g. `preview:${envId}`). Registering a key again replaces its data and keeps its place, so a retried or reworked node can register safely.
+- `ctx.undefer(key)` withdraws a registration, e.g. when a later node released the resource itself.
+- Cleanups run **last registered first**, each at least once: a restart while one runs repeats it, so make them idempotent.
+- A failed attempt is retried after 30s, then twice as long each time (up to 30min), until `maxAttempts`. A cleanup that gives up is marked `failed` and publishes `pipeline.cleanup.failed`; the others still run and the run still takes its final status. `POST /pipeline-runs/:runId/cleanups/retry` (or **Retry failed** in the Web Studio) runs the failed ones again.
+- A cleanup's `ctx` is the project context acting as `pipeline_cleanup` (attributed to the run: sessions or runs it starts are created by `pipeline:<runId>`), plus `run`, `outcome`, `workspace`, `key` and `attempt`. The logs of its latest attempt are kept with it.
+- `GET /pipeline-runs/:runId` and `get_pipeline_run` list a run's cleanups with their status, attempts and last error.
+
+## 12. Migrating from `node.end`
+
+Pipelines no longer end with a terminal node. Delete the trailing `node.end(...)`: the node before it becomes the last node, and its `next` (or its approval) completes the run. A node that ended a run by failing or by waiting for someone to cancel it can now `finish` it instead.

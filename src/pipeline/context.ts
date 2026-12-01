@@ -185,12 +185,13 @@ export async function buildAgentNodePrompt(params: {
           id: node.id,
           name: node.name,
           executor: node.executor,
-          terminal: node.terminal,
           gate: node.gate,
           allowPrev: node.allowPrev,
           prevTargets: node.prevTargets,
           maxLoops: node.maxLoops,
+          allowFinish: node.allowFinish,
         };
+  const isLast = boundIndex >= 0 ? boundIndex === nodes.length - 1 : nextNode === undefined;
   const upstream = nodeRun.triggeredByRecordId
     ? await store.getActionRecord(nodeRun.triggeredByRecordId)
     : null;
@@ -212,7 +213,7 @@ export async function buildAgentNodePrompt(params: {
     overviewSection(run, nodeRun, bound, nodeMetadata),
     ...(upstream ? [upstreamSection(upstream)] : []),
     ...summariesSection(run, nodes),
-    completionSection(bound, nextNode),
+    completionSection(bound, nextNode, isLast),
   ].join("\n\n---\n\n");
 }
 
@@ -292,10 +293,13 @@ function summariesSection(
 function completionSection(
   node: PipelineNodeSnapshot,
   nextNode: PipelineNodeConfig | undefined,
+  isLast: boolean,
 ): string {
-  const nextHint = nextNode?.inputSchema
-    ? `- \`pipeline_next({ summary, content, data, artifacts?, metadata? })\` to proceed (populate \`data\` per the tool's required schema for \`${nextNode.id}\`).`
-    : "- `pipeline_next({ summary, content, artifacts?, metadata? })` to proceed.";
+  const nextHint = isLast
+    ? `- \`pipeline_next({ summary, content, artifacts?, metadata? })\` to complete: this is the last node, so it ends the run${node.gate === "manual" ? " once a human approves" : ""}.`
+    : nextNode?.inputSchema
+      ? `- \`pipeline_next({ summary, content, data, artifacts?, metadata? })\` to proceed (populate \`data\` per the tool's required schema for \`${nextNode.id}\`).`
+      : "- `pipeline_next({ summary, content, artifacts?, metadata? })` to proceed.";
   const prevHint = node.allowPrev
     ? `- \`pipeline_prev({ reason, feedback${node.prevTargets.length > 1 ? `, targetNodeId: one of [${node.prevTargets.join(", ")}]` : ""}, data?, metadata? })\` to reject back upstream.`
     : "- `pipeline_prev` is disabled on this node.";
@@ -304,12 +308,27 @@ function completionSection(
     "When you finish this node, you MUST invoke exactly one flow action with explicit context:",
     nextHint,
     prevHint,
+    ...(node.allowFinish
+      ? [
+          "- `pipeline_finish({ summary, reason, content?, metadata? })` to end the whole run now, when it has reached its conclusion here and there is no point in going on.",
+        ]
+      : []),
     "- `pipeline_request_confirmation({ summary, question, options?, content?, metadata? })` to pause and ask a human.",
     "- `pipeline_fail({ reason, summary?, metadata? })` if blocked by an unrecoverable error.",
   ].join("\n");
 }
 
-export const MISSING_ACTION_REMINDER = [
-  "[System Reminder] Your previous turn finished without calling a pipeline flow action.",
-  "Please invoke exactly one of: `pipeline_next`, `pipeline_prev`, `pipeline_request_confirmation`, or `pipeline_fail` with explicit context.",
-].join("\n");
+/** Sent once when an agent's turn ends without a flow action. */
+export function missingActionReminder(node: PipelineNodeSnapshot): string {
+  const actions = [
+    "pipeline_next",
+    ...(node.allowPrev ? ["pipeline_prev"] : []),
+    ...(node.allowFinish ? ["pipeline_finish"] : []),
+    "pipeline_request_confirmation",
+    "pipeline_fail",
+  ].map((name) => `\`${name}\``);
+  return [
+    "[System Reminder] Your previous turn finished without calling a pipeline flow action.",
+    `Please invoke exactly one of: ${actions.join(", ")} with explicit context.`,
+  ].join("\n");
+}

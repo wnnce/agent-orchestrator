@@ -1,5 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  PIPELINE_ACTION_NAMES,
+  PIPELINE_OUTCOME_KINDS,
+  PIPELINE_RUN_STATUSES,
+} from "../../pipeline/types.ts";
+import {
   badRequestResponse,
   conflictResponse,
   jsonBody,
@@ -8,15 +13,7 @@ import {
   projectIdParamSchema,
 } from "./common.ts";
 
-export const pipelineRunStatusSchema = z.enum([
-  "queued",
-  "running",
-  "waiting",
-  "waiting_confirmation",
-  "completed",
-  "failed",
-  "cancelled",
-]);
+export const pipelineRunStatusSchema = z.enum(PIPELINE_RUN_STATUSES);
 
 export const pipelineNodeRunStatusSchema = z.enum([
   "queued",
@@ -28,21 +25,10 @@ export const pipelineNodeRunStatusSchema = z.enum([
   "cancelled",
 ]);
 
-export const pipelineExecutorTypeSchema = z.enum(["agent", "ts", "human", "terminal"]);
+export const pipelineExecutorTypeSchema = z.enum(["agent", "ts", "human"]);
 export const pipelineGateModeSchema = z.enum(["auto", "manual"]);
 export const pipelineWorkspaceStatusSchema = z.enum(["none", "active", "cleaned"]);
-export const pipelineActionNameSchema = z.enum([
-  "pipeline_next",
-  "pipeline_prev",
-  "pipeline_request_confirmation",
-  "pipeline_fail",
-  "human_approve",
-  "human_reject",
-  "human_retry",
-  "human_cancel",
-  "system_fallback",
-  "system_loop_breaker",
-]);
+export const pipelineActionNameSchema = z.enum(PIPELINE_ACTION_NAMES);
 export const pipelineActorTypeSchema = z.enum(["agent", "ts", "human", "system"]);
 export const pipelineLogLevelSchema = z.enum(["debug", "info", "warn", "error"]);
 
@@ -51,11 +37,11 @@ export const pipelineNodeSnapshotSchema = z
     id: z.string(),
     name: z.string(),
     executor: pipelineExecutorTypeSchema,
-    terminal: z.boolean(),
     gate: pipelineGateModeSchema,
     allowPrev: z.boolean(),
     prevTargets: z.array(z.string()).readonly(),
     maxLoops: z.number().int(),
+    allowFinish: z.boolean(),
   })
   .openapi("PipelineNodeSnapshot");
 
@@ -103,6 +89,19 @@ const pipelineNodeOutputSummarySchema = z.object({
   createdAt: z.string(),
 });
 
+export const pipelineRunOutcomeSchema = z
+  .object({
+    kind: z.enum(PIPELINE_OUTCOME_KINDS),
+    nodeId: z.string(),
+    action: pipelineActionNameSchema,
+    actorType: pipelineActorTypeSchema,
+    actorId: z.string().optional(),
+    summary: z.string(),
+    reason: z.string().optional(),
+    at: z.string(),
+  })
+  .openapi("PipelineRunOutcome");
+
 export const pipelineRunRecordSchema = z
   .object({
     id: z.number().int().optional(),
@@ -124,6 +123,7 @@ export const pipelineRunRecordSchema = z
     workspaceStatus: pipelineWorkspaceStatusSchema,
     loopCounts: z.record(z.string(), z.number().int()),
     latestNodeOutputs: z.record(z.string(), pipelineNodeOutputSummarySchema),
+    outcome: pipelineRunOutcomeSchema.optional(),
     statusSummary: z.string().optional(),
     createdBy: z.string(),
     stateVersion: z.number().int(),
@@ -226,6 +226,36 @@ export const pipelineNodeLogRecordSchema = z
     createdAt: z.string(),
   })
   .openapi("PipelineNodeLogRecord");
+
+export const pipelineCleanupRecordSchema = z
+  .object({
+    id: z.number().int().optional(),
+    runId: z.string(),
+    projectId: z.string(),
+    key: z.string(),
+    cleanupName: z.string(),
+    data: z.record(z.string(), z.unknown()),
+    sequence: z.number().int(),
+    registeredBy: z.string(),
+    status: z.enum(["pending", "done", "failed"]),
+    attempts: z.number().int(),
+    nextAttemptAt: z.string().optional(),
+    lastError: z.string().optional(),
+    logs: z
+      .array(
+        z.object({
+          level: pipelineLogLevelSchema,
+          message: z.string(),
+          fields: z.record(z.string(), z.unknown()).optional(),
+          createdAt: z.string(),
+        }),
+      )
+      .readonly(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    finishedAt: z.string().optional(),
+  })
+  .openapi("PipelineCleanupRecord");
 
 const projectPipelineParamsSchema = projectIdParamSchema.extend({
   pipelineId: z
@@ -349,7 +379,7 @@ export const pipelineEventsStreamRoute = createRoute({
   responses: {
     200: {
       description:
-        "Server-Sent Events stream of `pipeline.run.changed` and `pipeline.node.finished` domain events",
+        "Server-Sent Events stream of `pipeline.run.changed`, `pipeline.node.finished` and `pipeline.cleanup.failed` domain events",
       content: {
         "text/event-stream": {
           schema: z.string().openapi({
@@ -376,6 +406,7 @@ export const getPipelineRunDetailRoute = createRoute({
         run: pipelineRunRecordSchema,
         revision: pipelineRevisionRecordSchema.nullable(),
         nodeRuns: z.array(pipelineNodeRunRecordSchema),
+        cleanups: z.array(pipelineCleanupRecordSchema),
         actionCount: z.number().int(),
       }),
       "Pipeline run detail",
@@ -486,11 +517,53 @@ export const retryPipelineRunRoute = createRoute({
   },
 });
 
+export const finishPipelineRunRoute = createRoute({
+  method: "post",
+  path: "/pipeline-runs/{runId}/finish",
+  tags: ["Pipelines"],
+  summary: "End a pipeline run that has reached its conclusion; it then runs its cleanups",
+  request: {
+    params: runIdParamSchema,
+    body: jsonBody(
+      z.object({
+        summary: z.string().trim().min(1, "summary is required"),
+        reason: z.string().optional(),
+        actorId: z.string().optional(),
+      }),
+    ),
+  },
+  responses: {
+    200: jsonContent(z.object({ run: pipelineRunRecordSchema }), "Settling pipeline run"),
+    400: badRequestResponse,
+    404: notFoundResponse,
+    409: conflictResponse,
+  },
+});
+
+export const retryPipelineCleanupsRoute = createRoute({
+  method: "post",
+  path: "/pipeline-runs/{runId}/cleanups/retry",
+  tags: ["Pipelines"],
+  summary: "Run the failed cleanups of an ended pipeline run again",
+  request: {
+    params: runIdParamSchema,
+  },
+  responses: {
+    200: jsonContent(
+      z.object({ retried: z.number().int(), run: pipelineRunRecordSchema }),
+      "How many cleanups were retried",
+    ),
+    400: badRequestResponse,
+    404: notFoundResponse,
+    409: conflictResponse,
+  },
+});
+
 export const cancelPipelineRunRoute = createRoute({
   method: "post",
   path: "/pipeline-runs/{runId}/cancel",
   tags: ["Pipelines"],
-  summary: "Cancel an active pipeline run and clean up its shared workspace",
+  summary: "Give up a pipeline run; it then runs its cleanups and removes its workspace",
   request: {
     params: runIdParamSchema,
     body: jsonBody(
@@ -501,7 +574,7 @@ export const cancelPipelineRunRoute = createRoute({
     ),
   },
   responses: {
-    200: jsonContent(z.object({ run: pipelineRunRecordSchema }), "Cancelled pipeline run"),
+    200: jsonContent(z.object({ run: pipelineRunRecordSchema }), "Settling pipeline run"),
     400: badRequestResponse,
     404: notFoundResponse,
     409: conflictResponse,

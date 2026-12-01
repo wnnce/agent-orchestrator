@@ -248,10 +248,6 @@ export default definePipeline({
       allowPrev: true,
       prevTargets: ["design"],
     }),
-    node.end({
-      id: "done",
-      name: "Done",
-    }),
   ],
 });
 `,
@@ -267,11 +263,12 @@ export default definePipeline({
     expect(defs).toHaveLength(1);
     const def = defs[0]!;
     expect(def.id).toBe("feature-delivery");
-    expect(def.nodes).toHaveLength(3);
+    expect(def.nodes).toHaveLength(2);
     expect(def.nodes[0]?.promptTemplate).toContain("{{vars.team}}");
     expect(def.nodes[1]?.prevTargets).toEqual(["design"]);
     expect(typeof def.nodes[1]?.handler).toBe("function");
-    expect(def.nodes[2]?.terminal).toBe(true);
+    // An agent may end the run only when allowed to; a code node's result is its author's call
+    expect(def.nodes.map((n) => n.allowFinish)).toEqual([false, true]);
 
     // Prompts, handlers and concurrency are read live, so changing them keeps the revision
     const hashBefore = def.topologyHash;
@@ -285,6 +282,10 @@ export default definePipeline({
     expect(computeTopologyHash(toNodesSnapshot(gateChange))).not.toBe(hashBefore);
     const loopChange = def.nodes.map((n) => (n.id === "ci" ? { ...n, maxLoops: 9 } : n));
     expect(computeTopologyHash(toNodesSnapshot(loopChange))).not.toBe(hashBefore);
+    const finishChange = def.nodes.map((n) =>
+      n.id === "design" ? { ...n, allowFinish: true } : n,
+    );
+    expect(computeTopologyHash(toNodesSnapshot(finishChange))).not.toBe(hashBefore);
 
     // Missing project var still loads (non-fatal static warning)
     const missingVarDefs = await loadProjectPipelines({
@@ -296,7 +297,7 @@ export default definePipeline({
     expect(missingVarDefs).toHaveLength(1);
   });
 
-  it("rejects invalid pipeline definitions (bad prevTargets, non-final terminal, path traversal) while allowing any valid identifier as pipelineId", async () => {
+  it("rejects invalid pipeline definitions (bad prevTargets, no nodes, bad cleanups, path traversal) while allowing any valid identifier as pipelineId", async () => {
     const projectDir = await makeTempDir("ao-pipe-invalid-");
     await mkdir(path.join(projectDir, "pipelines", "prompts"), { recursive: true });
     await writeFile(path.join(projectDir, "pipelines", "prompts", "a.md"), "hello", "utf8");
@@ -310,7 +311,6 @@ export default definePipeline({
   name: "Runs Named Pipeline",
   nodes: [
     node.agent({ id: "a", name: "A", prompt: "./prompts/a.md" }),
-    node.end({ id: "b", name: "B" }),
   ],
 });
 `,
@@ -325,23 +325,29 @@ export default definePipeline({
   name: "Bad Prev",
   nodes: [
     node.agent({ id: "a", name: "A", prompt: "./prompts/a.md", allowPrev: true, prevTargets: ["b"] }),
-    node.end({ id: "b", name: "B" }),
   ],
 });
 `,
       "utf8",
     );
 
-    const badTerminalPath = path.join(projectDir, "pipelines", "bad-terminal.ts");
+    const emptyPath = path.join(projectDir, "pipelines", "empty.ts");
     await writeFile(
-      badTerminalPath,
+      emptyPath,
+      `import { definePipeline } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({ name: "Empty", nodes: [] });
+`,
+      "utf8",
+    );
+
+    const badCleanupPath = path.join(projectDir, "pipelines", "bad-cleanup.ts");
+    await writeFile(
+      badCleanupPath,
       `import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
 export default definePipeline({
-  name: "Bad Terminal",
-  nodes: [
-    node.end({ id: "a", name: "A" }),
-    node.end({ id: "b", name: "B" }),
-  ],
+  name: "Bad Cleanup",
+  cleanups: { release: { run: async () => {} } },
+  nodes: [node.agent({ id: "a", name: "A", prompt: "./prompts/a.md" })],
 });
 `,
       "utf8",
@@ -355,7 +361,6 @@ export default definePipeline({
   name: "Traversal",
   nodes: [
     node.agent({ id: "a", name: "A", prompt: "../../../etc/passwd" }),
-    node.end({ id: "b", name: "B" }),
   ],
 });
 `,
@@ -373,8 +378,11 @@ export default definePipeline({
     await expect(loadSinglePipelineFile(badPrevPath, opts)).rejects.toThrow(
       "cannot set allowPrev: true",
     );
-    await expect(loadSinglePipelineFile(badTerminalPath, opts)).rejects.toThrow(
-      "cannot be terminal",
+    await expect(loadSinglePipelineFile(emptyPath, opts)).rejects.toThrow(
+      "must contain at least one node",
+    );
+    await expect(loadSinglePipelineFile(badCleanupPath, opts)).rejects.toThrow(
+      'cleanup "release" must be created with defineCleanup',
     );
     await expect(loadSinglePipelineFile(traversalPath, opts)).rejects.toThrow(
       "escapes project directory",
@@ -392,7 +400,7 @@ export default definePipeline({
 export default definePipeline({
   id: ${JSON.stringify(id)},
   name: ${JSON.stringify(name)},
-  nodes: [node.agent({ id: "work", name: "Work", prompt: "Do it" }), node.end({ id: "done", name: "Done" })],
+  nodes: [node.agent({ id: "work", name: "Work", prompt: "Do it" })],
 });
 `;
     await writeFile(path.join(dir, "a.ts"), pipeline("release", "Release"), "utf8");
@@ -431,12 +439,12 @@ export default definePipeline({
       "implement",
       "verify",
       "approve",
-      "done",
     ]);
     const tsNode = featureDelivery!.nodes.find((n) => n.id === "verify");
     expect(typeof tsNode?.handler).toBe("function");
     expect(tsNode?.inputSchema).toBeDefined();
     expect(tsNode?.inputJsonSchema).toBeDefined();
+    expect(Object.keys(featureDelivery!.cleanups)).toEqual(["releaseVerifyEnv"]);
   });
 });
 
@@ -539,14 +547,26 @@ describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & F
     };
   }
 
-  it("executes full agent(manual) -> chat follow-up -> approve -> agent(auto) -> prev loop breaker -> human -> ts(step/waitUntil/signal) -> terminal with shared worktree cleanup", async () => {
+  it("executes full agent(manual) -> chat follow-up -> approve -> agent(auto) -> prev loop breaker -> human -> ts(step/waitUntil/signal/defer) -> completion with cleanups and shared worktree removal", async () => {
     const ciStateFile = path.join(await makeTempDir("ao-ci-flag-"), "ci-state.json");
     await writeFile(ciStateFile, JSON.stringify({ ready: false, stepExecutions: 0 }), "utf8");
 
     const tsHandlerCode = `
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { defineHandler } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+import { defineCleanup, defineHandler, z } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+
+export const releaseCi = defineCleanup({
+  input: z.object({ runNumber: z.number() }),
+  async run(ctx, data) {
+    const raw = JSON.parse(await readFile(${JSON.stringify(ciStateFile)}, "utf8"));
+    raw.cleanedUp = data.runNumber;
+    raw.cleanupOutcome = ctx.outcome.kind;
+    raw.cleanupSawWorkspace = ctx.workspace !== undefined && existsSync(ctx.workspace);
+    await writeFile(${JSON.stringify(ciStateFile)}, JSON.stringify(raw), "utf8");
+  },
+});
 
 export const ciHandler = defineHandler({
   async run(ctx) {
@@ -559,6 +579,7 @@ export const ciHandler = defineHandler({
       await writeFile(${JSON.stringify(ciStateFile)}, JSON.stringify(raw), "utf8");
       return { runNumber: 42, sawFile: artifactFromImpl.trim() };
     });
+    await ctx.defer(releaseCi, { runNumber: triggered.runNumber });
 
     await ctx.waitUntil("ci-green", { intervalMs: 60000, summary: "Waiting for CI" }, async () => {
       const raw = JSON.parse(await readFile(${JSON.stringify(ciStateFile)}, "utf8"));
@@ -576,10 +597,11 @@ export const ciHandler = defineHandler({
 
     const pipelineCode = `
 import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
-import { ciHandler } from "./handlers/ci.ts";
+import { ciHandler, releaseCi } from "./handlers/ci.ts";
 
 export default definePipeline({
   name: "Full Delivery",
+  cleanups: { releaseCi },
   nodes: [
     node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md", gate: "manual" }),
     node.agent({ id: "implement", name: "Implement", prompt: "./prompts/impl.md", gate: "auto" }),
@@ -594,7 +616,6 @@ export default definePipeline({
     }),
     node.human({ id: "release_gate", name: "Release Gate", allowPrev: true, prevTargets: ["implement"] }),
     node.code({ id: "ci", name: "CI Check", handler: ciHandler }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -775,18 +796,33 @@ export default definePipeline({
       const signalRes = await env.projectRuntime.pipelines.signalRun(runId);
       expect(signalRes.woken).toBe(true);
 
-      // 6. Wait for terminal node `done` to auto-complete and clean up shared worktree
+      // 6. The last node going on completes the run: its cleanup runs while the shared worktree
+      // is still there, then the worktree is removed
       const completed = await waitFor(async () => {
         const r = await env.store.pipelines.getRun(runId);
         return r?.status === "completed" ? r : undefined;
       });
-      expect(completed.currentNodeId).toBe("done");
+      expect(completed.currentNodeId).toBe("ci");
+      expect(completed.outcome).toMatchObject({
+        kind: "completed",
+        nodeId: "ci",
+        action: "pipeline_next",
+      });
+      expect(completed.finishedAt).toBeDefined();
       expect(completed.workspaceStatus).toBe("cleaned");
       expect(existsSync(atDesign.workspacePath!)).toBe(false);
 
-      // Confirm ctx.step was NEVER re-executed on replay (still exactly 1!)
+      // Confirm ctx.step was NEVER re-executed on replay (still exactly 1!), and the cleanup ran
+      // once, re-registered across the replay without duplicating
       const finalCiState = JSON.parse(await Bun.file(ciStateFile).text());
       expect(finalCiState.stepExecutions).toBe(1);
+      expect(finalCiState).toMatchObject({
+        cleanedUp: 42,
+        cleanupOutcome: "completed",
+        cleanupSawWorkspace: true,
+      });
+      const cleanups = await env.projectRuntime.pipelines.listCleanups(runId);
+      expect(cleanups).toMatchObject([{ key: "releaseCi", status: "done", attempts: 1 }]);
 
       // Confirm TS node logs persisted monotonically across suspend/replay
       const finalDetail = await env.projectRuntime.pipelines.getRunDetail(runId);
@@ -798,7 +834,9 @@ export default definePipeline({
       // The run's lifecycle reached the event bus: created, each node finishing, completion
       const runEvents = events.filter((e) => e.type === "pipeline.run.changed");
       expect(runEvents[0]?.data.previousStatus).toBeUndefined();
+      expect(runEvents.at(-2)?.data.run.status).toBe("settling");
       expect(runEvents.at(-1)?.data.run.status).toBe("completed");
+      expect(runEvents.at(-1)?.data.run.outcome?.kind).toBe("completed");
       expect(new Set(runEvents.map((e) => e.data.run.pipelineName))).toEqual(
         new Set([runEvents[0]!.data.run.pipelineName]),
       );
@@ -820,7 +858,6 @@ export default definePipeline({
   name: "Fallback Test",
   nodes: [
     node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md" }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -891,7 +928,6 @@ export default definePipeline({
   name: "Durable TS",
   nodes: [
     node.code({ id: "worker", name: "Worker", handler: ciHandler, concurrency: 1 }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1023,11 +1059,21 @@ export default definePipeline({
         });
         expect(existsSync(waitingForCancel.workspacePath!)).toBe(true);
 
-        const cancelled = await restartedEngine.cancelRun(cancelTarget.run.runId, {
+        // Cancelling ends the flow at once; the run then settles and removes its worktree
+        const cancelling = await restartedEngine.cancelRun(cancelTarget.run.runId, {
           reason: "No longer needed",
         });
-        expect(cancelled.status).toBe("cancelled");
+        expect(cancelling.status).toBe("settling");
+        expect(cancelling.outcome).toMatchObject({
+          kind: "cancelled",
+          summary: "No longer needed",
+        });
+        const cancelled = await waitFor(async () => {
+          const r = await env.store.pipelines.getRun(cancelTarget.run.runId);
+          return r?.status === "cancelled" ? r : undefined;
+        });
         expect(cancelled.workspaceStatus).toBe("cleaned");
+        expect(cancelled.finishedAt).toBeDefined();
         expect(existsSync(waitingForCancel.workspacePath!)).toBe(false);
       } finally {
         await restartedEngine.stop();
@@ -1044,7 +1090,6 @@ export default definePipeline({
   name: "Task Triggered",
   nodes: [
     node.human({ id: "approve", name: "Approve" }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1118,7 +1163,6 @@ export default definePipeline({
         };
       },
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1157,7 +1201,6 @@ export default definePipeline({
   name: "Concurrency Capped",
   nodes: [
     node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md", concurrency: 1 }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1214,7 +1257,6 @@ export default definePipeline({
   nodes: [
     node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md", gate: "manual" }),
     node.human({ id: "sign_off", name: "Sign Off" }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1277,7 +1319,6 @@ export default definePipeline({
         return { action: "next", summary: "done", content: "ok" };
       },
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1323,7 +1364,6 @@ export default definePipeline({
         return { action: "next", summary: "done", content: "ok" };
       },
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1372,7 +1412,6 @@ export default definePipeline({
   name: "Quiet Registration",
   nodes: [
     node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md" }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1419,7 +1458,6 @@ export default definePipeline({
         return { action: "next", summary: "late", content: "too late" };
       },
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1451,7 +1489,6 @@ export default definePipeline({
   name: "Fail Then Retry",
   nodes: [
     node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md" }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1518,7 +1555,6 @@ export default definePipeline({
         return { action: "next", summary: "done", content: "ok" };
       },
     }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1557,7 +1593,6 @@ export default definePipeline({
   name: "Gate Change",
   nodes: [
     node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md", gate: ${JSON.stringify(gate)} }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `;
@@ -1601,7 +1636,6 @@ export default definePipeline({
   nodes: [
     node.human({ id: "review", name: "Review" }),
     node.human({ id: "ship", name: "Ship", allowPrev: true, prevTargets: ["review"] }),
-    node.end({ id: "done", name: "Done" }),
   ],
 });
 `,
@@ -1770,7 +1804,7 @@ export default definePipeline({
         return r?.currentNodeId === "review" && r.status === "waiting_confirmation" ? r : undefined;
       });
 
-      // Approve twice to reach terminal `done`
+      // Approve twice: approving the last node completes the run
       await gateway.handle(
         new Request(`http://localhost/api/v1/pipeline-runs/${runId}/approve`, {
           method: "POST",
@@ -1793,7 +1827,8 @@ export default definePipeline({
         const r = await store.pipelines.getRun(runId);
         return r?.status === "completed" ? r : undefined;
       });
-      expect(doneRun.currentNodeId).toBe("done");
+      expect(doneRun.currentNodeId).toBe("ship");
+      expect(doneRun.outcome).toMatchObject({ kind: "completed", action: "human_approve" });
 
       // Actions audit log contains full history
       const actionsRes = await gateway.handle(
@@ -1806,6 +1841,7 @@ export default definePipeline({
         "human_reject",
         "human_approve",
         "human_approve",
+        "system_settled",
       ]);
 
       // Paging continues after the last sequence the client has seen
@@ -1813,7 +1849,7 @@ export default definePipeline({
         new Request(`http://localhost/api/v1/pipeline-runs/${runId}/actions?afterSeq=2`),
       );
       const paged = (await pagedRes.json()) as { actions: Array<{ sequence: number }> };
-      expect(paged.actions.map((a) => a.sequence)).toEqual([3, 4]);
+      expect(paged.actions.map((a) => a.sequence)).toEqual([3, 4, 5]);
     } finally {
       await projectManager.stop();
     }

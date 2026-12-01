@@ -7,6 +7,7 @@ import { type McpClientFactory, ProjectMcpClientPool } from "../mcp/index.ts";
 import type { NotificationOutbox } from "../notifications/index.ts";
 import type { Logger } from "../observability/logger.ts";
 import type {
+  PipelineCleanupRecord,
   PipelineHistoryEntrySummary,
   PipelineRunRecord,
   PipelineSummaryWithVersions,
@@ -40,6 +41,7 @@ export interface ProjectContextServices {
     /** Throws when the project has no such run. */
     getRun(runId: string): Promise<PipelineRunRecord>;
     listHistory(runId: string): Promise<PipelineHistoryEntrySummary[]>;
+    listCleanups(runId: string): Promise<PipelineCleanupRecord[]>;
     listRuns(filter: PipelineRunsFilter): Promise<PipelineRunRecord[]>;
     list(): Promise<PipelineSummaryWithVersions[]>;
     signal(runId: string): Promise<{ woken: boolean }>;
@@ -178,7 +180,11 @@ export function createProjectContext(
       async get(runId) {
         signal.throwIfAborted();
         const run = await services.pipelines.getRun(runId);
-        return { run, history: await services.pipelines.listHistory(runId) };
+        const [history, cleanups] = await Promise.all([
+          services.pipelines.listHistory(runId),
+          services.pipelines.listCleanups(runId),
+        ]);
+        return { run, history, cleanups };
       },
       async listRuns(filter) {
         signal.throwIfAborted();

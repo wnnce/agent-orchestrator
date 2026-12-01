@@ -1,0 +1,293 @@
+import type { ContextOptions, ScopedContext } from "../context/index.ts";
+import type { PipelineCleanupOrigin } from "../domain/origin.ts";
+import type { Logger } from "../observability/logger.ts";
+import { withSpan } from "../observability/tracing.ts";
+import type { PipelineStore } from "../persistence/types.ts";
+import { validateCleanupData } from "./sdk.ts";
+import {
+  isFinal,
+  type CleanupContext,
+  type PipelineCleanupLogEntry,
+  type PipelineCleanupRecord,
+  type PipelineCleanupSpec,
+  type PipelineRunOutcome,
+  type PipelineRunRecord,
+} from "./types.ts";
+
+/** Logs kept of one cleanup attempt. */
+const MAX_CLEANUP_LOGS = 200;
+/** A failed attempt is retried after 30s, then twice as long each time, up to 30min. */
+const RETRY_BASE_MS = 30_000;
+const RETRY_MAX_MS = 30 * 60_000;
+
+export interface PipelineSettlerDeps {
+  readonly projectId: string;
+  readonly store: PipelineStore;
+  readonly logger: Logger;
+  /** The cleanup the run's pipeline currently defines under `name`. */
+  readonly cleanupSpec: (pipelineId: string, name: string) => PipelineCleanupSpec | undefined;
+  /** The project's capabilities acting as one cleanup. */
+  readonly createContext: (origin: PipelineCleanupOrigin, options: ContextOptions) => ScopedContext;
+  readonly removeWorkspace: (run: PipelineRunRecord) => Promise<void>;
+  /** Moves a settling run, whose cleanups have all run, to its final status. */
+  readonly settled: (
+    runId: string,
+    cleanups: { readonly done: number; readonly failed: number },
+  ) => Promise<void>;
+  /** A cleanup gave up after its last attempt. */
+  readonly cleanupFailed: (run: PipelineRunRecord, cleanup: PipelineCleanupRecord) => void;
+}
+
+/**
+ * Settles runs whose flow has ended: runs their registered cleanups last registered first,
+ * retries the failed ones later, removes the workspace and moves the run to its final status.
+ * Everything it needs is in the store, so a restart or a missed call only delays it: the engine
+ * settles every `settling` run on start and the scheduler comes back for due retries.
+ */
+export class PipelineSettler {
+  private readonly passes = new Map<string, Promise<void>>();
+  private readonly again = new Set<string>();
+  private readonly stopping = new AbortController();
+
+  constructor(private readonly deps: PipelineSettlerDeps) {}
+
+  /**
+   * Runs what is due for the run now. A call made while the run is being settled is folded into
+   * one more pass, so a run's cleanups never run concurrently within this process.
+   */
+  settle(runId: string): Promise<void> {
+    const current = this.passes.get(runId);
+    if (current) {
+      this.again.add(runId);
+      return current;
+    }
+    const pass = (async () => {
+      do {
+        this.again.delete(runId);
+        await this.settleOnce(runId);
+      } while (this.again.has(runId) && !this.stopping.signal.aborted);
+    })().finally(() => this.passes.delete(runId));
+    this.passes.set(runId, pass);
+    return pass;
+  }
+
+  /** Settles every run that has a cleanup due by `asOf`. */
+  async settleDue(asOf: Date = new Date()): Promise<void> {
+    const runIds = await this.deps.store.listRunsWithDueCleanups(this.deps.projectId, asOf);
+    for (const runId of runIds) {
+      if (this.stopping.signal.aborted) return;
+      await this.settle(runId).catch((error) =>
+        this.deps.logger.warn("failed to settle pipeline run", {
+          projectId: this.deps.projectId,
+          runId,
+          error: (error as Error).message,
+        }),
+      );
+    }
+  }
+
+  /** Gives failed cleanups of an ended run a fresh set of attempts and runs them now. */
+  async retryFailed(runId: string): Promise<number> {
+    const failed = (await this.deps.store.listCleanups(runId)).filter((c) => c.status === "failed");
+    for (const cleanup of failed) {
+      await this.deps.store.updateCleanup(runId, cleanup.key, {
+        status: "pending",
+        attempts: 0,
+        clearNextAttemptAt: true,
+        clearFinishedAt: true,
+      });
+    }
+    if (failed.length > 0) await this.settle(runId);
+    return failed.length;
+  }
+
+  /** Interrupts running cleanups (their attempt does not count) and waits for them. */
+  async stop(): Promise<void> {
+    this.stopping.abort(new Error("pipeline engine stopping"));
+    await Promise.allSettled([...this.passes.values()]);
+  }
+
+  private async settleOnce(runId: string): Promise<void> {
+    const { store } = this.deps;
+    const run = await store.getRun(runId);
+    // Cleanups of a run still in flow wait until it ends; a final run only reruns retried ones.
+    if (!run?.outcome || (run.status !== "settling" && !isFinal(run.status))) return;
+
+    const now = Date.now();
+    const due = (await store.listCleanups(runId))
+      .filter(
+        (c) => c.status === "pending" && (!c.nextAttemptAt || Date.parse(c.nextAttemptAt) <= now),
+      )
+      .reverse();
+    for (const cleanup of due) {
+      if (this.stopping.signal.aborted) return;
+      await this.runCleanup(run, run.outcome, cleanup);
+    }
+
+    if (run.status !== "settling" || this.stopping.signal.aborted) return;
+    const cleanups = await store.listCleanups(runId);
+    if (cleanups.some((c) => c.status === "pending")) return;
+    await this.deps.removeWorkspace((await store.getRun(runId)) ?? run);
+    await this.deps.settled(runId, {
+      done: cleanups.filter((c) => c.status === "done").length,
+      failed: cleanups.filter((c) => c.status === "failed").length,
+    });
+  }
+
+  private async runCleanup(
+    run: PipelineRunRecord,
+    outcome: PipelineRunOutcome,
+    cleanup: PipelineCleanupRecord,
+  ): Promise<void> {
+    const attempt = cleanup.attempts + 1;
+    const spec = this.deps.cleanupSpec(run.pipelineId, cleanup.cleanupName);
+    const logs: PipelineCleanupLogEntry[] = [];
+    const error = spec
+      ? await withSpan(
+          `pipeline.cleanup ${cleanup.cleanupName}`,
+          {
+            root: true,
+            attributes: {
+              "project.id": run.projectId,
+              "pipeline.id": run.pipelineId,
+              "pipeline.run_id": run.runId,
+              "pipeline.cleanup_key": cleanup.key,
+              "pipeline.cleanup.attempt": attempt,
+            },
+          },
+          () => this.execute(run, outcome, cleanup, spec, attempt, logs),
+        )
+      : `cleanup "${cleanup.cleanupName}" is not defined in pipeline "${run.pipelineId}"`;
+    // Stopped halfway: the attempt does not count, it runs again after the restart.
+    if (this.stopping.signal.aborted) return;
+
+    const finishedAt = new Date().toISOString();
+    if (error === undefined) {
+      await this.deps.store.updateCleanup(run.runId, cleanup.key, {
+        status: "done",
+        attempts: attempt,
+        logs,
+        finishedAt,
+        clearNextAttemptAt: true,
+        clearLastError: true,
+      });
+      return;
+    }
+
+    this.deps.logger.warn("pipeline cleanup failed", {
+      projectId: run.projectId,
+      runId: run.runId,
+      cleanupKey: cleanup.key,
+      attempt,
+      error,
+    });
+    // An undefined cleanup cannot succeed by retrying.
+    if (spec && attempt < spec.maxAttempts) {
+      const delay = Math.min(RETRY_BASE_MS * 2 ** (attempt - 1), RETRY_MAX_MS);
+      await this.deps.store.updateCleanup(run.runId, cleanup.key, {
+        attempts: attempt,
+        lastError: error,
+        logs,
+        nextAttemptAt: new Date(Date.now() + delay).toISOString(),
+      });
+      return;
+    }
+    await this.deps.store.updateCleanup(run.runId, cleanup.key, {
+      status: "failed",
+      attempts: attempt,
+      lastError: error,
+      logs,
+      finishedAt,
+      clearNextAttemptAt: true,
+    });
+    this.deps.cleanupFailed(run, {
+      ...cleanup,
+      status: "failed",
+      attempts: attempt,
+      lastError: error,
+      logs,
+      finishedAt,
+    });
+  }
+
+  /** Runs one attempt; returns why it failed, or undefined when it succeeded. */
+  private async execute(
+    run: PipelineRunRecord,
+    outcome: PipelineRunOutcome,
+    cleanup: PipelineCleanupRecord,
+    spec: PipelineCleanupSpec,
+    attempt: number,
+    logs: PipelineCleanupLogEntry[],
+  ): Promise<string | undefined> {
+    const controller = new AbortController();
+    const stop = () => controller.abort(this.stopping.signal.reason);
+    this.stopping.signal.addEventListener("abort", stop, { once: true });
+    const timer = setTimeout(
+      () => controller.abort(new Error(`timed out after ${spec.timeoutMs}ms`)),
+      spec.timeoutMs,
+    );
+
+    const origin: PipelineCleanupOrigin = {
+      kind: "pipeline_cleanup",
+      pipelineId: run.pipelineId,
+      runId: run.runId,
+      key: cleanup.key,
+    };
+    const logger = this.deps.logger.withListener(
+      { projectId: run.projectId, runId: run.runId, cleanupKey: cleanup.key },
+      (entry) => {
+        if (logs.length >= MAX_CLEANUP_LOGS) return;
+        logs.push({
+          level: entry.level,
+          message: entry.message,
+          ...(entry.fields !== undefined ? { fields: entry.fields } : {}),
+          createdAt: entry.timestamp,
+        });
+      },
+      { captureAllLevels: true },
+    );
+    const scoped = this.deps.createContext(origin, { signal: controller.signal, logger });
+    const ctx: CleanupContext = {
+      ...scoped.context,
+      origin,
+      run: {
+        id: run.runId,
+        pipelineId: run.pipelineId,
+        title: run.title,
+        ...(run.externalKey !== undefined ? { externalKey: run.externalKey } : {}),
+        metadata: run.metadata,
+      },
+      outcome,
+      ...(run.workspaceStatus === "active" && run.workspacePath
+        ? { workspace: run.workspacePath }
+        : {}),
+      key: cleanup.key,
+      attempt,
+    };
+
+    try {
+      const data = validateCleanupData(cleanup.cleanupName, spec.input, cleanup.data);
+      // A cleanup that ignores its signal still cannot hold the run up past its timeout.
+      await Promise.race([spec.run(ctx, data as never), rejectOnAbort(controller.signal)]);
+      return undefined;
+    } catch (error) {
+      if (controller.signal.aborted) return reasonOf(controller.signal.reason);
+      return reasonOf(error);
+    } finally {
+      clearTimeout(timer);
+      this.stopping.signal.removeEventListener("abort", stop);
+      await scoped.dispose();
+    }
+  }
+}
+
+function rejectOnAbort(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    else signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

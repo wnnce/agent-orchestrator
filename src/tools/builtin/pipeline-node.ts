@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PipelineInputSchema } from "../../pipeline/types.ts";
+import { PIPELINE_ACTION_NAMES, type PipelineInputSchema } from "../../pipeline/types.ts";
 import { defineTool, type PipelineOwner, type ToolContext, type ToolSite } from "../types.ts";
 
 const nonEmptyText = z.string().trim().min(1);
@@ -84,20 +84,16 @@ const pipelineFailParams = z.object({
   metadata: metadataSchema,
 });
 
+const pipelineFinishParams = z.object({
+  summary: nonEmptyText.describe("One-sentence conclusion: why the run ends here"),
+  reason: nonEmptyText.describe("Why there is no point in going on"),
+  content: z.string().optional().describe("Optional full Markdown output of this node"),
+  metadata: metadataSchema,
+});
+
 const pipelineGetContextParams = z.object({});
 
-const pipelineActionNameSchema = z.enum([
-  "pipeline_next",
-  "pipeline_prev",
-  "pipeline_request_confirmation",
-  "pipeline_fail",
-  "human_approve",
-  "human_reject",
-  "human_retry",
-  "human_cancel",
-  "system_fallback",
-  "system_loop_breaker",
-]);
+const pipelineActionNameSchema = z.enum(PIPELINE_ACTION_NAMES);
 
 const pipelineListHistoryParams = z.object({
   nodeId: nonEmptyText.optional().describe("Optional filter by node ID"),
@@ -122,7 +118,7 @@ function pipelineOwner(ctx: ToolContext): PipelineOwner {
 export const pipelineNextTool = defineTool({
   name: "pipeline_next",
   description:
-    "Advance this pipeline run to the fixed next node (or pause for manual confirmation when gate=manual). Requires non-empty summary and content.",
+    "Advance this pipeline run to the fixed next node, or complete the run on the last node (pausing for manual confirmation first when gate=manual). Requires non-empty summary and content.",
   input: pipelineNextParams,
   when: runsPipelineNode,
   run: (input, ctx) =>
@@ -184,6 +180,21 @@ export const pipelineFailTool = defineTool({
     }),
 });
 
+export const pipelineFinishTool = defineTool({
+  name: "pipeline_finish",
+  description:
+    "End the whole pipeline run at this node because it has reached its conclusion and there is no point in going on (e.g. nothing to do). Downstream nodes are skipped; the run completes. Only for nodes that allow finishing.",
+  input: pipelineFinishParams,
+  when: runsPipelineNode,
+  run: (input, ctx) =>
+    pipelineOwner(ctx).decide("pipeline_finish", {
+      summary: input.summary,
+      reason: input.reason,
+      content: input.content,
+      metadata: input.metadata,
+    }),
+});
+
 export const pipelineGetContextTool = defineTool({
   name: "pipeline_get_context",
   description:
@@ -235,6 +246,7 @@ export const pipelineNodeTools = [
   pipelinePrevTool,
   pipelineRequestConfirmationTool,
   pipelineFailTool,
+  pipelineFinishTool,
   pipelineGetContextTool,
   pipelineListHistoryTool,
   pipelineGetHistoryDetailTool,

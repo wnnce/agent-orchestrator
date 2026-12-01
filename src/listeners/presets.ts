@@ -1,9 +1,12 @@
+import type { PipelineRunView } from "../events/index.ts";
 import type { PipelineRunStatus } from "../pipeline/types.ts";
 import { defineListener, type DefinedListener } from "./sdk.ts";
 
 export interface PipelineStatusAlertsOptions {
   /** The run statuses to notify about, e.g. `["failed", "waiting_confirmation"]`. */
   readonly statuses: readonly PipelineRunStatus[];
+  /** Also notify when a cleanup of an ended run gives up. */
+  readonly cleanupFailures?: boolean | undefined;
   /** Only these pipelines; all of the project's by default. */
   readonly pipelines?: readonly string[] | undefined;
   readonly id?: string | undefined;
@@ -15,47 +18,68 @@ const RUN_STATUS_LEVELS: Partial<Record<PipelineRunStatus, "error" | "success" |
 };
 
 /**
- * Notifies when a pipeline run enters one of `statuses`, once per change.
+ * Notifies when a pipeline run enters one of `statuses`, once per change, and, with
+ * `cleanupFailures`, when one of its cleanups gives up.
  *
  * ```ts
  * // projects/<id>/listeners/pipeline-alerts.ts
- * export default pipelineStatusAlerts({ statuses: ["failed", "waiting_confirmation", "completed"] });
+ * export default pipelineStatusAlerts({ statuses: ["failed", "completed"], cleanupFailures: true });
  * ```
  */
 export function pipelineStatusAlerts(
   options: PipelineStatusAlertsOptions,
-): DefinedListener<"pipeline.run.changed"> {
+): DefinedListener<"pipeline.run.changed" | "pipeline.cleanup.failed"> {
+  const statuses = new Set(options.statuses);
+  const what = [
+    ...(options.statuses.length > 0 ? [`becomes ${options.statuses.join(", ")}`] : []),
+    ...(options.cleanupFailures ? ["has a cleanup that failed"] : []),
+  ].join(" or ");
   return defineListener({
     ...(options.id ? { id: options.id } : {}),
     name: "Pipeline status alerts",
-    description: `Notifies when a pipeline run becomes ${options.statuses.join(", ")}`,
-    on: "pipeline.run.changed",
-    where: {
-      status: options.statuses,
-      ...(options.pipelines ? { pipelineId: options.pipelines } : {}),
-    },
-    filter: (event) => event.data.previousStatus !== event.data.run.status,
+    description: `Notifies when a pipeline run ${what}`,
+    on: options.cleanupFailures
+      ? ["pipeline.run.changed", "pipeline.cleanup.failed"]
+      : ["pipeline.run.changed"],
+    ...(options.pipelines ? { where: { pipelineId: options.pipelines } } : {}),
+    filter: (event) =>
+      event.type === "pipeline.cleanup.failed" ||
+      (statuses.has(event.data.run.status) && event.data.previousStatus !== event.data.run.status),
     async handle(event, ctx) {
       const { run } = event.data;
-      const detail = run.statusSummary ? `: ${run.statusSummary}` : "";
-      const text =
-        run.status === "completed"
-          ? `Pipeline "${run.pipelineName}" completed: ${run.title}`
-          : `Pipeline "${run.pipelineName}" is ${run.status} at "${run.currentNodeId}"${detail}`;
+      const metadata = {
+        pipelineId: run.pipelineId,
+        runId: run.runId,
+        nodeId: run.currentNodeId,
+        status: run.status,
+        ...(run.externalUrl ? { externalUrl: run.externalUrl } : {}),
+      };
+      if (event.type === "pipeline.cleanup.failed") {
+        await ctx.notify({
+          title: `[Pipeline: ${run.pipelineName}] ${run.title}`,
+          text: `Cleanup "${event.data.key}" failed after ${event.data.attempts} attempt(s): ${event.data.error}`,
+          level: "error",
+          metadata: { ...metadata, cleanupKey: event.data.key },
+        });
+        return;
+      }
       await ctx.notify({
         title: `[Pipeline: ${run.pipelineName}] ${run.title}`,
-        text,
+        text: describeRun(run),
         level: RUN_STATUS_LEVELS[run.status] ?? "info",
-        metadata: {
-          pipelineId: run.pipelineId,
-          runId: run.runId,
-          nodeId: run.currentNodeId,
-          status: run.status,
-          ...(run.externalUrl ? { externalUrl: run.externalUrl } : {}),
-        },
+        metadata,
       });
     },
   });
+}
+
+function describeRun(run: PipelineRunView): string {
+  const detail = run.statusSummary ? `: ${run.statusSummary}` : "";
+  if (run.status === "completed" && run.outcome?.kind === "finished") {
+    return `Pipeline "${run.pipelineName}" finished early at "${run.outcome.nodeId}"${detail}`;
+  }
+  if (run.status === "completed") return `Pipeline "${run.pipelineName}" completed: ${run.title}`;
+  return `Pipeline "${run.pipelineName}" is ${run.status} at "${run.currentNodeId}"${detail}`;
 }
 
 export interface TurnFailureAlertsOptions {

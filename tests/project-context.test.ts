@@ -75,6 +75,7 @@ function harness() {
         throw new Error(`pipeline run not found: ${runId}`);
       },
       listHistory: async () => [],
+      listCleanups: async () => [],
       listRuns: async () => [],
       start: async (params) => {
         startedRuns.push(params);

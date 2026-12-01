@@ -82,6 +82,7 @@ export class MemoryProjectStatsStore {
       running: 0,
       waiting: 0,
       waitingConfirmation: 0,
+      settling: 0,
       failed: 0,
       completed: 0,
       cancelled: 0,
@@ -131,6 +132,9 @@ export class MemoryProjectStatsStore {
               createdAt: run.createdAt,
             });
           }
+          break;
+        case "settling":
+          pipelineCounts.settling += 1;
           break;
         case "completed":
           pipelineCounts.completed += 1;
