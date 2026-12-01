@@ -207,15 +207,3 @@ export function getOutcomeLabel(outcome: PipelineRunRecord["outcome"]): string |
       return undefined;
   }
 }
-
-export function formatRelativeCountdown(isoString?: string): string {
-  if (!isoString) return "-";
-  const target = new Date(isoString).getTime();
-  if (Number.isNaN(target)) return isoString;
-  const diffSec = Math.round((target - Date.now()) / 1000);
-  if (diffSec <= 0) return "due now";
-  if (diffSec < 60) return `in ${diffSec}s`;
-  const min = Math.floor(diffSec / 60);
-  const sec = diffSec % 60;
-  return sec > 0 ? `in ${min}m ${sec}s` : `in ${min}m`;
-}

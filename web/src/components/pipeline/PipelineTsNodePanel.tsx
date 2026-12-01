@@ -4,9 +4,11 @@ import { Clock, Database, FileText, Loader2, Radio, Terminal, Zap } from "lucide
 import { ApiError, pipelinesApi } from "../../api";
 import { queryKeys } from "../../queries";
 import type { PipelineNodeRunRecord } from "../../types";
-import { formatDateTime, formatDuration } from "../../utils/formatters";
+import { formatDateTime } from "../../utils/formatters";
+import { LiveCountdown } from "../common/LiveTime";
 import { LogViewer, type LogEntry } from "../common/LogViewer";
-import { formatRelativeCountdown, getPipelineStatusStyle } from "./pipelineStatus";
+import { PipelineNodeDuration } from "./PipelineDuration";
+import { getPipelineStatusStyle } from "./pipelineStatus";
 
 interface PipelineTsNodePanelProps {
   nodeRun: PipelineNodeRunRecord;
@@ -95,7 +97,7 @@ export function PipelineTsNodePanel({
             <span className="text-[var(--border-strong)]">·</span>
             <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-secondary)]">
               <Clock className="w-3 h-3 text-[var(--text-muted)]" />
-              {formatDuration(nodeRun.durationMs)}
+              <PipelineNodeDuration nodeRun={nodeRun} className="min-w-[8ch] whitespace-nowrap" />
             </span>
             {nodeRun.pollCount > 0 && (
               <>
@@ -113,7 +115,11 @@ export function PipelineTsNodePanel({
                   className="font-mono text-[11px] text-amber-700 dark:text-amber-400"
                   title={formatDateTime(nodeRun.nextPollAt)}
                 >
-                  Next poll {formatRelativeCountdown(nodeRun.nextPollAt)}
+                  Next poll{" "}
+                  <LiveCountdown
+                    targetAt={nodeRun.nextPollAt}
+                    className="inline-block min-w-[12ch] whitespace-nowrap"
+                  />
                 </span>
               </>
             )}

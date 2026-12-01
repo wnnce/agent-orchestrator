@@ -27,14 +27,10 @@ import type {
   PipelineRunRecord,
 } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
-import {
-  calculateCacheHitRate,
-  formatDateTime,
-  formatDuration,
-  formatTimeAgo,
-  formatTokenCount,
-} from "../../utils/formatters";
+import { calculateCacheHitRate, formatDateTime, formatTokenCount } from "../../utils/formatters";
+import { LiveDuration, RelativeTime } from "../common/LiveTime";
 import type { SessionInspectorData } from "../session/SessionConversation";
+import { PipelineNodeDuration, type PipelineRunTiming } from "./PipelineDuration";
 import { extractDerivedRunLinks } from "./PipelineOverviewPanel";
 import { getActionStyle, getPipelineStatusStyle, getWorkspaceStatusLabel } from "./pipelineStatus";
 
@@ -43,7 +39,7 @@ interface PipelineRunSidebarProps {
   nodes: PipelineNodeSnapshot[];
   actions: PipelineActionRecord[];
   selectedNodeRun?: PipelineNodeRunRecord | null;
-  totalDurationMs?: number;
+  runTiming: PipelineRunTiming;
   sessionData?: SessionInspectorData | null;
   onClose?: () => void;
 }
@@ -55,7 +51,7 @@ export function PipelineRunSidebar({
   nodes,
   actions,
   selectedNodeRun = null,
-  totalDurationMs,
+  runTiming,
   sessionData = null,
   onClose,
 }: PipelineRunSidebarProps) {
@@ -222,7 +218,10 @@ export function PipelineRunSidebar({
             <div className="flex items-center justify-between gap-3">
               <dt className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">总耗时</dt>
               <dd className="font-mono text-[11px] text-[var(--text-primary)] tabular-nums">
-                {formatDuration(totalDurationMs)}
+                <LiveDuration
+                  {...runTiming}
+                  className="inline-block min-w-[8ch] whitespace-nowrap"
+                />
               </dd>
             </div>
 
@@ -361,7 +360,7 @@ export function PipelineRunSidebar({
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-[var(--text-muted)]">阶段耗时</dt>
                   <dd className="text-[var(--text-secondary)] tabular-nums">
-                    {formatDuration(selectedNodeRun.durationMs)}
+                    <PipelineNodeDuration nodeRun={selectedNodeRun} />
                   </dd>
                 </div>
                 {selectedNodeRun.pollCount > 0 && (
@@ -474,12 +473,11 @@ export function PipelineRunSidebar({
                         {actStyle.label}
                       </span>
                     </div>
-                    <span
+                    <RelativeTime
+                      at={act.createdAt}
                       className="text-[10px] font-mono text-[var(--text-muted)] shrink-0"
                       title={formatDateTime(act.createdAt)}
-                    >
-                      {formatTimeAgo(act.createdAt)}
-                    </span>
+                    />
                   </div>
 
                   <div className="flex items-center gap-1 text-[11px] font-mono text-[var(--text-secondary)]">

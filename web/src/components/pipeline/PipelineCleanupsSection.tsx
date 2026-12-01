@@ -6,7 +6,7 @@ import { ApiError, pipelinesApi } from "../../api";
 import { refreshPipelineRun } from "../../hooks/pipelineRunSync";
 import type { PipelineCleanupRecord, PipelineCleanupStatus, PipelineRunRecord } from "../../types";
 import { formatDateTime } from "../../utils/formatters";
-import { formatRelativeCountdown } from "./pipelineStatus";
+import { LiveCountdown } from "../common/LiveTime";
 
 const CLEANUP_STATUS_STYLES: Record<PipelineCleanupStatus, { label: string; className: string }> = {
   pending: {
@@ -107,7 +107,11 @@ export function PipelineCleanupsSection({ run, cleanups }: PipelineCleanupsSecti
               )}
               {cleanup.status === "pending" && cleanup.nextAttemptAt && (
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Retry {formatRelativeCountdown(cleanup.nextAttemptAt)}
+                  Retry{" "}
+                  <LiveCountdown
+                    targetAt={cleanup.nextAttemptAt}
+                    title={formatDateTime(cleanup.nextAttemptAt)}
+                  />
                 </p>
               )}
               {cleanup.finishedAt && (
