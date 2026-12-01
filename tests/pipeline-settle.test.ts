@@ -357,6 +357,67 @@ it("wakes an in-flight node when a stale reload query returns after its poll was
   }
 });
 
+it("wakes an in-flight node when a later reload alarm query fails", async () => {
+  const waitingPoll = Promise.withResolvers<string>();
+  const releaseWaitingPoll = Promise.withResolvers<void>();
+  let ready = false;
+  const { engine, store } = await startEngine(
+    definePipeline({
+      id: "flow",
+      name: "Flow",
+      nodes: [
+        node.code({
+          id: "watch",
+          name: "Watch",
+          async run(ctx) {
+            await ctx.waitUntil("ready", { intervalMs: 1_000 }, () => ready);
+            return { action: "finish", summary: "Ready" };
+          },
+        }),
+      ],
+    }),
+  );
+  const getNextPollAt = store.pipelines.getNextPollAt.bind(store.pipelines);
+  store.pipelines.getNextPollAt = async (projectId) => {
+    const nextPollAt = await getNextPollAt(projectId);
+    if (nextPollAt) {
+      waitingPoll.resolve(nextPollAt);
+      await releaseWaitingPoll.promise;
+    }
+    return nextPollAt;
+  };
+
+  const realSetImmediate = setImmediate;
+  jest.useFakeTimers();
+  try {
+    const { run } = await engine.startRun({ pipelineId: "flow", title: "In flight" });
+    const pollAt = await waitingPoll.promise;
+    const reloadPollFailed = Promise.withResolvers<void>();
+    store.pipelines.getNextPollAt = async () => {
+      reloadPollFailed.resolve();
+      throw new Error("poll store unavailable");
+    };
+    await engine.syncDefinitions([]);
+    await reloadPollFailed.promise;
+    store.pipelines.getNextPollAt = getNextPollAt;
+    // Process the reload's failed query before returning the waiting node's poll time.
+    await new Promise<void>(realSetImmediate);
+    releaseWaitingPoll.resolve();
+    await new Promise<void>(realSetImmediate);
+
+    ready = true;
+    jest.advanceTimersByTime(Date.parse(pollAt) - Date.now());
+    await new Promise<void>(realSetImmediate);
+    expect(await store.pipelines.listNodeRuns(run.runId)).toMatchObject([
+      { status: "completed", finalAction: "pipeline_finish" },
+    ]);
+  } finally {
+    releaseWaitingPoll.resolve();
+    await engine.stop();
+    jest.useRealTimers();
+  }
+});
+
 describe("pipeline cleanups", () => {
   it("uses its original handlers, transition schema and cleanup after a reload and deletion", async () => {
     const calls: string[] = [];

@@ -32,6 +32,7 @@ export class PipelineScheduler {
   private drainAgain = false;
   private alarm: { timer: Timer; atMs: number } | null = null;
   private alarmRefreshId = 0;
+  private alarmRefreshCutoff = 0;
   private stopped = true;
 
   constructor(private readonly deps: PipelineSchedulerDeps) {}
@@ -43,6 +44,7 @@ export class PipelineScheduler {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.alarmRefreshCutoff = this.alarmRefreshId;
     this.clearAlarm();
     await this.draining;
   }
@@ -143,8 +145,9 @@ export class PipelineScheduler {
       this.deps.store.getNextPollAt(this.deps.projectId),
       this.deps.store.getNextCleanupAttemptAt(this.deps.projectId),
     ]);
-    // A newer refresh may already have scheduled work absent from these query results.
-    if (this.stopped || refreshId !== this.alarmRefreshId) return;
+    // Only successful queries supersede earlier results while the scheduler is running.
+    if (this.stopped || refreshId <= this.alarmRefreshCutoff) return;
+    this.alarmRefreshCutoff = refreshId;
     const times = [nextPoll, nextCleanup].flatMap((at) => (at ? [Date.parse(at)] : []));
     const atMs = times.length > 0 ? Math.min(...times) : Number.NaN;
     if (!Number.isFinite(atMs)) {
