@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, jest, spyOn } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -516,6 +516,41 @@ describe("TaskScheduler", () => {
 
     scheduler.stop();
     expect(scheduler.getScheduledTasks()).toHaveLength(0);
+  });
+
+  it("dispatches the updated task on the next cron tick when its schedule is unchanged", () => {
+    const logger = new Logger({ sink: () => {} });
+    const engine = new TaskEngine(undefined, logger);
+    const dispatch = spyOn(engine, "dispatch").mockReturnValue(true);
+    const scheduler = new TaskScheduler(engine, logger);
+    const original: TaskDefinition = {
+      taskKey: "p1:hourly",
+      projectId: "p1",
+      taskId: "hourly",
+      name: "Original Hourly Task",
+      cron: "0 * * * *",
+      timezone: "UTC",
+      enabled: true,
+      promptTemplate: "Run hourly",
+      type: "agent",
+      filePath: "/tasks/hourly.md",
+    };
+    const updated = { ...original, name: "Updated Hourly Task" };
+
+    jest.useFakeTimers({ now: new Date("2026-01-01T00:59:30Z") });
+    try {
+      scheduler.reloadTasks([original]);
+      jest.advanceTimersByTime(15_000);
+      scheduler.reloadTasks([updated]);
+
+      expect(dispatch).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(15_000);
+      expect(dispatch.mock.calls).toEqual([[updated]]);
+    } finally {
+      scheduler.stop();
+      jest.useRealTimers();
+      dispatch.mockRestore();
+    }
   });
 });
 

@@ -236,6 +236,57 @@ describe("finishing a pipeline run", () => {
   });
 });
 
+it("uses the startup handler for a recovered run and the reloaded handler for a new run", async () => {
+  let ready = false;
+  const definition = (summary: string) =>
+    definePipeline({
+      id: "flow",
+      name: "Flow",
+      nodes: [
+        node.code({
+          id: "watch",
+          name: "Watch",
+          async run(ctx) {
+            await ctx.waitUntil("ready", { intervalMs: 60_000 }, () => ready);
+            return { action: "finish", summary };
+          },
+        }),
+      ],
+    });
+
+  const first = await startEngine(definition("Before restart"));
+  let pending: PipelineRunRecord;
+  try {
+    const { run } = await first.engine.startRun({ pipelineId: "flow", title: "Pending run" });
+    pending = run;
+    await waitFor(async () => (await first.engine.getRun(run.runId)).status === "waiting");
+  } finally {
+    await first.engine.stop();
+  }
+
+  const restarted = await startEngine(definition("At startup"), first.store);
+  try {
+    await restarted.engine.syncDefinitions([await restarted.compile(definition("After reload"))]);
+    expect((await restarted.engine.getRun(pending.runId)).status).toBe("waiting");
+
+    ready = true;
+    await restarted.engine.signalRun(pending.runId);
+    expect(await restarted.settledRun(pending.runId)).toMatchObject({
+      status: "completed",
+      statusSummary: "At startup",
+    });
+
+    const { run } = await restarted.engine.startRun({ pipelineId: "flow", title: "New run" });
+    expect(run.pipelineVersion).toBe(pending.pipelineVersion);
+    expect(await restarted.settledRun(run.runId)).toMatchObject({
+      status: "completed",
+      statusSummary: "After reload",
+    });
+  } finally {
+    await restarted.engine.stop();
+  }
+});
+
 describe("pipeline cleanups", () => {
   it("uses its original handlers, transition schema and cleanup after a reload and deletion", async () => {
     const calls: string[] = [];
