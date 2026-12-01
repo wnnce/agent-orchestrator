@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { z } from "zod";
 import { importDefault, isModuleFile, listModuleFiles, loadModules } from "../src/modules/index.ts";
 import { Logger } from "../src/observability/logger.ts";
+import { defineTask } from "../src/task/sdk.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -43,16 +45,50 @@ describe("module files", () => {
 });
 
 describe("importDefault", () => {
-  test("imports a changed file anew and an unchanged one from the cache", async () => {
+  test("evaluates a new snapshot even when the entry file is unchanged", async () => {
     const file = path.join(await tempDir(), "value.ts");
     await writeFile(file, "export default { n: 1 };\n");
     const first = await importDefault(file);
-    expect(await importDefault(file)).toBe(first);
+    const second = await importDefault(file);
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
 
     await writeFile(file, "export default { n: 2 };\n");
-    const later = new Date(Date.now() + 5_000);
-    await utimes(file, later, later);
     expect(await importDefault(file)).toEqual({ n: 2 });
+  });
+
+  test("bundles helpers through a symlinked root and shares external modules", async () => {
+    const dir = await tempDir();
+    const project = path.join(dir, "project");
+    const linked = path.join(dir, "linked");
+    await mkdir(path.join(project, "helpers"), { recursive: true });
+    await symlink(project, linked);
+    await symlink(path.resolve(import.meta.dir, "../node_modules"), path.join(dir, "node_modules"));
+    await writeFile(path.join(project, "helpers", "prompt.md"), "original");
+    await writeFile(
+      path.join(project, "helpers", "_prompt.ts"),
+      `export const prompt = await Bun.file(new URL("./prompt.md", import.meta.url)).text();`,
+    );
+    const sdk = path.resolve(import.meta.dir, "../src/task/sdk.ts");
+    await symlink(sdk, path.join(dir, "sdk.ts"));
+    await writeFile(
+      path.join(project, "main.ts"),
+      `import { z } from "zod";
+import { defineTask } from "../sdk";
+import { prompt } from "./helpers/_prompt.ts";
+export default { z, defineTask, prompt };`,
+    );
+    const entry = path.join(linked, "main.ts");
+    expect(await importDefault(entry, { rootDir: linked })).toEqual({
+      z,
+      defineTask,
+      prompt: "original",
+    });
+    await writeFile(path.join(project, "helpers", "prompt.md"), "updated");
+    const loaded = await importDefault(entry, { rootDir: linked });
+    expect(loaded).toMatchObject({ prompt: "updated" });
+    expect(loaded).toHaveProperty("z", z);
+    expect(loaded).toHaveProperty("defineTask", defineTask);
   });
 
   test("fails when a module's top-level code takes too long", async () => {
@@ -107,6 +143,7 @@ describe("loadModules", () => {
     const dir = await tempDir();
     await writeFile(path.join(dir, "a.ts"), "throw new Error('cannot start');\n");
     await writeFile(path.join(dir, "b.ts"), "export default { id: 'ok' };\n");
+    await writeFile(path.join(dir, "c.ts"), "import './missing.ts'; export default {};\n");
     const { logger, lines } = collectingLogger();
     const items = await loadModules<{ id: string }>(dir, {
       kind: "widget",
@@ -116,5 +153,9 @@ describe("loadModules", () => {
     });
     expect(items).toEqual([{ id: "ok" }]);
     expect(lines[0]).toMatchObject({ message: "failed to load widget", error: "cannot start" });
+    expect(lines[1]).toMatchObject({
+      message: "failed to load widget",
+      error: expect.stringContaining("missing.ts"),
+    });
   });
 });

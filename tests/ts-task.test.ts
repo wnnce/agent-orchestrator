@@ -472,6 +472,50 @@ export default [
     }
   });
 
+  test("reloads a cross-directory helper while a running task keeps its snapshot", async () => {
+    const handlers = path.join(projectDir, "pipelines", "handlers");
+    await mkdir(handlers, { recursive: true });
+    const helper = path.join(handlers, "_version.ts");
+    await writeFile(helper, "export const version = 1;");
+    await writeFile(
+      path.join(projectDir, "tasks", "work.ts"),
+      `import { defineTask } from ${SDK};
+import { version } from "../pipelines/handlers/_version.ts";
+export default defineTask({
+  name: "Work",
+  cron: "0 0 * * *",
+  enabled: false,
+  run(ctx) { ctx.state.set({ version }); },
+});`,
+    );
+
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const getState = store.getLatestTaskExecutionState.bind(store);
+    store.getLatestTaskExecutionState = async (taskKey) => {
+      started.resolve();
+      await release.promise;
+      return getState(taskKey);
+    };
+    const { tasks } = manager.get("demo");
+    const reload = () =>
+      gateway.app.request("/api/v1/projects/demo/reload/tasks", { method: "POST" });
+    try {
+      expect(await (await reload()).json()).toMatchObject({ loadedCount: 1 });
+      expect(await tasks.run("work")).toBe(true);
+      await started.promise;
+      await writeFile(helper, "export const version = 2;");
+      expect(await (await reload()).json()).toMatchObject({ loadedCount: 1 });
+    } finally {
+      release.resolve();
+      await tasks.engine.drain();
+    }
+    expect(await tasks.engine.getState("demo:work")).toEqual({ version: 1 });
+    expect(await tasks.run("work")).toBe(true);
+    await tasks.engine.drain();
+    expect(await tasks.engine.getState("demo:work")).toEqual({ version: 2 });
+  });
+
   test("publishes edited TS task code only after reloading and enforces timeoutMs", async () => {
     const taskFile = path.join(projectDir, "tasks", "hot-reload.ts");
     await writeFile(

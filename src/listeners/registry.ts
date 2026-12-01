@@ -284,9 +284,9 @@ export class ProjectListeners {
   constructor(private readonly deps: ProjectListenersDeps) {}
 
   /** Replaces subscriptions after the full directory has been read. */
-  async load(dir: string): Promise<number> {
+  async load(dir: string, rootDir = dir): Promise<number> {
     const { scope, logger } = this.deps;
-    const listeners = await loadListeners(dir, logger);
+    const listeners = await loadListeners(dir, logger, rootDir);
     const previous = this.subscriptions;
     this.subscriptions = new Map();
     for (const subscription of previous.values()) subscription.unsubscribe?.();

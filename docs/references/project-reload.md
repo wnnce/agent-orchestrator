@@ -34,6 +34,10 @@ one project run in request order. Different projects can reload independently.
   [Pipeline SDK](pipeline-sdk.md#8-run-definitions-and-topology-versions) for restart behavior.
 
 The service also loads these files at startup. The API is the only way to reload while it runs.
+Each reload evaluates fresh copies of the entry modules and their relative imports inside the
+project directory. Shared helpers can live in other project subdirectories. Files read during
+module initialization, such as a Markdown prompt read relative to `import.meta.url`, are read again
+on reload. Repository SDK imports and third-party packages use the process's shared module cache.
+
 Project registration, `project.yaml`, tools, skills, `_global_`, and `projects/.listeners/` use
-their existing lifecycle. Entry modules are reimported when their modification time changes.
-Indirect TypeScript imports follow Bun's module cache.
+their existing lifecycle.

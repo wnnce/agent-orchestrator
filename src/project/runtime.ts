@@ -263,7 +263,7 @@ export class ProjectRuntime {
       tasks: () => this.tasks.reload(),
       hooks: async () => (projectDir ? this.hooks.load(projectDir) : 0),
       listeners: async () =>
-        projectDir ? this.listeners.load(path.join(projectDir, "listeners")) : 0,
+        projectDir ? this.listeners.load(path.join(projectDir, "listeners"), projectDir) : 0,
       pipelines: () => this.pipelines.reload(),
     });
     this.agentTools = new AgentTools({
@@ -347,7 +347,7 @@ export class ProjectRuntime {
         });
       });
       if (project.projectDir) {
-        await this.listeners.load(path.join(project.projectDir, "listeners"));
+        await this.listeners.load(path.join(project.projectDir, "listeners"), project.projectDir);
       }
       this.reloads.start();
     }

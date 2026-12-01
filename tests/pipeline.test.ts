@@ -1785,6 +1785,62 @@ export default definePipeline({
     }
   });
 
+  it("reloads a top-level prompt read and registers the matching cleanup for each run", async () => {
+    const sdk = JSON.stringify(PIPELINE_SDK_PATH);
+    const env = await createTestProjectRuntime({
+      pipelineCode: `
+import { definePipeline, node } from ${sdk};
+import { release, handler } from "./handlers/ci.ts";
+const prompt = await Bun.file(new URL("./prompts/design.md", import.meta.url)).text();
+export default definePipeline({
+  name: "Design",
+  nodes: [node.human({ id: "review", name: "Review" }), node.code({ id: "work", name: "Work", handler: handler(prompt) })],
+  cleanups: { release },
+});
+`,
+      tsHandlerCode: `
+import { defineCleanup, defineHandler, z } from ${sdk};
+export const release = defineCleanup({ input: z.object({ prompt: z.string() }), run() {} });
+export const handler = (prompt) => defineHandler({
+  async run(ctx) {
+    await ctx.defer(release, { prompt });
+    return { action: "next", summary: "Done", content: prompt };
+  },
+});
+`,
+    });
+    const { pipelines, reloads } = env.projectRuntime;
+    const start = async (title: string) => {
+      const { run } = await pipelines.startRun({ pipelineId: "delivery", title });
+      await waitFor(
+        async () => (await pipelines.getRun(run.runId)).status === "waiting_confirmation",
+      );
+      return run.runId;
+    };
+    try {
+      const oldRun = await start("Old");
+      await writeFile(
+        path.join(env.projectDir, "pipelines", "prompts", "design.md"),
+        "Edited design",
+      );
+      expect(await reloads.reload("pipelines")).toBe(1);
+      const newRun = await start("New");
+
+      for (const [runId, prompt] of [
+        [oldRun, "Design prompt"],
+        [newRun, "Edited design"],
+      ] as const) {
+        await pipelines.approveRun(runId);
+        await waitFor(async () => (await pipelines.getRun(runId)).status === "completed");
+        expect(await pipelines.listCleanups(runId)).toMatchObject([
+          { key: "release", status: "done", data: { prompt } },
+        ]);
+      }
+    } finally {
+      await env.projectRuntime.stop();
+    }
+  });
+
   it("starts a new revision when a node's gate changes, so new runs follow the new gate", async () => {
     const makePipeline = (gate: "auto" | "manual") => `
 import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};

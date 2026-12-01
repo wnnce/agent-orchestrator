@@ -55,6 +55,7 @@ export function loadProjectTools(
   logger: Logger,
 ): Promise<ToolDefinition[]> {
   return loadModules(path.join(projectDir, "tools"), {
+    rootDir: projectDir,
     kind: "project tool",
     logger,
     logFields: { projectId },
