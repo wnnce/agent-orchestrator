@@ -413,6 +413,7 @@ export function PipelineRunView() {
           storageKey="studio.pipeline.leftWidth"
         >
           <PipelineStagesSidebar
+            key={run.runId}
             nodes={nodes}
             nodeRuns={nodeRuns}
             runStatus={run.status}
