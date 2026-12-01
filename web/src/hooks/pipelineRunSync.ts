@@ -6,6 +6,7 @@ import type { PipelineRunDetail } from "../types";
 
 const EVENT_BATCH_MS = 250;
 const POLL_INTERVAL_MS = 10_000;
+const AGENT_SESSION_POLL_INTERVAL_MS = 1_000;
 const ACTIONS_LIMIT = 500;
 
 export function pipelineRunDetailPollInterval(
@@ -22,6 +23,15 @@ export function pipelineRunDetailPollInterval(
   const activeNodeRun = detail.nodeRuns.find(
     (node) => node.nodeRunId === detail.run.activeNodeRunId,
   );
+  // The claim event can arrive before the engine stores the session ID.
+  if (
+    detail.run.status === "running" &&
+    activeNodeRun?.executorType === "agent" &&
+    activeNodeRun.status === "running" &&
+    !activeNodeRun.sessionId
+  ) {
+    return AGENT_SESSION_POLL_INTERVAL_MS;
+  }
   return activeNodeRun?.executorType === "ts" ? POLL_INTERVAL_MS : false;
 }
 

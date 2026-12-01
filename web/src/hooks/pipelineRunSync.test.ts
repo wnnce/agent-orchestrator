@@ -306,22 +306,117 @@ function runningDetail(): PipelineRunDetail {
   };
 }
 
+function controlPollTimers() {
+  const wasServer = environmentManager.isServer();
+  environmentManager.setIsServer(() => false);
+  const timers = new Map<number, () => void>();
+  let nextTimerId = 0;
+  const setInterval = spyOn(timeoutManager, "setInterval").mockImplementation((callback) => {
+    const id = ++nextTimerId;
+    timers.set(id, callback);
+    return id;
+  });
+  const clearInterval = spyOn(timeoutManager, "clearInterval").mockImplementation((id) => {
+    timers.delete(Number(id));
+  });
+
+  return {
+    timers,
+    restore() {
+      setInterval.mockRestore();
+      clearInterval.mockRestore();
+      environmentManager.setIsServer(() => wasServer);
+    },
+  };
+}
+
+test("polling discovers the next agent session after the claim refresh", async () => {
+  const { timers, restore } = controlPollTimers();
+  const client = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity, retry: false } },
+  });
+  const first = runningDetail();
+  const firstNode = first.nodeRuns[0];
+  firstNode.executorType = "agent";
+  firstNode.sessionId = "first-session";
+  const secondNode = {
+    ...firstNode,
+    nodeRunId: "next-node-run",
+    nodeId: "next-task",
+    sequence: 2,
+    sessionId: undefined,
+  };
+  let snapshot = first;
+  let actionReads = 0;
+  const secondSessionSeen = Promise.withResolvers<void>();
+  client.setQueryData(detailKey, first);
+  client.setQueryData(actionsKey, []);
+  const detail = new QueryObserver(client, {
+    queryKey: detailKey,
+    queryFn: async () => snapshot,
+    refetchInterval: ({ state }) => pipelineRunDetailPollInterval(true, state.data),
+  });
+  const actions = new QueryObserver(client, {
+    ...pipelineRunActionsQueryOptions(runId, true, first),
+    queryFn: async () => {
+      actionReads++;
+      return [];
+    },
+  });
+  const releaseDetail = detail.subscribe(({ data }) => {
+    if (data?.nodeRuns[1]?.sessionId === "second-session") secondSessionSeen.resolve();
+  });
+  const releaseActions = actions.subscribe(() => {});
+  const sync = setupSync(client);
+
+  try {
+    const [, emit, , connection] = await sync.subscription;
+    connection!(true);
+    await fireRefresh(sync.timers);
+    expect(timers.size).toBe(0);
+
+    snapshot = {
+      ...first,
+      run: {
+        ...first.run,
+        activeNodeRunId: secondNode.nodeRunId,
+        currentNodeId: secondNode.nodeId,
+      },
+      nodeRuns: [{ ...firstNode, status: "completed" }, secondNode],
+    };
+    emit(runEvent("pipeline.run.changed"));
+    await fireRefresh(sync.timers);
+    expect(detail.getCurrentResult().data?.run.activeNodeRunId).toBe(secondNode.nodeRunId);
+    expect(detail.getCurrentResult().data?.nodeRuns[1]?.sessionId).toBeUndefined();
+    expect(actionReads).toBe(2);
+    expect(timers.size).toBe(1);
+
+    snapshot = {
+      ...snapshot,
+      nodeRuns: [snapshot.nodeRuns[0], { ...secondNode, sessionId: "second-session" }],
+    };
+    const [pollDetail] = timers.values();
+    pollDetail();
+    await secondSessionSeen.promise;
+    expect(client.getQueryData<PipelineRunDetail>(detailKey)?.nodeRuns[1]?.sessionId).toBe(
+      "second-session",
+    );
+    expect(timers.size).toBe(0);
+    expect(actionReads).toBe(2);
+    expect(sync.timers.size).toBe(0);
+  } finally {
+    sync.stop();
+    releaseDetail();
+    releaseActions();
+    client.clear();
+    restore();
+  }
+});
+
 test.each(["completed", "cancelled"] as const)(
   "offline polling fetches the last action after detail becomes %s",
   async (status) => {
-    const wasServer = environmentManager.isServer();
-    environmentManager.setIsServer(() => false);
-    const timers = new Map<number, () => void>();
-    let nextTimerId = 0;
-    const setInterval = spyOn(timeoutManager, "setInterval").mockImplementation((callback) => {
-      const id = ++nextTimerId;
-      timers.set(id, callback);
-      return id;
-    });
-    const clearInterval = spyOn(timeoutManager, "clearInterval").mockImplementation((id) => {
-      timers.delete(Number(id));
-    });
-
+    const { timers, restore } = controlPollTimers();
     const client = new QueryClient({
       defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity, retry: false } },
     });
@@ -404,14 +499,12 @@ test.each(["completed", "cancelled"] as const)(
       releaseDetail();
       releaseActions();
       client.clear();
-      setInterval.mockRestore();
-      clearInterval.mockRestore();
-      environmentManager.setIsServer(() => wasServer);
+      restore();
     }
   },
 );
 
-test("online polling covers only the active TypeScript node's detail", () => {
+test("online polling covers the active TypeScript node's detail", () => {
   const detail = runningDetail();
 
   expect(pipelineRunDetailPollInterval(true, detail)).toBe(10_000);
@@ -421,13 +514,35 @@ test("online polling covers only the active TypeScript node's detail", () => {
   detail.run.activeNodeRunId = "other-node";
   expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
   detail.run.activeNodeRunId = "node-run";
-  detail.nodeRuns[0].executorType = "agent";
-  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
-
-  detail.nodeRuns[0].executorType = "ts";
   for (const status of ["completed", "cancelled"] as const) {
     detail.run.status = status;
     expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
     expect(pipelineRunDetailPollInterval(false, detail)).toBe(false);
   }
+});
+
+test("online polling follows the active agent only while its session is starting", () => {
+  const detail = runningDetail();
+  const node = detail.nodeRuns[0];
+  node.executorType = "agent";
+  detail.run.status = "queued";
+  node.status = "queued";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
+
+  detail.run.status = "running";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
+  node.status = "running";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(1_000);
+  expect(pipelineRunDetailPollInterval(false, detail)).toBe(10_000);
+
+  node.sessionId = "session";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
+  delete node.sessionId;
+  node.status = "failed";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
+  node.status = "running";
+  detail.run.status = "waiting";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
+  detail.run.status = "completed";
+  expect(pipelineRunDetailPollInterval(true, detail)).toBe(false);
 });
