@@ -243,6 +243,28 @@ export default [
       "unique-ts:typescript",
     ]);
   });
+
+  test("shares local modules across task files in each load", async () => {
+    const tasksDir = path.join(root, "tasks");
+    await mkdir(tasksDir);
+    await writeFile(
+      path.join(tasksDir, "_sequence.ts"),
+      "let n = 0; export function next() { return ++n; }",
+    );
+    for (const file of ["first.ts", "second.ts"]) {
+      await writeFile(
+        path.join(tasksDir, file),
+        `import { defineTask } from ${SDK};
+import { next } from "./_sequence";
+export default defineTask({ name: "Task " + next(), cron: "0 * * * *", run() {} });`,
+      );
+    }
+    const loader = new TaskLoader(silentLogger);
+    for (let load = 0; load < 2; load++) {
+      const tasks = await loader.loadProjectTasks(root, "demo");
+      expect(tasks.map((task) => task.name)).toEqual(["Task 1", "Task 2"]);
+    }
+  });
 });
 
 describe("TypeScript task end-to-end execution, dispatch, timeout, and hot reload", () => {

@@ -1,8 +1,8 @@
 import type { Dirent } from "node:fs";
-import { readdir, realpath } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import type { Logger } from "../observability/logger.ts";
-import { versionedProjectEntry } from "./project-modules.ts";
+import { ProjectModuleSnapshot } from "./project-modules.ts";
 
 const DEFAULT_IMPORT_TIMEOUT_MS = 10_000;
 
@@ -47,15 +47,30 @@ interface ImportModuleOptions {
   readonly timeoutMs?: number | undefined;
 }
 
-/** Loads a fresh snapshot of a module and its local imports, within a single time budget. */
+/** Loads one module with a fresh snapshot of its local imports. */
 export async function importDefault(
   filePath: string,
   options: ImportModuleOptions = {},
 ): Promise<unknown> {
-  const entry = await realpath(filePath);
-  const root =
-    options.rootDir === undefined ? path.dirname(entry) : await realpath(options.rootDir);
-  const timeoutMs = options.timeoutMs ?? DEFAULT_IMPORT_TIMEOUT_MS;
+  const load = await createModuleImporter(
+    options.rootDir ?? path.dirname(path.resolve(filePath)),
+    options.timeoutMs,
+  );
+  return load(filePath);
+}
+
+export type ModuleImporter = (filePath: string) => Promise<unknown>;
+
+/** Captures one version to share across a set of module entries. */
+export async function createModuleImporter(
+  rootDir: string,
+  timeoutMs = DEFAULT_IMPORT_TIMEOUT_MS,
+): Promise<ModuleImporter> {
+  const snapshot = await ProjectModuleSnapshot.capture(rootDir);
+  return (filePath) => importEntry(snapshot.entry(filePath), filePath, timeoutMs);
+}
+
+async function importEntry(entry: string, filePath: string, timeoutMs: number): Promise<unknown> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const deadline = new Promise<never>((_, reject) => {
@@ -64,10 +79,7 @@ export async function importDefault(
         timeoutMs,
       );
     });
-    const module: { default?: unknown } = await Promise.race([
-      import(versionedProjectEntry(entry, root)),
-      deadline,
-    ]);
+    const module: { default?: unknown } = await Promise.race([import(entry), deadline]);
     return module.default;
   } finally {
     clearTimeout(timer);
@@ -98,10 +110,13 @@ export async function loadModules<T>(dir: string, options: LoadModulesOptions<T>
   const { kind, logger, logFields } = options;
   const items: T[] = [];
   const definedIn = new Map<string, string>();
-  for (const filePath of await listModuleFiles(dir)) {
+  const files = await listModuleFiles(dir);
+  if (files.length === 0) return items;
+  const load = await createModuleImporter(options.rootDir ?? dir, options.timeoutMs);
+  for (const filePath of files) {
     let defined: readonly T[];
     try {
-      const exported = await importDefault(filePath, options);
+      const exported = await load(filePath);
       const result = await options.toItems(exported, filePath);
       defined = Array.isArray(result) ? result : [result as T];
     } catch (error) {

@@ -77,6 +77,34 @@ describe("loadProjectHooks", () => {
   it("returns no hooks for a project without a hooks directory", async () => {
     expect((await loadProjectHooks(os.tmpdir(), "none", logger)).size).toBe(0);
   });
+
+  it("shares a helper instance across hooks loaded together", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "hooks-shared-"));
+    const hooksDir = path.join(dir, "hooks");
+    const createContext = contextFactory(testContextServices(testProject()));
+    try {
+      await mkdir(hooksDir);
+      await writeFile(path.join(hooksDir, "_state.ts"), "export const state = { count: 0 };");
+      await writeFile(
+        path.join(hooksDir, "increment.ts"),
+        'import { state } from "./_state";\n' +
+          hookFile('{ name: "Increment", handle: () => { state.count++; } }'),
+      );
+      await writeFile(
+        path.join(hooksDir, "count.ts"),
+        'import { state } from "./_state.ts";\n' +
+          hookFile('{ name: "Count", handle: () => new Response(String(state.count)) }'),
+      );
+      const hooks = await loadProjectHooks(dir, "demo", logger);
+      const increment = hooks.get("increment")!;
+      const count = hooks.get("count")!;
+      const request = new Request("http://x/");
+      await deliverHook(increment, request, createContext);
+      expect(await (await deliverHook(count, request, createContext)).text()).toBe("1");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 function loaded(spec: Omit<HookSpec, "name"> & { name?: string }): LoadedHook {
@@ -326,14 +354,17 @@ export function read() {
     }
   });
 
-  it("resolves computed imports from a hook's helper and reloads the handler", async () => {
+  it("keeps the first computed import of an in-flight hook on its accepted version", async () => {
     const entry = path.join(projectDir, "hooks", "dispatch.ts");
     const handlerDir = path.join(projectDir, "handlers");
     const handler = path.join(handlerDir, "message.ts");
     await mkdir(handlerDir);
     await writeFile(
       path.join(handlerDir, "dispatch.ts"),
-      "export const dispatch = (name: string) => import('./' + name + '.ts');",
+      `export const dispatch = (name: string, useFileUrl: boolean) => {
+        const relative = "./" + name;
+        return import(useFileUrl ? new URL(relative, import.meta.url).href : relative);
+      };`,
     );
     await writeFile(
       entry,
@@ -341,7 +372,10 @@ export function read() {
         hookFile(`{
           name: "Dispatch",
           handle: async (request) => {
-            const { default: message } = await dispatch(await request.text());
+            const { default: message } = await dispatch(
+              await request.text(),
+              request.headers.has("use-file-url"),
+            );
             return new Response(message);
           },
         }`),
@@ -351,7 +385,7 @@ export function read() {
       hooks.handle("dispatch", new Request("http://x/", { method: "POST", body: "message" }));
     const started = Promise.withResolvers<void>();
     const read = Promise.withResolvers<string>();
-    const heldRequest = new Request("http://x/");
+    const heldRequest = new Request("http://x/", { headers: { "use-file-url": "1" } });
     heldRequest.text = () => {
       started.resolve();
       return read.promise;
@@ -360,11 +394,10 @@ export function read() {
     try {
       await writeFile(handler, 'export default "old";');
       await manager.reload("demo", "hooks");
-      expect(await (await call()).text()).toBe("old");
-
       delivery = hooks.handle("dispatch", heldRequest);
       await Promise.race([started.promise, delivery]);
-      await writeFile(handler, 'export default "new";');
+      await rm(handler);
+      await writeFile(path.join(handlerDir, "message.js"), 'export default "new";');
       await manager.reload("demo", "hooks");
       expect(await (await call()).text()).toBe("new");
       read.resolve("message");
@@ -373,7 +406,51 @@ export function read() {
       read.resolve("message");
       await delivery?.catch(() => {});
       await rm(entry);
+      await rm(handlerDir, { recursive: true, force: true });
       await manager.reload("demo", "hooks");
+    }
+  });
+
+  it("loads native local CommonJS exports and reloads nested dependencies", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "hooks-commonjs-"));
+    const hooksDir = path.join(dir, "hooks");
+    const createContext = contextFactory(testContextServices(testProject()));
+    const logger = new Logger({ sink: () => {} });
+    try {
+      await mkdir(hooksDir);
+      const value = path.join(hooksDir, "_value.cjs");
+      await writeFile(value, 'module.exports = "old";');
+      await writeFile(
+        path.join(hooksDir, "_common.cjs"),
+        'module.exports = { value: require("./_value") };',
+      );
+      await writeFile(
+        path.join(hooksDir, "common.ts"),
+        'import common, { value } from "./_common.cjs";\n' +
+          hookFile(`{
+            name: "CommonJS",
+            handle: () => Response.json([common.value, value, common === require("./_common.cjs")]),
+          }`),
+      );
+      const request = new Request("http://x/");
+      const first = (await loadProjectHooks(dir, "demo", logger)).get("common");
+      expect(first).toBeDefined();
+      expect(await (await deliverHook(first!, request, createContext)).json()).toEqual([
+        "old",
+        "old",
+        true,
+      ]);
+
+      await writeFile(value, 'module.exports = "new";');
+      const updated = (await loadProjectHooks(dir, "demo", logger)).get("common");
+      expect(updated).toBeDefined();
+      expect(await (await deliverHook(updated!, request, createContext)).json()).toEqual([
+        "new",
+        "new",
+        true,
+      ]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
     }
   });
 

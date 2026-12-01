@@ -34,12 +34,18 @@ one project run in request order. Different projects can reload independently.
   [Pipeline SDK](pipeline-sdk.md#8-run-definitions-and-topology-versions) for restart behavior.
 
 The service also loads these files at startup. The API is the only way to reload while it runs.
-Each reload evaluates fresh copies of the entry modules and their relative imports inside the
-project directory. Shared helpers can live in other project subdirectories. Calls to `import()`
-resolve from the source file and load dependencies on first use for that version. Files read
-during module initialization, such as a Markdown prompt read relative to `import.meta.url`,
-are read again on reload. Repository SDK imports, third-party packages, and `require()` use
-Bun's native resolution and shared cache.
+Each reload captures a copy of the project's local module files before loading the entry modules.
+Entries in the same load share one instance of each local helper, including helpers in other
+project subdirectories. Bun evaluates dynamic imports lazily against the captured files. An
+in-flight handler can import a file from its version for the first time even after an edit or
+deletion. Local CommonJS imports and `require()` use Bun's native loading semantics on those files.
+Third-party packages and imports outside the project use Bun's shared cache.
+
+ES modules expose their original source location through `import.meta.url`, `import.meta.dirname`,
+and `import.meta.filename`. Reading a Markdown prompt through those paths during initialization
+reads the source file again on reload. CommonJS path globals refer to the captured files. The
+copies occupy temporary disk space for the service process lifetime so older handlers can still
+use lazy imports. Normal process exit removes them.
 
 Project registration, `project.yaml`, tools, skills, `_global_`, and `projects/.listeners/` use
 their existing lifecycle.
