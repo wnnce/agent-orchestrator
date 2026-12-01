@@ -594,6 +594,88 @@ describe("pipeline cleanups", () => {
     }
   });
 
+  it("requeues a failed cleanup while another cleanup handler is running", async () => {
+    const started = Promise.withResolvers<void>();
+    const releaseHandler = Promise.withResolvers<void>();
+    const calls: string[] = [];
+    const fail = async () => {
+      throw new Error("service unavailable");
+    };
+    const broken = defineCleanup({ maxAttempts: 1, run: fail });
+    const initiallyHeld = defineCleanup({ maxAttempts: 1, run: fail });
+    const held = defineCleanup({
+      async run() {
+        calls.push("held started");
+        started.resolve();
+        await releaseHandler.promise;
+        calls.push("held finished");
+      },
+    });
+    const repaired = defineCleanup({
+      async run() {
+        calls.push("repaired");
+      },
+    });
+    const definition = (first: typeof broken, second: typeof broken) =>
+      definePipeline({
+        id: "flow",
+        name: "Flow",
+        cleanups: { first, second },
+        nodes: [
+          node.code({
+            id: "deploy",
+            name: "Deploy",
+            async run(ctx) {
+              await ctx.defer(second, {});
+              await ctx.defer(first, {});
+              return { action: "next", summary: "deployed", content: "ok" };
+            },
+          }),
+        ],
+      });
+    const { engine, settledRun, compile } = await startEngine(definition(broken, initiallyHeld));
+    try {
+      const { run } = await engine.startRun({ pipelineId: "flow", title: "Run" });
+      await settledRun(run.runId);
+      await engine.syncDefinitions([await compile(definition(broken, held))]);
+      expect((await engine.retryCleanups(run.runId)).retried).toBe(2);
+      await started.promise;
+      expect((await engine.listCleanups(run.runId)).find((c) => c.key === "first")?.status).toBe(
+        "failed",
+      );
+
+      await engine.syncDefinitions([await compile(definition(repaired, initiallyHeld))]);
+      let retryResult: Awaited<ReturnType<PipelineEngine["retryCleanups"]>> | undefined;
+      const retry = engine.retryCleanups(run.runId).then((result) => {
+        retryResult = result;
+      });
+      try {
+        expect(await waitFor(() => retryResult, 1_000)).toMatchObject({
+          retried: 1,
+          run: { status: "completed" },
+        });
+        expect((await engine.listCleanups(run.runId)).find((c) => c.key === "first")).toMatchObject(
+          {
+            status: "pending",
+            attempts: 0,
+          },
+        );
+        expect(calls).toEqual(["held started"]);
+        await engine.syncDefinitions([]);
+      } finally {
+        releaseHandler.resolve();
+        await retry;
+      }
+      await waitFor(async () =>
+        (await engine.listCleanups(run.runId)).every((c) => c.status === "done"),
+      );
+      expect(calls).toEqual(["held started", "held finished", "repaired"]);
+    } finally {
+      releaseHandler.resolve();
+      await engine.stop();
+    }
+  });
+
   it("retries a newly failed cleanup while another retry is still in backoff", async () => {
     const broken = async () => {
       throw new Error("service unavailable");

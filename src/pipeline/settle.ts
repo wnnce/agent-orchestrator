@@ -63,6 +63,7 @@ export class PipelineSettler {
   private readonly passes = new Map<string, Promise<void>>();
   private readonly again = new Set<string>();
   private readonly resets = new Map<string, Promise<CleanupRetryResult>>();
+  private readonly stateUpdates = new Map<string, Promise<unknown>>();
   /** Each cleanup can have been retried under a different definition. */
   private readonly retrySpecs = new Map<string, Map<string, PipelineCleanupSpec | undefined>>();
   private readonly stopping = new AbortController();
@@ -80,15 +81,20 @@ export class PipelineSettler {
       this.again.add(runId);
       return current;
     }
-    const reset = this.resets.get(runId);
     const pass = (async () => {
-      // A reset may have requeued some cleanups even when it failed. The requester gets the error.
-      if (reset) await Promise.allSettled([reset]);
-      do {
-        this.again.delete(runId);
-        await this.settleOnce(runId);
-      } while (this.again.has(runId) && !this.stopping.signal.aborted);
-    })().finally(() => this.passes.delete(runId));
+      try {
+        do {
+          this.again.delete(runId);
+          await this.settleOnce(runId);
+        } while (this.again.has(runId) && !this.stopping.signal.aborted);
+      } finally {
+        this.passes.delete(runId);
+        // A failed pass may have received another request before it stopped.
+        if (this.again.delete(runId) && !this.stopping.signal.aborted) {
+          void this.settle(runId).catch((error) => this.warnSettle(runId, error));
+        }
+      }
+    })();
     this.passes.set(runId, pass);
     return pass;
   }
@@ -112,11 +118,8 @@ export class PipelineSettler {
   ): Promise<CleanupRetryResult> {
     const current = this.resets.get(runId);
     if (current) return current;
-    // Earlier passes finish before the reset. Later passes wait for the reset and its bindings.
-    const pass = this.passes.get(runId);
     let retried = 0;
-    const reset = (async () => {
-      await pass;
+    const reset = this.withCleanupState(runId, async () => {
       const { store, projectId } = this.deps;
       const run = await store.getRun(runId);
       if (run?.projectId !== projectId) {
@@ -144,7 +147,7 @@ export class PipelineSettler {
         retried += 1;
       }
       return { retried, run };
-    })().finally(() => {
+    }).finally(() => {
       this.resets.delete(runId);
       // Run even a partially successful reset. It does not need to wait for the alarm.
       if (retried > 0) void this.settle(runId).catch((error) => this.warnSettle(runId, error));
@@ -159,24 +162,45 @@ export class PipelineSettler {
     await Promise.allSettled([...this.resets.values(), ...this.passes.values()]);
   }
 
+  /** Serializes persisted cleanup state with its bindings. Handlers run outside this queue. */
+  private withCleanupState<T>(runId: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.stateUpdates.get(runId) ?? Promise.resolve();
+    const update = previous.then(operation, operation).finally(() => {
+      if (this.stateUpdates.get(runId) === update) this.stateUpdates.delete(runId);
+    });
+    this.stateUpdates.set(runId, update);
+    return update;
+  }
+
   private async settleOnce(runId: string): Promise<void> {
     const { store } = this.deps;
     const run = await store.getRun(runId);
     // Cleanups of a run still in flow wait until it ends; a final run only reruns retried ones.
     if (!run?.outcome || (run.status !== "settling" && !isFinal(run.status))) return;
 
-    const now = Date.now();
-    const due = (await store.listCleanups(runId))
-      .filter(
-        (c) => c.status === "pending" && (!c.nextAttemptAt || Date.parse(c.nextAttemptAt) <= now),
-      )
-      .reverse();
+    const due = await this.withCleanupState(runId, async () => {
+      const now = Date.now();
+      return (await store.listCleanups(runId))
+        .filter(
+          (c) => c.status === "pending" && (!c.nextAttemptAt || Date.parse(c.nextAttemptAt) <= now),
+        )
+        .reverse();
+    });
     for (const cleanup of due) {
       if (this.stopping.signal.aborted) return;
       await this.runCleanup(run, run.outcome, cleanup);
     }
 
-    if (this.stopping.signal.aborted || isFinal(run.status)) return;
+    if (!isFinal(run.status)) {
+      // A retry must either see the final run or be counted as pending before workspace removal.
+      await this.withCleanupState(runId, () => this.finalize(run));
+    }
+  }
+
+  private async finalize(run: PipelineRunRecord): Promise<void> {
+    if (this.stopping.signal.aborted) return;
+    const { store } = this.deps;
+    const { runId } = run;
     const cleanups = await store.listCleanups(runId);
     if (cleanups.some((c) => c.status === "pending")) return;
     // The workspace is the orchestrator's own: a failure to remove it needs a person, and is no
@@ -224,59 +248,61 @@ export class PipelineSettler {
           () => this.execute(run, outcome, cleanup, spec, attempt, logs),
         )
       : `cleanup "${cleanup.cleanupName}" is not defined in pipeline "${run.pipelineId}"`;
-    // Stopped halfway: the attempt does not count, it runs again after the restart.
-    if (this.stopping.signal.aborted) return;
+    await this.withCleanupState(run.runId, async () => {
+      // Stopped halfway: the attempt does not count, it runs again after the restart.
+      if (this.stopping.signal.aborted) return;
 
-    const finishedAt = new Date().toISOString();
-    if (error === undefined) {
-      await this.deps.store.updateCleanup(run.runId, cleanup.key, {
-        status: "done",
-        attempts: attempt,
-        logs,
-        finishedAt,
-        clearNextAttemptAt: true,
-        clearLastError: true,
+      const finishedAt = new Date().toISOString();
+      if (error === undefined) {
+        await this.deps.store.updateCleanup(run.runId, cleanup.key, {
+          status: "done",
+          attempts: attempt,
+          logs,
+          finishedAt,
+          clearNextAttemptAt: true,
+          clearLastError: true,
+        });
+        this.releaseRetrySpec(run.runId, cleanup.key);
+        return;
+      }
+
+      this.deps.logger.warn("pipeline cleanup failed", {
+        projectId: run.projectId,
+        runId: run.runId,
+        cleanupKey: cleanup.key,
+        attempt,
+        error,
       });
-      this.releaseRetrySpec(run.runId, cleanup.key);
-      return;
-    }
-
-    this.deps.logger.warn("pipeline cleanup failed", {
-      projectId: run.projectId,
-      runId: run.runId,
-      cleanupKey: cleanup.key,
-      attempt,
-      error,
-    });
-    // An undefined cleanup cannot succeed by retrying.
-    if (spec && attempt < spec.maxAttempts) {
-      const base = this.deps.retryBaseMs ?? DEFAULT_RETRY_BASE_MS;
-      const delay = Math.min(base * 2 ** (attempt - 1), RETRY_MAX_MS);
+      // An undefined cleanup cannot succeed by retrying.
+      if (spec && attempt < spec.maxAttempts) {
+        const base = this.deps.retryBaseMs ?? DEFAULT_RETRY_BASE_MS;
+        const delay = Math.min(base * 2 ** (attempt - 1), RETRY_MAX_MS);
+        await this.deps.store.updateCleanup(run.runId, cleanup.key, {
+          attempts: attempt,
+          lastError: error,
+          logs,
+          nextAttemptAt: new Date(Date.now() + delay).toISOString(),
+        });
+        this.deps.retryScheduled();
+        return;
+      }
       await this.deps.store.updateCleanup(run.runId, cleanup.key, {
+        status: "failed",
         attempts: attempt,
         lastError: error,
         logs,
-        nextAttemptAt: new Date(Date.now() + delay).toISOString(),
+        finishedAt,
+        clearNextAttemptAt: true,
       });
-      this.deps.retryScheduled();
-      return;
-    }
-    await this.deps.store.updateCleanup(run.runId, cleanup.key, {
-      status: "failed",
-      attempts: attempt,
-      lastError: error,
-      logs,
-      finishedAt,
-      clearNextAttemptAt: true,
-    });
-    this.releaseRetrySpec(run.runId, cleanup.key);
-    this.deps.cleanupFailed(run, {
-      ...cleanup,
-      status: "failed",
-      attempts: attempt,
-      lastError: error,
-      logs,
-      finishedAt,
+      this.releaseRetrySpec(run.runId, cleanup.key);
+      this.deps.cleanupFailed(run, {
+        ...cleanup,
+        status: "failed",
+        attempts: attempt,
+        lastError: error,
+        logs,
+        finishedAt,
+      });
     });
   }
 
