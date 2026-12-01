@@ -1,5 +1,5 @@
-import React from "react";
-import { CheckCircle2, Clock, FileText, ShieldAlert } from "lucide-react";
+import React, { useState } from "react";
+import { CheckCircle2, ChevronRight, Clock, FileText, ShieldAlert } from "lucide-react";
 import type {
   PipelineNodeRunRecord,
   PipelineNodeSnapshot,
@@ -47,8 +47,9 @@ export function PipelineStagesSidebar({
   onSelectNodeRun,
   onSelectUnreachedNode,
 }: PipelineStagesSidebarProps) {
+  const [expandedByNode, setExpandedByNode] = useState(() => new Map<string, boolean>());
   const attemptsByNode = new Map<string, PipelineNodeRunRecord[]>();
-  for (const nr of nodeRuns) {
+  for (const nr of nodeRuns.toSorted((a, b) => a.sequence - b.sequence)) {
     const list = attemptsByNode.get(nr.nodeId) ?? [];
     list.push(nr);
     attemptsByNode.set(nr.nodeId, list);
@@ -78,6 +79,7 @@ export function PipelineStagesSidebar({
         <button
           type="button"
           onClick={onSelectOverview}
+          aria-current={isOverviewSelected || undefined}
           className={`w-full text-left px-2.5 py-2 rounded-[var(--radius-sm)] border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
             isOverviewSelected
               ? "bg-[var(--bg-surface-elevated)] border-[var(--border-strong)] text-[var(--text-primary)] font-semibold"
@@ -104,8 +106,11 @@ export function PipelineStagesSidebar({
         </span>
       </div>
 
-      {/* Vertical Stage List */}
-      <div className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-1">
+      <ul
+        role="list"
+        aria-label="执行阶段"
+        className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-1"
+      >
         {executionNodes.map((node, idx) => {
           const attempts = attemptsByNode.get(node.id) ?? [];
           const latestAttempt = attempts[attempts.length - 1];
@@ -122,6 +127,9 @@ export function PipelineStagesSidebar({
             : "bg-[var(--border-strong)]";
           const execStyle = getExecutorStyle(node.executor);
           const hasMultipleAttempts = attempts.length > 1;
+          const isExpanded =
+            attempts.length > 0 && (expandedByNode.get(node.id) ?? hasMultipleAttempts);
+          const toggleLabel = `${isExpanded ? "折叠" : "展开"} ${node.name} 的执行记录`;
 
           const handleStageClick = () => {
             if (latestAttempt) {
@@ -132,61 +140,86 @@ export function PipelineStagesSidebar({
           };
 
           return (
-            <div key={node.id} className="space-y-1">
-              <button
-                type="button"
-                onClick={handleStageClick}
-                className={`w-full text-left px-2.5 py-2 rounded-[var(--radius-sm)] border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                  isStageSelected && !hasMultipleAttempts
-                    ? "bg-[var(--bg-surface-elevated)] border-[var(--border-strong)] text-[var(--text-primary)]"
-                    : isStageSelected
-                      ? "bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-primary)]"
-                      : isCurrent
-                        ? "bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
-                        : "bg-transparent border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]/60 hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
-                  <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums shrink-0">
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    className={`text-xs truncate ${
-                      isStageSelected || isCurrent
-                        ? "font-semibold text-[var(--text-primary)]"
-                        : attempts.length > 0
-                          ? "font-medium text-[var(--text-primary)]"
-                          : "text-[var(--text-muted)]"
-                    }`}
-                    title={`${node.name} (${node.id})`}
+            <li key={node.id} className="space-y-1">
+              <div className="relative">
+                {latestAttempt && (
+                  <button
+                    type="button"
+                    aria-label={toggleLabel}
+                    aria-expanded={isExpanded}
+                    title={toggleLabel}
+                    onClick={() =>
+                      setExpandedByNode((prev) =>
+                        new Map(prev).set(node.id, !(prev.get(node.id) ?? hasMultipleAttempts)),
+                      )
+                    }
+                    className="absolute left-1 top-1/2 -translate-y-1/2 size-6 rounded-[var(--radius-xs)] grid place-items-center text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
-                    {node.name}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  {node.gate === "manual" && (
-                    <span title="人工确认门禁" className="text-violet-600 dark:text-violet-400">
-                      <ShieldAlert className="w-3 h-3" />
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={`size-3.5 ${isExpanded ? "rotate-90" : ""}`}
+                    />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleStageClick}
+                  aria-current={(isStageSelected && !isExpanded) || undefined}
+                  className={`w-full text-left pl-8 pr-2.5 py-2 rounded-[var(--radius-sm)] border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                    isStageSelected && !isExpanded
+                      ? "bg-[var(--bg-surface-elevated)] border-[var(--border-strong)] text-[var(--text-primary)]"
+                      : isStageSelected
+                        ? "bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-primary)]"
+                        : isCurrent
+                          ? "bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                          : "bg-transparent border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]/60 hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
+                    <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums shrink-0">
+                      {String(idx + 1).padStart(2, "0")}
                     </span>
-                  )}
-                  {hasMultipleAttempts ? (
-                    <span className="px-1.5 py-0 rounded text-[9.5px] font-mono bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                      ×{attempts.length}
-                    </span>
-                  ) : (
                     <span
-                      className={`px-1.5 py-0 rounded text-[9.5px] font-mono border ${execStyle.badgeClass}`}
+                      className={`text-xs truncate ${
+                        isStageSelected || isCurrent
+                          ? "font-semibold text-[var(--text-primary)]"
+                          : attempts.length > 0
+                            ? "font-medium text-[var(--text-primary)]"
+                            : "text-[var(--text-muted)]"
+                      }`}
+                      title={`${node.name} (${node.id})`}
                     >
-                      {execStyle.label}
+                      {node.name}
                     </span>
-                  )}
-                </div>
-              </button>
+                  </div>
 
-              {hasMultipleAttempts && (
-                <div className="ml-3.5 pl-2.5 border-l border-[var(--border-default)] space-y-0.5 py-0.5">
+                  <div className="flex items-center gap-1 shrink-0">
+                    {node.gate === "manual" && (
+                      <span title="人工确认门禁" className="text-violet-600 dark:text-violet-400">
+                        <ShieldAlert className="w-3 h-3" />
+                      </span>
+                    )}
+                    {hasMultipleAttempts ? (
+                      <span className="px-1.5 py-0 rounded text-[9.5px] font-mono bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                        ×{attempts.length}
+                      </span>
+                    ) : (
+                      <span
+                        className={`px-1.5 py-0 rounded text-[9.5px] font-mono border ${execStyle.badgeClass}`}
+                      >
+                        {execStyle.label}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              </div>
+
+              {isExpanded && (
+                <ul
+                  role="list"
+                  className="ml-4 pl-2.5 border-l border-[var(--border-default)] space-y-0.5 py-0.5"
+                >
                   {attempts.map((attempt) => {
                     const isAttemptSelected =
                       !isOverviewSelected &&
@@ -199,70 +232,74 @@ export function PipelineStagesSidebar({
                       : null;
 
                     return (
-                      <button
-                        key={attempt.nodeRunId}
-                        type="button"
-                        onClick={() => onSelectNodeRun(attempt.nodeRunId)}
-                        className={`w-full text-left px-2 py-1.5 rounded-[var(--radius-xs)] border transition-colors cursor-pointer flex items-center justify-between gap-1.5 text-[11px] font-mono ${
-                          isAttemptSelected
-                            ? "bg-[var(--bg-surface-elevated)] border-[var(--border-strong)] text-[var(--text-primary)] font-semibold"
-                            : "bg-transparent border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]/60 hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${attemptStatus.dotClass}`}
+                      <li key={attempt.nodeRunId}>
+                        <button
+                          type="button"
+                          aria-current={isAttemptSelected || undefined}
+                          onClick={() => onSelectNodeRun(attempt.nodeRunId)}
+                          className={`w-full text-left px-2 py-1.5 rounded-[var(--radius-xs)] border transition-colors cursor-pointer flex items-center justify-between gap-1.5 text-[11px] font-mono ${
+                            isAttemptSelected
+                              ? "bg-[var(--bg-surface-elevated)] border-[var(--border-strong)] text-[var(--text-primary)] font-semibold"
+                              : "bg-transparent border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]/60 hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${attemptStatus.dotClass}`}
+                            />
+                            <span>#{attempt.attempt}</span>
+                            {finalActionStyle ? (
+                              <span className="text-[10px] text-[var(--text-muted)] truncate">
+                                {finalActionStyle.label}
+                              </span>
+                            ) : isAttemptActive ? (
+                              <span className="text-[10px] text-blue-600 dark:text-blue-400">
+                                active
+                              </span>
+                            ) : null}
+                          </div>
+                          <PipelineNodeDuration
+                            nodeRun={attempt}
+                            className={`${pipelineDurationWidthClassName} text-right font-mono text-[10px] text-[var(--text-muted)] shrink-0`}
                           />
-                          <span>#{attempt.attempt}</span>
-                          {finalActionStyle ? (
-                            <span className="text-[10px] text-[var(--text-muted)] truncate">
-                              {finalActionStyle.label}
-                            </span>
-                          ) : isAttemptActive ? (
-                            <span className="text-[10px] text-blue-600 dark:text-blue-400">
-                              active
-                            </span>
-                          ) : null}
-                        </div>
-                        <PipelineNodeDuration
-                          nodeRun={attempt}
-                          className={`${pipelineDurationWidthClassName} text-right font-mono text-[10px] text-[var(--text-muted)] shrink-0`}
-                        />
-                      </button>
+                        </button>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )}
-            </div>
+            </li>
           );
         })}
 
         {/* End Row (grounds the end of the pipeline and opens Overview) */}
-        <button
-          type="button"
-          onClick={onSelectOverview}
-          className="w-full text-left px-2.5 py-2 rounded-[var(--radius-sm)] border border-transparent hover:bg-[var(--bg-surface-hover)]/60 transition-colors cursor-pointer flex items-center justify-between gap-2 text-[var(--text-muted)]"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                runStatus === "settling"
-                  ? "bg-teal-500 animate-pulse"
-                  : runStatus === "completed"
-                    ? "bg-emerald-500"
-                    : runStatus === "cancelled"
-                      ? "bg-neutral-400"
-                      : "bg-[var(--border-strong)]"
-              }`}
-            />
-            <span className="font-mono text-[10px] tabular-nums shrink-0">
-              {String(executionNodes.length + 1).padStart(2, "0")}
-            </span>
-            <span className="text-xs truncate">End</span>
-          </div>
-          <span className="text-[9.5px] font-mono">{endLabel}</span>
-        </button>
-      </div>
+        <li>
+          <button
+            type="button"
+            onClick={onSelectOverview}
+            className="w-full text-left pl-8 pr-2.5 py-2 rounded-[var(--radius-sm)] border border-transparent hover:bg-[var(--bg-surface-hover)]/60 transition-colors cursor-pointer flex items-center justify-between gap-2 text-[var(--text-muted)]"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  runStatus === "settling"
+                    ? "bg-teal-500 animate-pulse"
+                    : runStatus === "completed"
+                      ? "bg-emerald-500"
+                      : runStatus === "cancelled"
+                        ? "bg-neutral-400"
+                        : "bg-[var(--border-strong)]"
+                }`}
+              />
+              <span className="font-mono text-[10px] tabular-nums shrink-0">
+                {String(executionNodes.length + 1).padStart(2, "0")}
+              </span>
+              <span className="text-xs truncate">End</span>
+            </div>
+            <span className="text-[9.5px] font-mono">{endLabel}</span>
+          </button>
+        </li>
+      </ul>
 
       {/* Compact Footer Status */}
       <div className="px-3.5 py-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[10.5px] font-mono text-[var(--text-muted)] shrink-0">
