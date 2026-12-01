@@ -7,7 +7,7 @@ import type { PipelineNodeRunRecord } from "../../types";
 import { formatDateTime } from "../../utils/formatters";
 import { LiveCountdown } from "../common/LiveTime";
 import { LogViewer, type LogEntry } from "../common/LogViewer";
-import { PipelineNodeDuration } from "./PipelineDuration";
+import { PipelineNodeDuration, pipelineDurationWidthClassName } from "./PipelineDuration";
 import { getPipelineStatusStyle } from "./pipelineStatus";
 
 interface PipelineTsNodePanelProps {
@@ -97,7 +97,7 @@ export function PipelineTsNodePanel({
             <span className="text-[var(--border-strong)]">·</span>
             <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-secondary)]">
               <Clock className="w-3 h-3 text-[var(--text-muted)]" />
-              <PipelineNodeDuration nodeRun={nodeRun} className="min-w-[8ch] whitespace-nowrap" />
+              <PipelineNodeDuration nodeRun={nodeRun} className={pipelineDurationWidthClassName} />
             </span>
             {nodeRun.pollCount > 0 && (
               <>

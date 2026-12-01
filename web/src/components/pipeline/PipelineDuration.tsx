@@ -2,6 +2,8 @@ import type { PipelineNodeRunRecord, PipelineRunRecord } from "../../types";
 import { LiveDuration } from "../common/LiveTime";
 import { isFinalRunStatus } from "./pipelineStatus";
 
+export const pipelineDurationWidthClassName = "inline-block min-w-[10ch] whitespace-nowrap";
+
 export interface PipelineRunTiming {
   startedAt: string;
   finishedAt?: string;
@@ -21,7 +23,7 @@ export function getPipelineRunTiming(
 }
 
 export function PipelineRunDuration(timing: PipelineRunTiming) {
-  return <LiveDuration {...timing} className="inline-block min-w-[10ch] whitespace-nowrap" />;
+  return <LiveDuration {...timing} className={pipelineDurationWidthClassName} />;
 }
 
 export function PipelineNodeDuration({

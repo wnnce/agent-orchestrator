@@ -9,6 +9,7 @@ import type {
 import {
   PipelineNodeDuration,
   PipelineRunDuration,
+  pipelineDurationWidthClassName,
   type PipelineRunTiming,
 } from "./PipelineDuration";
 import { getActionStyle, getExecutorStyle, getPipelineStatusStyle } from "./pipelineStatus";
@@ -225,7 +226,7 @@ export function PipelineStagesSidebar({
                         </div>
                         <PipelineNodeDuration
                           nodeRun={attempt}
-                          className="min-w-[8ch] whitespace-nowrap text-right font-mono text-[10px] text-[var(--text-muted)] shrink-0"
+                          className={`${pipelineDurationWidthClassName} text-right font-mono text-[10px] text-[var(--text-muted)] shrink-0`}
                         />
                       </button>
                     );

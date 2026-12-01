@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -10,6 +10,8 @@ import {
   PipelineNodeDuration,
   PipelineRunDuration,
 } from "./PipelineDuration";
+import { PipelineStagesSidebar } from "./PipelineStagesSidebar";
+import { PipelineTsNodePanel } from "./PipelineTsNodePanel";
 
 const createdAt = "2026-01-01T00:00:00Z";
 const finishedAt = "2026-01-01T00:01:15Z";
@@ -84,6 +86,73 @@ test.each([
     `<span class="tabular-nums inline-block min-w-[10ch] whitespace-nowrap">${text}</span>`,
   );
 });
+
+test.each([
+  [60_009_000, "1000m 9s"],
+  [60_010_000, "1000m 10s"],
+] as const)(
+  "waiting node durations reserve room beside their labels (%i ms)",
+  (elapsedMs, text) => {
+    const nodeRun: PipelineNodeRunRecord = {
+      ...failedNode,
+      nodeRunId: "waiting-attempt",
+      attempt: 2,
+      status: "waiting",
+      finishedAt: undefined,
+      pollCount: 4,
+      nextPollAt: new Date(Date.parse(createdAt) + 60_019_000).toISOString(),
+    };
+
+    setSystemTime(new Date(Date.parse(createdAt) + elapsedMs));
+    try {
+      const panel = renderToStaticMarkup(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(PipelineTsNodePanel, { nodeRun, isActive: true }),
+        ),
+      );
+      const sidebar = renderToStaticMarkup(
+        createElement(PipelineStagesSidebar, {
+          nodes: [
+            {
+              id: nodeRun.nodeId,
+              name: "Poll",
+              executor: "ts",
+              gate: "auto",
+              allowPrev: false,
+              prevTargets: [],
+              maxLoops: 0,
+              allowFinish: false,
+            },
+          ],
+          nodeRuns: [failedNode, nodeRun],
+          runStatus: "waiting",
+          currentNodeId: nodeRun.nodeId,
+          activeNodeRunId: nodeRun.nodeRunId,
+          isOverviewSelected: false,
+          selectedNodeRunId: nodeRun.nodeRunId,
+          sseConnected: true,
+          runTiming: { startedAt: createdAt, running: true },
+          onSelectOverview: () => {},
+          onSelectNodeRun: () => {},
+          onSelectUnreachedNode: () => {},
+        }),
+      );
+
+      expect(panel).toContain("Polls: 4");
+      expect(panel).toContain("Next poll");
+      expect(panel).toContain(
+        `<span class="tabular-nums inline-block min-w-[10ch] whitespace-nowrap">${text}</span>`,
+      );
+      expect(sidebar).toContain(
+        `<span class="tabular-nums inline-block min-w-[10ch] whitespace-nowrap text-right font-mono text-[10px] text-[var(--text-muted)] shrink-0">${text}</span>`,
+      );
+    } finally {
+      setSystemTime(undefined);
+    }
+  },
+);
 
 test("a finished attempt uses its own timing and legacy terminal attempts stay static", () => {
   expect(
