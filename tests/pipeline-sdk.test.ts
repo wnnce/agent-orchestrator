@@ -520,9 +520,7 @@ export default definePipeline({
         type: "object",
         required: ["suggestedBranch"],
       });
-      expect(toJsonSchema(engine.pipelineNextInput("typed-flow", "design")!)).toEqual(
-        designNextJson,
-      );
+      expect(toJsonSchema(engine.pipelineNextInput(nodeOwner("design"))!)).toEqual(designNextJson);
 
       // For `implement` -> next node is `untyped_step` (no input schema) -> `data` is omitted!
       const piImplTools = piToolsFor(sessionToolsAt("implement"));

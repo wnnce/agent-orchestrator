@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ArtifactStore } from "../src/artifacts/store.ts";
@@ -454,6 +454,7 @@ describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & F
     pipelineId?: string;
     tsHandlerCode?: string;
     tsTaskCode?: string;
+    store?: MemoryStore;
   }) {
     const rootDir = await makeTempDir("ao-pipe-e2e-");
     const repoDir = await createTempGitRepo(rootDir);
@@ -498,7 +499,7 @@ describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & F
       await writeFile(path.join(projectDir, "tasks", "trigger.ts"), options.tsTaskCode, "utf8");
     }
 
-    const store = new MemoryStore();
+    const store = options?.store ?? new MemoryStore();
     const logger = new Logger({ level: "error" });
 
     const project: ProjectConfig = {
@@ -1581,6 +1582,75 @@ export default definePipeline({
         return r?.status === "completed" ? r : undefined;
       });
       expect(JSON.parse(await Bun.file(countFile).text()).calls).toBe(1);
+    } finally {
+      await env.projectRuntime.stop();
+    }
+  });
+
+  it("keeps the published definition available during a revision write and after a failed write", async () => {
+    const code = (name: string) => `
+import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  name: ${JSON.stringify(name)},
+  nodes: [node.human({ id: "review", name: ${JSON.stringify(name)} })],
+});
+`;
+    const store = new MemoryStore();
+    const env = await createTestProjectRuntime({ pipelineCode: code("Original"), store });
+    const engine = env.projectRuntime.pipelines;
+    const pipelineFile = path.join(env.projectDir, "pipelines", "delivery.ts");
+    const createRevision = store.pipelines.createRevision.bind(store.pipelines);
+    const writing = Promise.withResolvers<void>();
+    const write = Promise.withResolvers<void>();
+    store.pipelines.createRevision = async (revision) => {
+      writing.resolve();
+      await write.promise;
+      return createRevision(revision);
+    };
+
+    try {
+      await writeFile(pipelineFile, code("Replacement"));
+      await utimes(pipelineFile, new Date(), new Date(Date.now() + 1000));
+      const loading = engine.syncDefinitions();
+      await Promise.race([
+        writing.promise,
+        loading.then(() => {
+          throw new Error("reload finished without writing a revision");
+        }),
+      ]);
+      try {
+        expect(engine.getDefinition("delivery")?.name).toBe("Original");
+        const { run } = await engine.startRun({ pipelineId: "delivery", title: "During write" });
+        expect(run.pipelineVersion).toBe(1);
+      } finally {
+        write.reject(new Error("revision write failed"));
+        await expect(loading).rejects.toThrow("revision write failed");
+      }
+      expect(engine.getDefinition("delivery")?.name).toBe("Original");
+      expect(engine.getCurrentVersion("delivery")).toBe(1);
+
+      // Hold creation at its first lookup and publish the replacement in between.
+      store.pipelines.createRevision = createRevision;
+      const findRun = store.pipelines.findRunByExternalKey.bind(store.pipelines);
+      const lookup = Promise.withResolvers<void>();
+      store.pipelines.findRunByExternalKey = async (...args) => {
+        await lookup.promise;
+        return findRun(...args);
+      };
+      const starting = engine.startRun({
+        pipelineId: "delivery",
+        title: "Before reload",
+        externalKey: "before-reload",
+      });
+      try {
+        await engine.syncDefinitions();
+      } finally {
+        lookup.resolve();
+        await starting;
+      }
+      expect((await starting).run.pipelineVersion).toBe(1);
+      const fresh = await engine.startRun({ pipelineId: "delivery", title: "After reload" });
+      expect(fresh.run.pipelineVersion).toBe(2);
     } finally {
       await env.projectRuntime.stop();
     }

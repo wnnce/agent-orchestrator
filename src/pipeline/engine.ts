@@ -97,16 +97,26 @@ export interface PipelineEngineDeps {
 /** How often a transition is recomputed when the run changed between reading and committing. */
 const MAX_TRANSITION_ATTEMPTS = 5;
 
+interface LoadedPipeline {
+  readonly definition: PipelineDefinition;
+  readonly version: number;
+}
+
 /**
  * Runs a project's pipelines. Every state change goes the same way: read the run, let the state
  * machine (`machine.ts`) decide, commit the result in one transaction that only succeeds if the
  * run did not change meanwhile, then carry out the effects (sessions, TS handlers, settling).
- * The engine holds no lock while it does that, and no state the store does not have. A run whose
+ * The engine holds no lock while it does that. A run whose
  * flow has ended is settled by `PipelineSettler`: its cleanups, then its workspace.
  */
 export class PipelineEngine {
-  private readonly definitions = new Map<string, PipelineDefinition>();
-  private readonly currentVersions = new Map<string, number>();
+  private definitions = new Map<string, LoadedPipeline>();
+  private startupDefinitions = new Map<string, LoadedPipeline>();
+  private readonly runDefinitions = new Map<string, PipelineDefinition>();
+  private readonly cleanupRetries = new Map<
+    string,
+    { readonly definition: PipelineDefinition | undefined; readonly reset: Promise<number> }
+  >();
   /** Revisions never change once written. */
   private readonly revisionNodes = new Map<string, readonly PipelineNodeSnapshot[]>();
   private readonly tsExecutions = new Map<string, AbortController>();
@@ -121,13 +131,19 @@ export class PipelineEngine {
       projectId: deps.project.id,
       store: deps.store,
       logger: deps.logger,
-      cleanupSpec: (pipelineId, name) => this.definitions.get(pipelineId)?.cleanups[name],
+      cleanupSpec: (run, name) => {
+        const retry = this.cleanupRetries.get(run.runId);
+        const definition = retry ? retry.definition : this.definitionForRun(run);
+        return definition?.cleanups[name];
+      },
+      retryFinished: (runId) => this.cleanupRetries.delete(runId),
       createContext: (origin, options) => deps.createContext(origin, options),
       removeWorkspace: async (run) => {
         await this.removeWorkspace(run);
       },
       settled: async (runId, cleanups) => {
         await this.transitionQuietlyForRun(runId, { kind: "settled", cleanups });
+        this.runDefinitions.delete(runId);
       },
       cleanupFailed: (run, cleanup) => this.publishCleanupFailed(run, cleanup),
       retryScheduled: () => this.scheduler.refresh(),
@@ -148,6 +164,7 @@ export class PipelineEngine {
   /** Loads the project's pipeline definitions, recovers work cut off by a restart, and starts. */
   async start(explicitDefinitions?: readonly PipelineDefinition[]): Promise<void> {
     await this.syncDefinitions(explicitDefinitions);
+    this.startupDefinitions = this.definitions;
     for (const nodeRun of await this.deps.store.listNodeRunsByStatus(this.deps.project.id, [
       "running",
     ])) {
@@ -169,7 +186,7 @@ export class PipelineEngine {
     await Promise.allSettled([...this.inFlight]);
   }
 
-  async syncDefinitions(explicitDefinitions?: readonly PipelineDefinition[]): Promise<void> {
+  async syncDefinitions(explicitDefinitions?: readonly PipelineDefinition[]): Promise<number> {
     const { project, store, logger } = this.deps;
     const loaded =
       explicitDefinitions ??
@@ -182,13 +199,11 @@ export class PipelineEngine {
           })
         : []);
 
-    this.definitions.clear();
-    this.currentVersions.clear();
+    const next = new Map<string, LoadedPipeline>();
     for (const def of loaded) {
-      this.definitions.set(def.id, def);
       const latest = await store.getLatestRevision(project.id, def.id);
       if (latest?.topologyHash === def.topologyHash) {
-        this.currentVersions.set(def.id, latest.version);
+        next.set(def.id, { definition: def, version: latest.version });
         continue;
       }
       const version = (latest?.version ?? 0) + 1;
@@ -200,7 +215,7 @@ export class PipelineEngine {
         nodesSnapshot: toNodesSnapshot(def.nodes),
         createdAt: new Date().toISOString(),
       });
-      this.currentVersions.set(def.id, version);
+      next.set(def.id, { definition: def, version });
       logger.info("registered new pipeline topology revision", {
         projectId: project.id,
         pipelineId: def.id,
@@ -208,31 +223,29 @@ export class PipelineEngine {
         topologyHash: def.topologyHash.slice(0, 12),
       });
     }
+    this.definitions = next;
+    this.scheduler.refresh();
+    return next.size;
   }
 
   getDefinition(pipelineId: string): PipelineDefinition | undefined {
-    return this.definitions.get(pipelineId);
+    return this.definitions.get(pipelineId)?.definition;
   }
 
   listDefinitions(): PipelineDefinition[] {
-    return [...this.definitions.values()];
+    return [...this.definitions.values()].map(({ definition }) => definition);
   }
 
   getCurrentVersion(pipelineId: string): number | undefined {
-    return this.currentVersions.get(pipelineId);
+    return this.definitions.get(pipelineId)?.version;
   }
 
-  /**
-   * Returns per-session action parameter overrides for an agent executing `nodeId` in `pipelineId`.
-   * Tailors `pipeline_next` natively to the next node's declared `input` schema (or omits `data`
-   * when the next node does not declare an input contract).
-   */
-  /**
-   * The `pipeline_next` input for an agent at `nodeId`: its `data` follows the next node's
-   * declared input. Undefined when the pipeline or node is unknown.
-   */
-  pipelineNextInput(pipelineId: string, nodeId: string): z.ZodObject | undefined {
-    const def = this.definitions.get(pipelineId);
+  /** The `pipeline_next` input for an agent, using its run's next node's declared input. */
+  pipelineNextInput(
+    owner: Pick<PipelineOrigin, "runId" | "pipelineId" | "nodeId">,
+  ): z.ZodObject | undefined {
+    const def = this.definitionForRun(owner);
+    const { nodeId } = owner;
     if (!def) return undefined;
     const index = def.nodes.findIndex((n) => n.id === nodeId);
     if (index < 0) return undefined;
@@ -242,8 +255,7 @@ export class PipelineEngine {
   async listPipelinesWithVersions(): Promise<PipelineSummaryWithVersions[]> {
     const { project, store } = this.deps;
     const summaries: PipelineSummaryWithVersions[] = [];
-    for (const def of this.definitions.values()) {
-      const currentVersion = this.currentVersions.get(def.id) ?? 1;
+    for (const { definition: def, version: currentVersion } of this.definitions.values()) {
       const [revisions, counts] = await Promise.all([
         store.listRevisions(project.id, def.id),
         store.countRunsByVersion(project.id, def.id),
@@ -279,10 +291,11 @@ export class PipelineEngine {
 
   async startRun(params: StartPipelineRunParams): Promise<StartPipelineRunResult> {
     const { project, store } = this.deps;
-    const def = this.definitions.get(params.pipelineId);
-    if (!def) {
+    const loaded = this.definitions.get(params.pipelineId);
+    if (!loaded) {
       throw new PipelineNotFoundError(`pipeline not found: ${project.id}/${params.pipelineId}`);
     }
+    const { definition: def, version } = loaded;
     if (!def.enabled) throw new PipelineConflictError(`pipeline "${def.id}" is disabled`);
 
     const externalKey = params.externalKey?.trim() || undefined;
@@ -291,7 +304,6 @@ export class PipelineEngine {
     const existing = await findExisting();
     if (existing) return { created: false, run: existing };
 
-    const version = this.currentVersions.get(def.id) ?? 1;
     const nodes = await this.nodesOf(def.id, version);
     const firstNodeCfg = def.nodes[0];
     const validatedData = validateNodeInputData(
@@ -321,9 +333,12 @@ export class PipelineEngine {
     });
 
     let run: PipelineRunRecord;
+    // A scheduler pass may see the run as soon as the store commits it.
+    this.runDefinitions.set(planned.run.runId, def);
     try {
       run = await store.createRun(planned.run, withTraceparent(planned.firstNodeRun));
     } catch (error) {
+      this.runDefinitions.delete(planned.run.runId);
       // Another caller created the run for this externalKey first.
       const raced = await findExisting();
       if (raced) return { created: false, run: raced };
@@ -579,13 +594,35 @@ export class PipelineEngine {
    * The run must have ended; its status does not change.
    */
   async retryCleanups(runId: string): Promise<{ retried: number; run: PipelineRunRecord }> {
+    const definitions = this.definitions;
     const run = await this.requireRun(runId);
     if (!run.outcome) {
       throw new PipelineConflictError(`pipeline run ${runId} has not ended; its cleanups wait`);
     }
-    const retried = await this.settler.resetFailed(runId);
-    if (retried > 0) this.track(this.settler.settle(runId));
-    return { retried, run };
+    if (!isFinal(run.status)) {
+      const retried = await this.settler.resetFailed(runId);
+      if (retried > 0) this.track(this.settler.settle(runId));
+      return { retried, run };
+    }
+
+    await this.settler.waitForPass(runId);
+    const current = this.cleanupRetries.get(runId);
+    if (current) return { retried: await current.reset, run };
+
+    const reset = this.settler.resetFailed(runId);
+    this.cleanupRetries.set(runId, {
+      definition: definitions.get(run.pipelineId)?.definition,
+      reset,
+    });
+    try {
+      const retried = await reset;
+      if (retried > 0) this.track(this.settler.settle(runId));
+      else this.cleanupRetries.delete(runId);
+      return { retried, run };
+    } catch (error) {
+      this.cleanupRetries.delete(runId);
+      throw error;
+    }
   }
 
   /** Wakes a waiting TS node now instead of at its next poll. */
@@ -621,7 +658,7 @@ export class PipelineEngine {
       }
       const command =
         typeof request.command === "function" ? await request.command(state) : request.command;
-      const def = this.definitions.get(state.run.pipelineId);
+      const def = this.definitionForRun(state.run);
       const nodeRuns = await this.deps.store.listNodeRuns(runId);
       const latestDataByNodeId = new Map<string, Record<string, unknown>>();
       for (const nr of nodeRuns) {
@@ -869,7 +906,7 @@ export class PipelineEngine {
     }
 
     const nodeRun = { ...state.nodeRun, sessionId: session.sessionId };
-    const defNodes = this.definitions.get(run.pipelineId)?.nodes;
+    const defNodes = this.definitionForRun(run)?.nodes;
     const defIndex = defNodes ? defNodes.findIndex((n) => n.id === node.id) : -1;
     const nextNode = defIndex >= 0 ? defNodes?.[defIndex + 1] : undefined;
     const prompt = await buildAgentNodePrompt({
@@ -933,7 +970,7 @@ export class PipelineEngine {
         nodes: state.nodes,
         nodeRun: state.nodeRun,
         node,
-        cleanups: this.definitions.get(run.pipelineId)?.cleanups ?? {},
+        cleanups: this.definitionForRun(run)?.cleanups ?? {},
         workspacePath: run.workspacePath!,
         signal: controller.signal,
         logger: this.deps.logger,
@@ -1030,8 +1067,17 @@ export class PipelineEngine {
   // Helpers
   // =====================================================================
 
+  private definitionForRun(run: {
+    runId: string;
+    pipelineId: string;
+  }): PipelineDefinition | undefined {
+    return (
+      this.runDefinitions.get(run.runId) ?? this.startupDefinitions.get(run.pipelineId)?.definition
+    );
+  }
+
   private nodeConfig(nodeRun: PipelineNodeRunRecord): PipelineNodeConfig | undefined {
-    return this.definitions.get(nodeRun.pipelineId)?.nodes.find((n) => n.id === nodeRun.nodeId);
+    return this.definitionForRun(nodeRun)?.nodes.find((n) => n.id === nodeRun.nodeId);
   }
 
   private async nodesOfRun(run: PipelineRunRecord): Promise<readonly PipelineNodeSnapshot[]> {
@@ -1071,7 +1117,10 @@ export class PipelineEngine {
     return {
       runId: run.runId,
       pipelineId: run.pipelineId,
-      pipelineName: this.definitions.get(run.pipelineId)?.name ?? run.pipelineId,
+      pipelineName:
+        this.definitionForRun(run)?.name ??
+        this.getDefinition(run.pipelineId)?.name ??
+        run.pipelineId,
       title: run.title,
       status: run.status,
       currentNodeId: run.currentNodeId,

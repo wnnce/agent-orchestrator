@@ -24,8 +24,10 @@ export interface PipelineSettlerDeps {
   readonly projectId: string;
   readonly store: PipelineStore;
   readonly logger: Logger;
-  /** The cleanup the run's pipeline currently defines under `name`. */
-  readonly cleanupSpec: (pipelineId: string, name: string) => PipelineCleanupSpec | undefined;
+  /** The named cleanup in the definition this run uses. */
+  readonly cleanupSpec: (run: PipelineRunRecord, name: string) => PipelineCleanupSpec | undefined;
+  /** An explicit retry on a final run has no pending cleanups left. */
+  readonly retryFinished: (runId: string) => void;
   /** The project's capabilities acting as one cleanup. */
   readonly createContext: (origin: PipelineCleanupOrigin, options: ContextOptions) => ScopedContext;
   /** Removes the run's workspace; a failure is logged and does not hold the run up. */
@@ -77,6 +79,11 @@ export class PipelineSettler {
     })().finally(() => this.passes.delete(runId));
     this.passes.set(runId, pass);
     return pass;
+  }
+
+  /** Waits for any pass already handling the run. */
+  async waitForPass(runId: string): Promise<void> {
+    await this.passes.get(runId);
   }
 
   /** Settles every run that has a cleanup due by `asOf`. */
@@ -134,9 +141,13 @@ export class PipelineSettler {
       await this.runCleanup(run, run.outcome, cleanup);
     }
 
-    if (run.status !== "settling" || this.stopping.signal.aborted) return;
+    if (this.stopping.signal.aborted) return;
     const cleanups = await store.listCleanups(runId);
     if (cleanups.some((c) => c.status === "pending")) return;
+    if (isFinal(run.status)) {
+      this.deps.retryFinished(runId);
+      return;
+    }
     // The workspace is the orchestrator's own: a failure to remove it needs a person, and is no
     // reason to keep the run from its final status. It stays recorded as active.
     try {
@@ -161,7 +172,7 @@ export class PipelineSettler {
     cleanup: PipelineCleanupRecord,
   ): Promise<void> {
     const attempt = cleanup.attempts + 1;
-    const spec = this.deps.cleanupSpec(run.pipelineId, cleanup.cleanupName);
+    const spec = this.deps.cleanupSpec(run, cleanup.cleanupName);
     const logs: PipelineCleanupLogEntry[] = [];
     const error = spec
       ? await withSpan(

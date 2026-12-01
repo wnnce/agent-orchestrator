@@ -37,9 +37,7 @@ export class AgentTools {
   ): SessionTools {
     const { registry, pipelineEngine } = this.deps;
     const pipelineNext =
-      owner?.kind === "pipeline"
-        ? pipelineEngine.pipelineNextInput(owner.pipelineId, owner.nodeId)
-        : undefined;
+      owner?.kind === "pipeline" ? pipelineEngine.pipelineNextInput(owner) : undefined;
     const inputs = pipelineNext ? { pipeline_next: pipelineNext } : undefined;
     return {
       specs: registry.specs({ owner }, inputs),

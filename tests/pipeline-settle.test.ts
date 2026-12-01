@@ -88,18 +88,19 @@ async function startEngine(
     minPollCoalesceMs: 10,
     cleanupRetryBaseMs: options.cleanupRetryBaseMs,
   });
-  const definition = await compilePipelineBlueprint(blueprint, {
-    projectId: "demo",
-    projectDir: root,
-    filePath: path.join(root, "pipelines", "flow.ts"),
-  });
-  await engine.start([definition]);
+  const compile = (source: PipelineBlueprint) =>
+    compilePipelineBlueprint(source, {
+      projectId: "demo",
+      projectDir: root,
+      filePath: path.join(root, "pipelines", "flow.ts"),
+    });
+  await engine.start([await compile(blueprint)]);
   const settledRun = (runId: string) =>
     waitFor(async () => {
       const run = await store.pipelines.getRun(runId);
       return run?.status === "completed" || run?.status === "cancelled" ? run : undefined;
     });
-  return { engine, store, events, settledRun };
+  return { engine, store, events, settledRun, compile };
 }
 
 function runStatuses(events: DomainEvent[], runId: string): string[] {
@@ -236,6 +237,88 @@ describe("finishing a pipeline run", () => {
 });
 
 describe("pipeline cleanups", () => {
+  it("uses its original handlers, transition schema and cleanup after a reload and deletion", async () => {
+    const calls: string[] = [];
+    const ready = new Set<string>();
+    const definition = (version: "before" | "after") => {
+      const release = defineCleanup({
+        async run(ctx) {
+          calls.push(`cleanup:${version}:${ctx.run.title}`);
+        },
+      });
+      return definePipeline({
+        id: "flow",
+        name: "Flow",
+        cleanups: { release },
+        nodes: [
+          node.code({
+            id: "watch",
+            name: "Watch",
+            async run(ctx) {
+              await ctx.defer(release, {});
+              await ctx.waitUntil("ready", { intervalMs: 60_000 }, () => ready.has(ctx.run.id));
+              return { action: "next", summary: version, content: "ready", data: { version } };
+            },
+          }),
+          node.code({
+            id: "finish",
+            name: "Finish",
+            input: z.object({ version: z.literal(version) }),
+            async run(ctx) {
+              calls.push(`node:${ctx.data.version}`);
+              return { action: "finish", summary: version };
+            },
+          }),
+        ],
+      });
+    };
+    const { engine, settledRun, compile } = await startEngine(definition("before"));
+    const waitForPoll = (runId: string) =>
+      waitFor(async () => (await engine.getRun(runId)).status === "waiting");
+
+    try {
+      const { run: oldRun } = await engine.startRun({ pipelineId: "flow", title: "Old run" });
+      await waitForPoll(oldRun.runId);
+
+      await engine.syncDefinitions([await compile(definition("after"))]);
+      const { run: newRun } = await engine.startRun({ pipelineId: "flow", title: "New run" });
+      expect(newRun.pipelineVersion).toBe(oldRun.pipelineVersion);
+      await waitForPoll(newRun.runId);
+      for (const [run, version] of [
+        [oldRun, "before"],
+        [newRun, "after"],
+      ] as const) {
+        const input = engine.pipelineNextInput({ ...run, nodeId: "watch" });
+        expect(
+          input?.safeParse({ summary: "Ready", content: "OK", data: { version } }).success,
+        ).toBe(true);
+        const wrongVersion = version === "before" ? "after" : "before";
+        expect(
+          input?.safeParse({
+            summary: "Ready",
+            content: "OK",
+            data: { version: wrongVersion },
+          }).success,
+        ).toBe(false);
+      }
+
+      await engine.syncDefinitions([]);
+      expect(engine.listDefinitions()).toEqual([]);
+      for (const run of [oldRun, newRun]) {
+        ready.add(run.runId);
+        await engine.signalRun(run.runId);
+        await settledRun(run.runId);
+      }
+      expect(calls).toEqual([
+        "node:before",
+        "cleanup:before:Old run",
+        "node:after",
+        "cleanup:after:New run",
+      ]);
+    } finally {
+      await engine.stop();
+    }
+  });
   it("run once the flow ends, last registered first, with replaced data and withdrawn ones skipped", async () => {
     const released: string[] = [];
     const release = defineCleanup({
@@ -459,20 +542,24 @@ describe("pipeline cleanups", () => {
     }
   });
 
-  it("run in the background when retried by hand", async () => {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let broken = true;
-    const cleanup = defineCleanup({
+  it("runs a final run's manual cleanup retry in the background using the definition at admission", async () => {
+    const gate = Promise.withResolvers<void>();
+    const initial = defineCleanup({
       maxAttempts: 1,
       async run() {
-        if (broken) throw new Error("service unavailable");
-        await gate;
+        throw new Error("service unavailable");
       },
     });
-    const { engine, settledRun } = await startEngine(
+    const repaired = defineCleanup({
+      maxAttempts: 2,
+      async run(ctx) {
+        if (ctx.attempt === 1) {
+          await gate.promise;
+          throw new Error("try again");
+        }
+      },
+    });
+    const definition = (cleanup: typeof initial) =>
       definePipeline({
         id: "flow",
         name: "Flow",
@@ -487,18 +574,22 @@ describe("pipeline cleanups", () => {
             },
           }),
         ],
-      }),
-    );
+      });
+    const { engine, settledRun, compile } = await startEngine(definition(initial), undefined, {
+      cleanupRetryBaseMs: 10,
+    });
     try {
       const { run } = await engine.startRun({ pipelineId: "flow", title: "Run" });
       await settledRun(run.runId);
-      broken = false;
-      // Returns while the cleanup is still running
+      await engine.syncDefinitions([await compile(definition(repaired))]);
       expect((await engine.retryCleanups(run.runId)).retried).toBe(1);
       expect((await engine.listCleanups(run.runId))[0]?.status).toBe("pending");
-      release();
+      await engine.syncDefinitions([]);
+      gate.resolve();
       await waitFor(async () => (await engine.listCleanups(run.runId))[0]?.status === "done");
+      expect(await engine.listCleanups(run.runId)).toMatchObject([{ status: "done", attempts: 2 }]);
     } finally {
+      gate.resolve();
       await engine.stop();
     }
   });
@@ -643,6 +734,7 @@ describe("PipelineSettler", () => {
       projectId: "demo",
       store: store.pipelines,
       logger,
+      retryFinished: () => {},
       cleanupSpec: () =>
         defineCleanup({
           maxAttempts: 2,
