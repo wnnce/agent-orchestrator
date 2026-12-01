@@ -57,7 +57,7 @@ describe("importDefault", () => {
     expect(await importDefault(file)).toEqual({ n: 2 });
   });
 
-  test("bundles helpers through a symlinked root and shares external modules", async () => {
+  test("reloads helpers through a symlinked root and shares external modules", async () => {
     const dir = await tempDir();
     const project = path.join(dir, "project");
     const linked = path.join(dir, "linked");
@@ -75,7 +75,7 @@ describe("importDefault", () => {
       path.join(project, "main.ts"),
       `import { z } from "zod";
 import { defineTask } from "../sdk";
-import { prompt } from "./helpers/_prompt.ts";
+import { prompt } from "./helpers/_prompt";
 export default { z, defineTask, prompt };`,
     );
     const entry = path.join(linked, "main.ts");

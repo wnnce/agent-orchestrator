@@ -35,9 +35,11 @@ one project run in request order. Different projects can reload independently.
 
 The service also loads these files at startup. The API is the only way to reload while it runs.
 Each reload evaluates fresh copies of the entry modules and their relative imports inside the
-project directory. Shared helpers can live in other project subdirectories. Files read during
-module initialization, such as a Markdown prompt read relative to `import.meta.url`, are read again
-on reload. Repository SDK imports and third-party packages use the process's shared module cache.
+project directory. Shared helpers can live in other project subdirectories. Calls to `import()`
+resolve from the source file and load dependencies on first use for that version. Files read
+during module initialization, such as a Markdown prompt read relative to `import.meta.url`,
+are read again on reload. Repository SDK imports, third-party packages, and `require()` use
+Bun's native resolution and shared cache.
 
 Project registration, `project.yaml`, tools, skills, `_global_`, and `projects/.listeners/` use
 their existing lifecycle.

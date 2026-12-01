@@ -191,6 +191,14 @@ describe("ProjectRuntime hooks", () => {
   beforeAll(async () => {
     projectDir = await mkdtemp(path.join(os.tmpdir(), "hooks-runtime-"));
     await mkdir(path.join(projectDir, "hooks"));
+    const pkg = path.join(projectDir, "node_modules", "hook-package");
+    await mkdir(pkg, { recursive: true });
+    await writeFile(
+      path.join(pkg, "package.json"),
+      JSON.stringify({ exports: { import: "./index.mjs", require: "./index.cjs" } }),
+    );
+    await writeFile(path.join(pkg, "index.mjs"), 'export default "import";');
+    await writeFile(path.join(pkg, "index.cjs"), 'module.exports = "require";');
     await writeFile(
       path.join(projectDir, "hooks", "ping.ts"),
       hookFile(`{
@@ -276,6 +284,117 @@ describe("ProjectRuntime hooks", () => {
     const missing = manager.get("demo").hooks.handle("nope", new Request("http://x/"));
     await expect(missing).rejects.toBeInstanceOf(NotFoundError);
     await expect(missing).rejects.toMatchObject({ code: ErrorCode.HOOK_NOT_FOUND });
+  });
+
+  it("uses source paths to read resources from a hook and its helper", async () => {
+    const hooksDir = path.join(projectDir, "hooks");
+    const entry = path.join(hooksDir, "resource.ts");
+    const helperDir = path.join(projectDir, "resources");
+    const helper = path.join(helperDir, "read.ts");
+    await mkdir(helperDir);
+    await writeFile(path.join(helperDir, "message.txt"), "source resource");
+    await writeFile(
+      helper,
+      `import { join } from "node:path";
+export function read() {
+  const { dirname, filename } = import.meta;
+  return { filename, content: Bun.file(join(dirname, "message.txt")).text() };
+}`,
+    );
+    await writeFile(
+      entry,
+      'import { read } from "../resources/read.ts";\n' +
+        hookFile(`{
+          name: "Resource",
+          handle: async () => {
+            const { filename, content } = read();
+            return Response.json({ entry: import.meta.filename, filename, content: await content });
+          },
+        }`),
+    );
+    try {
+      await manager.reload("demo", "hooks");
+      const response = await manager.get("demo").hooks.handle("resource", new Request("http://x/"));
+      expect(await response.json()).toEqual({
+        entry,
+        filename: helper,
+        content: "source resource",
+      });
+    } finally {
+      await rm(entry);
+      await manager.reload("demo", "hooks");
+    }
+  });
+
+  it("resolves computed imports from a hook's helper and reloads the handler", async () => {
+    const entry = path.join(projectDir, "hooks", "dispatch.ts");
+    const handlerDir = path.join(projectDir, "handlers");
+    const handler = path.join(handlerDir, "message.ts");
+    await mkdir(handlerDir);
+    await writeFile(
+      path.join(handlerDir, "dispatch.ts"),
+      "export const dispatch = (name: string) => import('./' + name + '.ts');",
+    );
+    await writeFile(
+      entry,
+      'import { dispatch } from "../handlers/dispatch.ts";\n' +
+        hookFile(`{
+          name: "Dispatch",
+          handle: async (request) => {
+            const { default: message } = await dispatch(await request.text());
+            return new Response(message);
+          },
+        }`),
+    );
+    const { hooks } = manager.get("demo");
+    const call = () =>
+      hooks.handle("dispatch", new Request("http://x/", { method: "POST", body: "message" }));
+    const started = Promise.withResolvers<void>();
+    const read = Promise.withResolvers<string>();
+    const heldRequest = new Request("http://x/");
+    heldRequest.text = () => {
+      started.resolve();
+      return read.promise;
+    };
+    let delivery: Promise<Response> | undefined;
+    try {
+      await writeFile(handler, 'export default "old";');
+      await manager.reload("demo", "hooks");
+      expect(await (await call()).text()).toBe("old");
+
+      delivery = hooks.handle("dispatch", heldRequest);
+      await Promise.race([started.promise, delivery]);
+      await writeFile(handler, 'export default "new";');
+      await manager.reload("demo", "hooks");
+      expect(await (await call()).text()).toBe("new");
+      read.resolve("message");
+      expect(await (await delivery).text()).toBe("old");
+    } finally {
+      read.resolve("message");
+      await delivery?.catch(() => {});
+      await rm(entry);
+      await manager.reload("demo", "hooks");
+    }
+  });
+
+  it("selects native import and require exports for the same package", async () => {
+    const entry = path.join(projectDir, "hooks", "package.ts");
+    await writeFile(
+      entry,
+      'import imported from "hook-package";\n' +
+        hookFile(`{
+          name: "Package",
+          handle: () => Response.json([imported, require("hook-package")]),
+        }`),
+    );
+    try {
+      await manager.reload("demo", "hooks");
+      const response = await manager.get("demo").hooks.handle("package", new Request("http://x/"));
+      expect(await response.json()).toEqual(["import", "require"]);
+    } finally {
+      await rm(entry);
+      await manager.reload("demo", "hooks");
+    }
   });
 });
 
