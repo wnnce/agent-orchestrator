@@ -356,6 +356,8 @@ export default [
 `,
     );
 
+    await manager.get("demo").tasks.reload();
+
     // 1. Verify GET /api/v1/projects/demo/tasks exposes clean JSON metadata for both TS tasks
     const listRes = await gateway.app.request("/api/v1/projects/demo/tasks");
     expect(listRes.status).toBe(200);
@@ -415,7 +417,62 @@ export default [
     });
   });
 
-  test("hot-reloads TS task code when file mtime changes and enforces timeoutMs", async () => {
+  test("keeps the handlers of queued TS tasks when their files change or are deleted", async () => {
+    const taskFile = path.join(projectDir, "tasks", "work.ts");
+    const blockersFile = path.join(projectDir, "tasks", "blockers.ts");
+    const task = (id: string, version: number) => `defineTask({
+      id: "${id}",
+      name: "${id}",
+      cron: "0 0 * * *",
+      enabled: false,
+      run(ctx) { ctx.state.set({ version: ${version} }); },
+    })`;
+    const module = (...entries: string[]) => `import { defineTask } from ${SDK};
+      export default [${entries.join(",")}];`;
+    await writeFile(blockersFile, module(task("block-a", 1), task("block-b", 1)));
+    await writeFile(taskFile, module(task("changed", 1), task("removed", 1)));
+
+    const release = Promise.withResolvers<void>();
+    const getState = store.getLatestTaskExecutionState.bind(store);
+    store.getLatestTaskExecutionState = async (taskKey) => {
+      if (taskKey.startsWith("demo:block-")) await release.promise;
+      return getState(taskKey);
+    };
+    const { tasks } = manager.get("demo");
+    try {
+      await tasks.reload();
+      for (const id of ["block-a", "block-b", "changed", "removed"]) {
+        expect(await tasks.run(id)).toBe(true);
+      }
+
+      const replacement = path.join(projectDir, "tasks", "replacement.ts");
+      await writeFile(replacement, module(task("changed", 2), task("added", 2)));
+      await rm(taskFile);
+      await tasks.reload();
+      expect(tasks.list().map((task) => task.taskId)).toEqual([
+        "block-a",
+        "block-b",
+        "changed",
+        "added",
+      ]);
+      expect(await tasks.run("changed")).toBe(false);
+      await expect(tasks.run("removed")).rejects.toMatchObject({ code: "task_not_found" });
+    } finally {
+      release.resolve();
+      await tasks.engine.drain();
+    }
+    for (const id of ["changed", "removed"]) {
+      expect(await tasks.engine.getState(`demo:${id}`)).toEqual({ version: 1 });
+    }
+    expect(await tasks.run("changed")).toBe(true);
+    expect(await tasks.run("added")).toBe(true);
+    await tasks.engine.drain();
+    for (const id of ["changed", "added"]) {
+      expect(await tasks.engine.getState(`demo:${id}`)).toEqual({ version: 2 });
+    }
+  });
+
+  test("publishes edited TS task code only after reloading and enforces timeoutMs", async () => {
     const taskFile = path.join(projectDir, "tasks", "hot-reload.ts");
     await writeFile(
       taskFile,
@@ -434,6 +491,7 @@ export default defineTask({
     );
 
     const projectRt = manager.get("demo");
+    await projectRt.tasks.reload();
     await projectRt.tasks.run("hot-reload");
     await projectRt.tasks.engine.drain();
 
@@ -461,6 +519,13 @@ export default defineTask({
 
     await projectRt.tasks.run("hot-reload");
     await projectRt.tasks.engine.drain();
+    expect((await store.listTaskExecutions("demo:hot-reload", 10))[0]?.stateAfter).toEqual({
+      version: 1,
+    });
+
+    await projectRt.tasks.reload();
+    await projectRt.tasks.run("hot-reload");
+    await projectRt.tasks.engine.drain();
 
     execs = await store.listTaskExecutions("demo:hot-reload", 10);
     expect(execs[0]?.status).toBe("success");
@@ -485,6 +550,7 @@ export default defineTask({
 `,
     );
 
+    await projectRt.tasks.reload();
     await projectRt.tasks.run("slow-task");
     await projectRt.tasks.engine.drain();
 

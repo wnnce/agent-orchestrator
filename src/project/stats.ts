@@ -39,10 +39,10 @@ export class ProjectStats {
       `${projectId}:${options.limit}`,
       this.overviewTtlMs,
       async () => {
-        const [snapshot, tasks] = await Promise.all([
-          this.deps.store.getProjectOverview(projectId, { limit: options.limit }),
-          runtime.tasks.list(),
-        ]);
+        const snapshot = await this.deps.store.getProjectOverview(projectId, {
+          limit: options.limit,
+        });
+        const tasks = runtime.tasks.list();
         return {
           generatedAt: new Date().toISOString(),
           ...snapshot,

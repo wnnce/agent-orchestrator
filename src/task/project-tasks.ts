@@ -34,12 +34,13 @@ export interface ProjectTasksDeps {
 
 /**
  * The tasks of one project (`projects/<id>/tasks/`): scheduled by their cron, or run on demand.
- * Task files are read when listed or run, so edits take effect without a restart.
+ * Startup and explicit reloads publish the definitions for both entry points.
  */
 export class ProjectTasks {
   readonly engine: TaskEngine;
   readonly scheduler: TaskScheduler;
   private readonly loader: TaskLoader;
+  private tasks: TaskDefinition[] = [];
 
   constructor(private readonly deps: ProjectTasksDeps) {
     const { store, logger } = deps;
@@ -71,28 +72,26 @@ export class ProjectTasks {
     this.engine.setRegistry(executors);
   }
 
-  async list(): Promise<TaskDefinition[]> {
-    const { projectDir, id, vars } = this.deps.project;
-    if (!projectDir) return [];
-    return this.loader.loadProjectTasks(projectDir, id, { vars });
+  list(): TaskDefinition[] {
+    return [...this.tasks];
   }
 
   /** Reads the task files again and schedules the tasks by their cron. */
-  async reload(): Promise<TaskDefinition[]> {
-    const tasks = await this.list();
+  async reload(): Promise<number> {
+    const { projectDir, id, vars } = this.deps.project;
+    const tasks = projectDir ? await this.loader.loadProjectTasks(projectDir, id, { vars }) : [];
     this.scheduler.reloadTasks(tasks);
+    this.tasks = tasks;
     this.deps.logger.info("project tasks loaded and scheduled", {
       projectId: this.deps.project.id,
       taskCount: tasks.length,
     });
-    return tasks;
+    return tasks.length;
   }
 
   /** Runs a task now, by ID or key; false when it is already running or queued. */
   async run(taskIdOrKey: string): Promise<boolean> {
-    const task = (await this.list()).find(
-      (t) => t.taskId === taskIdOrKey || t.taskKey === taskIdOrKey,
-    );
+    const task = this.tasks.find((t) => t.taskId === taskIdOrKey || t.taskKey === taskIdOrKey);
     if (!task) {
       throw new NotFoundError(
         `Task ${taskIdOrKey} not found in project ${this.deps.project.id}`,

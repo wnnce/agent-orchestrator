@@ -176,7 +176,7 @@ export async function buildAgentNodePrompt(params: {
   readonly nextNode?: PipelineNodeConfig | undefined;
 }): Promise<string> {
   const { store, project, run, nodes, nodeRun, node, nextNode } = params;
-  // Flow rules come from the revision the run is bound to; the prompt & input contract from live definition.
+  // Flow rules use the persisted revision. Prompts and schemas use the executable definition.
   const boundIndex = nodes.findIndex((n) => n.id === node.id);
   const bound: PipelineNodeSnapshot =
     boundIndex >= 0

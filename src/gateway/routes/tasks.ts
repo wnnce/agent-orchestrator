@@ -19,11 +19,11 @@ export interface TasksRouteDeps {
 export function createTasksRouter(deps: TasksRouteDeps): OpenAPIHono {
   const router = createOpenAPIApp();
 
-  router.openapi(listProjectTasksRoute, async (c) => {
+  router.openapi(listProjectTasksRoute, (c) => {
     const { projectId } = c.req.valid("param");
     const runtime = deps.projects.get(projectId);
     const scheduler = runtime.tasks.scheduler;
-    const tasks = (await runtime.tasks.list()).map((task) => ({
+    const tasks = runtime.tasks.list().map((task) => ({
       ...task,
       isScheduled: scheduler.isScheduled(task.taskKey),
       nextRun: scheduler.getNextRun(task.taskKey)?.toISOString() ?? null,

@@ -270,7 +270,7 @@ export default definePipeline({
     // An agent may end the run only when allowed to; a code node's result is its author's call
     expect(def.nodes.map((n) => n.allowFinish)).toEqual([false, true]);
 
-    // Prompts, handlers and concurrency are read live, so changing them keeps the revision
+    // Prompts, handlers and concurrency are executable fields, so changes keep the revision
     const hashBefore = def.topologyHash;
     const liveOnlyChange = def.nodes.map((n) => ({ ...n, concurrency: 7, promptTemplate: "x" }));
     expect(computeTopologyHash(toNodesSnapshot(liveOnlyChange))).toBe(hashBefore);
@@ -1651,6 +1651,51 @@ export default definePipeline({
       expect((await starting).run.pipelineVersion).toBe(1);
       const fresh = await engine.startRun({ pipelineId: "delivery", title: "After reload" });
       expect(fresh.run.pipelineVersion).toBe(2);
+    } finally {
+      await env.projectRuntime.stop();
+    }
+  });
+
+  it("reloads referenced prompts for new runs and keeps the old prompt for an active run", async () => {
+    const env = await createTestProjectRuntime({
+      pipelineCode: `
+import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  name: "Review and design",
+  nodes: [
+    node.human({ id: "review", name: "Review" }),
+    node.agent({ id: "design", name: "Design", prompt: "./prompts/design.md" }),
+  ],
+});
+`,
+    });
+    const engine = env.projectRuntime.pipelines;
+    const prompts: string[] = [];
+    const start = async (title: string) => {
+      const { run } = await engine.startRun({ pipelineId: "delivery", title });
+      await waitFor(async () => (await engine.getRun(run.runId)).status === "waiting_confirmation");
+      return run;
+    };
+    try {
+      const oldRun = await start("Old");
+      await writeFile(
+        path.join(env.projectDir, "pipelines", "prompts", "design.md"),
+        "Edited design",
+      );
+      await engine.syncDefinitions();
+      const newRun = await start("New");
+      expect(newRun.pipelineVersion).toBe(oldRun.pipelineVersion);
+
+      for (const run of [oldRun, newRun]) {
+        env.runtime.enqueueTurnHandler(async ({ input, callAction }) => {
+          prompts.push(input);
+          await callAction("pipeline_next", { summary: "ready", content: "done" });
+        });
+        await engine.approveRun(run.runId);
+        await waitFor(async () => (await engine.getRun(run.runId)).status === "completed");
+      }
+      expect(prompts[0]).toContain("Design prompt");
+      expect(prompts[1]).toContain("Edited design");
     } finally {
       await env.projectRuntime.stop();
     }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { AppConfig } from "../src/config/config.ts";
@@ -224,6 +224,52 @@ describe("ProjectRuntime hooks", () => {
     ]);
     const response = await runtime.hooks.handle("ping", new Request("http://x/hooks/demo/ping"));
     expect(await response.json()).toEqual({ pong: "ping", project: "demo" });
+  });
+
+  it("keeps the handler of a request in progress when hooks are reloaded", async () => {
+    const hooksDir = path.join(projectDir, "hooks");
+    const file = path.join(hooksDir, "versioned.ts");
+    const { hooks } = manager.get("demo");
+    await writeFile(
+      file,
+      hookFile(`{
+      name: "Versioned",
+      handle: async (request) => new Response("old " + await request.text()),
+    }`),
+    );
+    await manager.reload("demo", "hooks");
+
+    const started = Promise.withResolvers<void>();
+    const read = Promise.withResolvers<string>();
+    const request = new Request("http://x/");
+    request.text = () => {
+      started.resolve();
+      return read.promise;
+    };
+    const delivery = hooks.handle("versioned", request);
+    try {
+      await started.promise;
+      await writeFile(
+        file,
+        hookFile(`{
+        name: "Versioned",
+        handle: () => new Response("new"),
+      }`),
+      );
+      await utimes(file, new Date(), new Date(Date.now() + 1000));
+      await manager.reload("demo", "hooks");
+      const next = await hooks.handle("versioned", new Request("http://x/"));
+      expect(await next.text()).toBe("new");
+
+      await rm(file);
+      await manager.reload("demo", "hooks");
+      await expect(hooks.handle("versioned", new Request("http://x/"))).rejects.toMatchObject({
+        code: ErrorCode.HOOK_NOT_FOUND,
+      });
+    } finally {
+      read.resolve("body");
+      expect(await (await delivery).text()).toBe("old body");
+    }
   });
 
   it("reports unknown hooks as not found", async () => {

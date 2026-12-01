@@ -124,6 +124,7 @@ export class PipelineEngine {
   private readonly scheduler: PipelineScheduler;
   private readonly settler: PipelineSettler;
   private readonly minPollCoalesceMs: number;
+  private started = false;
 
   constructor(private readonly deps: PipelineEngineDeps) {
     this.minPollCoalesceMs = Math.max(10, deps.minPollCoalesceMs ?? 1000);
@@ -162,8 +163,8 @@ export class PipelineEngine {
   }
 
   /** Loads the project's pipeline definitions, recovers work cut off by a restart, and starts. */
-  async start(explicitDefinitions?: readonly PipelineDefinition[]): Promise<void> {
-    await this.syncDefinitions(explicitDefinitions);
+  async start(explicitDefinitions?: readonly PipelineDefinition[]): Promise<number> {
+    const loadedCount = await this.syncDefinitions(explicitDefinitions);
     this.startupDefinitions = this.definitions;
     for (const nodeRun of await this.deps.store.listNodeRunsByStatus(this.deps.project.id, [
       "running",
@@ -175,6 +176,13 @@ export class PipelineEngine {
       this.track(this.settler.settle(run.runId));
     }
     this.scheduler.start();
+    this.started = true;
+    return loadedCount;
+  }
+
+  /** Reloads the definitions, including recovery if startup could not load the project. */
+  reload(): Promise<number> {
+    return this.started ? this.syncDefinitions() : this.start();
   }
 
   async stop(): Promise<void> {

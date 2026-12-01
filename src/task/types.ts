@@ -69,7 +69,6 @@ export interface TaskDefinition {
   readonly promptTemplate: string;
   readonly filePath: string;
   readonly sourceFormat?: TaskSourceFormat | undefined;
-  readonly fileMtimeMs?: number | undefined;
   /** Which executor runs it: `agent` for Markdown prompt tasks, `ts` for TypeScript tasks. */
   readonly type: string;
   readonly timeoutMs?: number | undefined;

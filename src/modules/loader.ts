@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Logger } from "../observability/logger.ts";
@@ -20,10 +20,19 @@ export function isModuleFile(fileName: string): boolean {
   );
 }
 
+/** A missing directory defines no modules; other scan errors must reach the caller. */
+export async function readModuleDirectory(dir: string): Promise<Dirent[]> {
+  try {
+    return await readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
 /** The module files directly in `dir`, by file name; none when `dir` does not exist. */
 export async function listModuleFiles(dir: string): Promise<string[]> {
-  if (!existsSync(dir)) return [];
-  const entries = await readdir(dir, { withFileTypes: true });
+  const entries = await readModuleDirectory(dir);
   return entries
     .filter((entry) => entry.isFile() && isModuleFile(entry.name))
     .map((entry) => entry.name)

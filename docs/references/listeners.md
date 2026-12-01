@@ -17,7 +17,10 @@ projects/
 
 Each `.ts` file default-exports one `defineListener(...)`. Files starting with `_` are helpers
 and are not loaded, nor are `*.test.ts`, `*.spec.ts` and `*.d.ts`. Listeners load when the project
-starts; edit one and restart the service. A file that fails to load is logged and skipped.
+starts. After editing a project listener, call `POST /api/v1/projects/{projectId}/reload/listeners`.
+New events use the new subscriptions and handlers. Accepted deliveries keep their handler and order
+for each subject. Updating a listener ID in place preserves its statistics. Global listeners load at
+service startup. A file that fails to load is logged and skipped.
 
 ## Defining a listener
 

@@ -451,6 +451,69 @@ describe("listener lifecycle", () => {
     expect(handled).toEqual(["e1", "e2"]);
   });
 
+  test("keeps pending deliveries in subject order and switches filters and handlers on reload", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "ao-listener-reload-"));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+    const { bus, add, registry } = setup();
+    const observed = recordEvents(bus, "demo", ["x.listener.handled"]);
+    const gate = deferred();
+    const started = deferred();
+    add({
+      id: "status",
+      name: "Old",
+      on: "pipeline.run.changed",
+      where: { status: "running" },
+      handle: async (_event, ctx) => {
+        started.resolve();
+        await gate.promise;
+        ctx.events.publish("x.listener.handled", { version: "old" });
+      },
+    });
+    const file = path.join(dir, "status.ts");
+    try {
+      bus.publish(runChanged("r1", "running"));
+      await started.promise;
+      bus.publish(runChanged("r1", "running"));
+      await writeFile(
+        file,
+        `import { defineListener } from ${JSON.stringify(SDK_PATH)};
+        export default defineListener({
+          name: "New",
+          on: "pipeline.run.changed",
+          where: { status: "waiting" },
+          filter: (event) => event.data.run.runId !== "excluded",
+          handle: (_event, ctx) => ctx.events.publish("x.listener.handled", { version: "new" }),
+        });`,
+      );
+      expect(await registry.load(dir)).toBe(1);
+      expect(await registry.load(dir)).toBe(1);
+      expect(registry.list()).toMatchObject([{ name: "New", where: { status: "waiting" } }]);
+
+      bus.publish(runChanged("r1", "running"));
+      bus.publish(runChanged("excluded", "waiting"));
+      bus.publish(runChanged("r1", "waiting"));
+      expect(observed).toEqual([]);
+
+      gate.resolve();
+      await until(() => registry.list()[0]?.stats.delivered === 3);
+      expect(observed.map((event) => event.data)).toEqual([
+        { version: "old" },
+        { version: "old" },
+        { version: "new" },
+      ]);
+
+      await rm(file);
+      expect(await registry.load(dir)).toBe(0);
+      expect(registry.list()).toEqual([]);
+      bus.publish(runChanged("r1", "waiting"));
+      await registry.stop();
+      expect(observed).toHaveLength(3);
+    } finally {
+      gate.resolve();
+      await registry.stop();
+    }
+  });
+
   test("lists what each listener reacts to and how it has done", async () => {
     const { bus, add, registry } = setup();
     add({

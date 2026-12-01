@@ -79,6 +79,31 @@ describe("Gateway OpenAPI & Docs (@hono/zod-openapi + Scalar)", () => {
     expect(doc.paths["/api/v1/runtimes"]?.get?.security).toEqual([]);
     expect(doc.paths["/api/v1/sessions/{sessionId}/events"]?.get).toBeDefined();
     expect(doc.paths["/api/v1/projects/{projectId}/tasks/{taskId}/run"]?.post).toBeDefined();
+    const reload = doc.paths["/api/v1/projects/{projectId}/reload/{kind}"]?.post;
+    expect(reload?.parameters).toContainEqual(
+      expect.objectContaining({
+        name: "kind",
+        in: "path",
+        required: true,
+        schema: expect.objectContaining({ enum: ["tasks", "hooks", "listeners", "pipelines"] }),
+      }),
+    );
+    expect(reload?.responses).toEqual(
+      expect.objectContaining({
+        200: expect.objectContaining({
+          content: {
+            "application/json": {
+              schema: expect.objectContaining({ required: ["projectId", "kind", "loadedCount"] }),
+            },
+          },
+        }),
+        400: expect.any(Object),
+        401: expect.any(Object),
+        404: expect.any(Object),
+        500: expect.any(Object),
+        503: expect.any(Object),
+      }),
+    );
     expect(doc.paths["/api/v1/projects/{projectId}/overview"]?.get).toBeDefined();
     expect(doc.paths["/api/v1/projects/{projectId}/metrics"]?.get).toBeDefined();
   });

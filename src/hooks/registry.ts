@@ -10,7 +10,7 @@ export interface HookSummary {
   readonly description?: string;
 }
 
-/** The HTTP hooks of one project (`projects/<id>/hooks/`), loaded when the project starts. */
+/** The HTTP hooks of one project (`projects/<id>/hooks/`), loaded at startup or on reload. */
 export class ProjectHooks {
   private hooks = new Map<string, LoadedHook>();
 
@@ -20,7 +20,7 @@ export class ProjectHooks {
     private readonly logger: Logger,
   ) {}
 
-  async load(projectDir: string): Promise<void> {
+  async load(projectDir: string): Promise<number> {
     this.hooks = await loadProjectHooks(projectDir, this.projectId, this.logger);
     if (this.hooks.size > 0) {
       this.logger.info("project hooks loaded", {
@@ -28,6 +28,7 @@ export class ProjectHooks {
         hooks: [...this.hooks.keys()],
       });
     }
+    return this.hooks.size;
   }
 
   list(): HookSummary[] {

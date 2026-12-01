@@ -225,13 +225,21 @@ export default definePipeline({
 
 The run completes when the last node goes on (here: when a person approves `approve`). There is no end node.
 
-## 8. Live Contract vs Topology Versioning
+## 8. Run Definitions and Topology Versions
 
-A node's `input` schema is tightly coupled to its live `prompt` (`{{ data.xxx }}`) and live `run(ctx)` handler (`ctx.data.xxx`). Like `prompt`, `handler`, `runtime`, and `concurrency`, `input` is read from the **live pipeline definition** and is **not** hashed into `topologyHash`:
+After editing a pipeline, call `POST /api/v1/projects/{projectId}/reload/pipelines` to publish the
+change. The entry node's compiled JSON Schema is exposed as `entryInputSchema` on
+`GET /api/v1/projects/{projectId}/pipelines`.
 
-- Adding optional or `.default(...)` fields to a node's `input` does not split the Kanban board into a new topology version and remains backwards-compatible with in-flight runs.
-- Adding a new required field to a node that an in-flight run has not entered yet is enforced by the live schema on transition (and exposed via the dynamic `pipeline_next` tool schema to the preceding agent).
-- The entry node's compiled JSON Schema is exposed as `entryInputSchema` on the live `GET /projects/:projectId/pipelines` summary for UI forms.
+A new run captures its executable definition and topology revision together. While the process
+runs, its nodes, prompts, input schemas, `pipeline_next` tool schemas, concurrency, and cleanups
+use that definition through settlement. Edits to those executable fields leave `topologyHash`
+unchanged. Edits to the topology snapshot, such as changing a node's gate, create a new revision.
+
+After a restart, unfinished runs keep their persisted topology snapshot and use the executable
+definitions loaded at startup. A manual cleanup retry on a completed or cancelled run uses the
+definition published when the retry is requested, including for any subsequent attempts in that
+retry.
 
 ## 9. Triggering Pipelines from Agent Conversations & Tasks
 

@@ -11,6 +11,7 @@ import {
   listProjectSkillsRoute,
   listProjectToolsRoute,
   listProjectsRoute,
+  reloadProjectRoute,
 } from "../contracts/projects.ts";
 import { createOpenAPIApp } from "../openapi.ts";
 
@@ -40,6 +41,11 @@ export function createProjectsRouter(deps: ProjectsRouteDeps): OpenAPIHono {
       },
       200,
     );
+  });
+
+  router.openapi(reloadProjectRoute, async (c) => {
+    const { projectId, kind } = c.req.valid("param");
+    return c.json(await deps.projects.reload(projectId, kind), 200);
   });
 
   router.openapi(listProjectSkillsRoute, async (c) => {

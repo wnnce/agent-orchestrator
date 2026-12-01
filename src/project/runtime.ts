@@ -36,6 +36,7 @@ import {
 import type { WorkspaceManager } from "../workspace/workspace.ts";
 import { AgentTools } from "./agent-tools.ts";
 import { GLOBAL_PROJECT_ID } from "./global.ts";
+import { ProjectReload } from "./reload.ts";
 import { SkillManager, type ProjectSkill } from "./skills.ts";
 
 export interface ProjectRuntimeDeps {
@@ -118,6 +119,7 @@ export class ProjectRuntime {
   readonly hooks: ProjectHooks;
   /** The project's listeners; for the global project, those of every project. */
   readonly listeners: ProjectListeners;
+  readonly reloads: ProjectReload;
   /** The tools this project's agents are offered. */
   readonly tools: ToolRegistry;
   /** The same tools, bound to the session calling them. */
@@ -256,6 +258,14 @@ export class ProjectRuntime {
       createContext: (origin, options) => this.createContext(origin, options),
       logger,
     });
+    const { projectDir } = project;
+    this.reloads = new ProjectReload(project.id, {
+      tasks: () => this.tasks.reload(),
+      hooks: async () => (projectDir ? this.hooks.load(projectDir) : 0),
+      listeners: async () =>
+        projectDir ? this.listeners.load(path.join(projectDir, "listeners")) : 0,
+      pipelines: () => this.pipelines.reload(),
+    });
     this.agentTools = new AgentTools({
       registry: this.tools,
       createContext: (origin, options) => this.createContext(origin, options),
@@ -339,6 +349,7 @@ export class ProjectRuntime {
       if (project.projectDir) {
         await this.listeners.load(path.join(project.projectDir, "listeners"));
       }
+      this.reloads.start();
     }
   }
 
@@ -347,6 +358,7 @@ export class ProjectRuntime {
    * the agent runtimes are stopped and the turns still running fail.
    */
   async stop(): Promise<void> {
+    await this.reloads.stop();
     for (const timer of this.timers) clearInterval(timer);
     this.turns.stopAccepting();
     await this.pipelines.stop().catch(() => {});

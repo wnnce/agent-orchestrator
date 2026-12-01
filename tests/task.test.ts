@@ -638,6 +638,26 @@ Clean up project {{project.id}} with state: {{state}}
 
       const secondExecutions = await store.listTaskExecutions(task.taskKey);
       expect(secondExecutions).toHaveLength(2);
+
+      const taskFile = path.join(tasksDir, "cleanup-task.md");
+      const editedTask = (enabled: boolean) =>
+        `---\nname: Edited Cleanup\ncron: "15 0 * * *"\nenabled: ${enabled}\n---\nEdited prompt`;
+      await writeFile(taskFile, editedTask(true));
+      expect(runtime.tasks.list()[0]?.promptTemplate).toContain("Clean up project");
+      expect(runtime.tasks.scheduler.getScheduledTasks()[0]?.cron).toBe("0 0 * * *");
+      await runtime.tasks.reload();
+      expect(runtime.tasks.list()[0]?.promptTemplate).toBe("Edited prompt");
+      expect(runtime.tasks.scheduler.getScheduledTasks()[0]?.cron).toBe("15 0 * * *");
+
+      await writeFile(taskFile, editedTask(false));
+      await runtime.tasks.reload();
+      expect(runtime.tasks.scheduler.isScheduled(task.taskKey)).toBe(false);
+      await rm(taskFile);
+      await runtime.tasks.reload();
+      expect(runtime.tasks.list()).toEqual([]);
+      await expect(runtime.tasks.run("cleanup-task")).rejects.toMatchObject({
+        code: "task_not_found",
+      });
     } finally {
       await runtime.stop();
       await rm(tmpDir, { recursive: true, force: true });

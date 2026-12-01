@@ -29,7 +29,7 @@
 - 项目在 `projects/<projectId>/hooks/*.ts` 用 `defineHook` 声明 hook，与 `tasks/`、`tools/`、`pipelines/` 的约定一致：`name` 必填，可选的 `id` 不写时取文件名。
 - 网关在 `/hooks/<projectId>/<hookId>` 把请求原样转给 hook，不经过 `/api/v1` 的 Bearer 鉴权。
 - `HookContext` 扩展 `ProjectContext`，以 hook 的身份（`origin.kind === "hook"`）调用项目能力。
-- 项目启动时加载全部 hook，加载失败的文件在启动日志里报错。
+- 项目启动时加载全部 hook，也可通过 `POST /api/v1/projects/{projectId}/reload/hooks` 重载。加载失败的文件会记录日志。
 - 每次投递有独立的 server span 和日志字段，hook 里启动的 Pipeline / 会话自然串到同一条 trace。
 
 ### 非目标
@@ -52,7 +52,7 @@
   ▼
 routes/hooks.ts ── projects.get(projectId).handleHook(hookId, c.req.raw)
   ▼
-ProjectRuntime.handleHook ── 在启动时加载的 hook 表里查 hookId，没有 → 404 HOOK_NOT_FOUND
+ProjectRuntime.handleHook ── 在当前已发布的 hook 表里查 hookId，没有 → 404 HOOK_NOT_FOUND
   ▼
 deliverHook（src/hooks/deliver.ts）
   ├─ 生成 deliveryId，origin = { kind: "hook", hookId, deliveryId }

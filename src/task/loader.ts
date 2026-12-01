@@ -1,9 +1,8 @@
-import { constants } from "node:fs";
-import { access, readdir, readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ProjectConfig, ProjectVars } from "../domain/types.ts";
-import { importDefault, isModuleFile } from "../modules/index.ts";
+import { importDefault, isModuleFile, readModuleDirectory } from "../modules/index.ts";
 import { Logger } from "../observability/logger.ts";
 import { findMissingProjectVars } from "../prompt/template.ts";
 import { isDefinedTask, type TaskRun, taskSpecSchema } from "./sdk.ts";
@@ -17,14 +16,7 @@ export interface LoadTasksOptions {
 
 interface LoadedTsModule {
   readonly tasks: TaskDefinition[];
-  readonly handlers: Map<string, TaskRun>;
-  readonly mtimeMs: number;
-}
-
-interface CachedTsHandler {
-  readonly filePath: string;
-  readonly mtimeMs: number;
-  readonly handler: TaskRun;
+  readonly handlers: ReadonlyMap<TaskDefinition, TaskRun>;
 }
 
 /**
@@ -99,8 +91,6 @@ export async function loadTsTaskModule(
   options: LoadTasksOptions = {},
 ): Promise<LoadedTsModule> {
   const absPath = path.resolve(filePath);
-  const fileStat = await stat(absPath);
-  const mtimeMs = fileStat.mtimeMs;
   let defaultExport: unknown;
   try {
     defaultExport = await importDefault(absPath, { timeoutMs: options.initTimeoutMs });
@@ -119,7 +109,7 @@ export async function loadTsTaskModule(
   const baseName = path.basename(absPath, ".ts");
   const isMultiTask = exported.length > 1;
   const tasks: TaskDefinition[] = [];
-  const handlers = new Map<string, TaskRun>();
+  const handlers = new Map<TaskDefinition, TaskRun>();
   const fileTaskIds = new Set<string>();
 
   for (let idx = 0; idx < exported.length; idx++) {
@@ -142,7 +132,7 @@ export async function loadTsTaskModule(
     fileTaskIds.add(taskId);
 
     const taskKey = `${projectId}:${taskId}`;
-    tasks.push({
+    const task: TaskDefinition = {
       taskKey,
       projectId,
       taskId,
@@ -154,18 +144,19 @@ export async function loadTsTaskModule(
       promptTemplate: "",
       filePath: absPath,
       sourceFormat: "typescript",
-      fileMtimeMs: mtimeMs,
       type: "ts",
       ...(data.timeoutMs !== undefined ? { timeoutMs: data.timeoutMs } : {}),
-    });
-    handlers.set(taskKey, data.run);
+    };
+    tasks.push(task);
+    handlers.set(task, data.run);
   }
 
-  return { tasks, handlers, mtimeMs };
+  return { tasks, handlers };
 }
 
 export class TaskLoader {
-  private readonly tsHandlers = new Map<string, CachedTsHandler>();
+  // Queued tasks hold their definition (and thus its handler) across future reloads.
+  private readonly tsHandlers = new WeakMap<TaskDefinition, TaskRun>();
 
   constructor(private readonly logger = new Logger()) {}
 
@@ -179,18 +170,11 @@ export class TaskLoader {
   ): Promise<TaskDefinition[]> {
     const tasksDir = path.resolve(projectDir, "tasks");
 
-    try {
-      await access(tasksDir, constants.R_OK);
-    } catch {
-      return [];
-    }
-
-    const entries = await readdir(tasksDir, { withFileTypes: true });
+    const entries = await readModuleDirectory(tasksDir);
     entries.sort((a, b) => a.name.localeCompare(b.name));
 
     const tasks: TaskDefinition[] = [];
     const seenTaskKeys = new Set<string>();
-    const activeTsTaskKeys = new Set<string>();
 
     for (const entry of entries) {
       if (!entry.isFile()) continue;
@@ -229,7 +213,7 @@ export class TaskLoader {
       if (isModuleFile(entry.name)) {
         try {
           const loaded = await loadTsTaskModule(filePath, projectId, options);
-          for (const task of loaded.tasks) {
+          for (const [task, handler] of loaded.handlers) {
             if (seenTaskKeys.has(task.taskKey)) {
               this.logger.error("duplicate task id detected; skipping ts task", {
                 taskKey: task.taskKey,
@@ -237,16 +221,9 @@ export class TaskLoader {
               });
               continue;
             }
-            const handler = loaded.handlers.get(task.taskKey);
-            if (!handler) continue;
             seenTaskKeys.add(task.taskKey);
-            activeTsTaskKeys.add(task.taskKey);
             tasks.push(task);
-            this.tsHandlers.set(task.taskKey, {
-              filePath: task.filePath,
-              mtimeMs: loaded.mtimeMs,
-              handler,
-            });
+            this.tsHandlers.set(task, handler);
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -255,50 +232,13 @@ export class TaskLoader {
       }
     }
 
-    // Prune cached TS handlers belonging to this project that were removed from disk
-    const projectPrefix = `${projectId}:`;
-    for (const taskKey of Array.from(this.tsHandlers.keys())) {
-      if (taskKey.startsWith(projectPrefix) && !activeTsTaskKeys.has(taskKey)) {
-        this.tsHandlers.delete(taskKey);
-      }
-    }
-
     return tasks;
   }
 
-  /**
-   * Resolves the executable handler for a TypeScript task, hot-reloading the module
-   * automatically if the file's mtime changed on disk.
-   */
-  async resolveTsHandler(task: TaskDefinition, options: LoadTasksOptions = {}): Promise<TaskRun> {
-    const absPath = path.resolve(task.filePath);
-    const currentStat = await stat(absPath);
-    const cached = this.tsHandlers.get(task.taskKey);
-
-    if (cached && cached.filePath === absPath && cached.mtimeMs === currentStat.mtimeMs) {
-      return cached.handler;
-    }
-
-    const loaded = await loadTsTaskModule(absPath, task.projectId, options);
-
-    // Replace cached entries for this file with the freshly loaded handlers
-    for (const [key, entry] of Array.from(this.tsHandlers.entries())) {
-      if (entry.filePath === absPath && !loaded.handlers.has(key)) {
-        this.tsHandlers.delete(key);
-      }
-    }
-    for (const [key, handler] of loaded.handlers.entries()) {
-      this.tsHandlers.set(key, {
-        filePath: absPath,
-        mtimeMs: loaded.mtimeMs,
-        handler,
-      });
-    }
-
-    const handler = loaded.handlers.get(task.taskKey);
-    if (!handler) {
-      throw new Error(`TS task "${task.taskKey}" is no longer registered in ${absPath}`);
-    }
+  /** Returns the handler belonging to a published TypeScript task definition. */
+  resolveTsHandler(task: TaskDefinition): TaskRun {
+    const handler = this.tsHandlers.get(task);
+    if (!handler) throw new Error(`TS task "${task.taskKey}" has no loaded handler`);
     return handler;
   }
 

@@ -275,7 +275,7 @@ describe("createSdkMcpClient + TsTaskExecutor integration", () => {
       });
       const executor = new TsTaskExecutor({
         createContext: contextFactory(services),
-        resolveHandler: async () => async (ctx) => {
+        resolveHandler: () => async (ctx) => {
           const tools = await ctx.mcp.list("mock");
           const first = await ctx.mcp.call<{ callIndex: number; args: { page: number } }>(
             "mock",
