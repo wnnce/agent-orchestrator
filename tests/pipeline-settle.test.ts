@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, jest } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -284,6 +284,76 @@ it("uses the startup handler for a recovered run and the reloaded handler for a 
     });
   } finally {
     await restarted.engine.stop();
+  }
+});
+
+it("wakes an in-flight node when a stale reload query returns after its poll was scheduled", async () => {
+  const checking = Promise.withResolvers<void>();
+  const firstCheck = Promise.withResolvers<false>();
+  const reloadPoll = Promise.withResolvers<string | null>();
+  const releaseReloadPoll = Promise.withResolvers<void>();
+  const waitingPoll = Promise.withResolvers<string>();
+  let ready = false;
+  const { engine, store } = await startEngine(
+    definePipeline({
+      id: "flow",
+      name: "Flow",
+      nodes: [
+        node.code({
+          id: "watch",
+          name: "Watch",
+          async run(ctx) {
+            await ctx.waitUntil("ready", { intervalMs: 1_000 }, () => {
+              if (ready) return true;
+              checking.resolve();
+              return firstCheck.promise;
+            });
+            return { action: "finish", summary: "Ready" };
+          },
+        }),
+      ],
+    }),
+  );
+  const realSetImmediate = setImmediate;
+  jest.useFakeTimers();
+  try {
+    const { run } = await engine.startRun({ pipelineId: "flow", title: "In flight" });
+    await checking.promise;
+
+    const getNextPollAt = store.pipelines.getNextPollAt.bind(store.pipelines);
+    let holdReloadPoll = true;
+    store.pipelines.getNextPollAt = async (projectId) => {
+      const nextPollAt = await getNextPollAt(projectId);
+      if (holdReloadPoll) {
+        holdReloadPoll = false;
+        reloadPoll.resolve(nextPollAt);
+        await releaseReloadPoll.promise;
+      } else if (nextPollAt) {
+        waitingPoll.resolve(nextPollAt);
+      }
+      return nextPollAt;
+    };
+
+    await engine.syncDefinitions([]);
+    expect(await reloadPoll.promise).toBeNull();
+    firstCheck.resolve(false);
+    const pollAt = await waitingPoll.promise;
+    // Let the scheduler process each query result before advancing the clock.
+    await new Promise<void>(realSetImmediate);
+    releaseReloadPoll.resolve();
+    await new Promise<void>(realSetImmediate);
+
+    ready = true;
+    jest.advanceTimersByTime(Date.parse(pollAt) - Date.now());
+    await new Promise<void>(realSetImmediate);
+    expect(await store.pipelines.listNodeRuns(run.runId)).toMatchObject([
+      { status: "completed", finalAction: "pipeline_finish" },
+    ]);
+  } finally {
+    firstCheck.resolve(false);
+    releaseReloadPoll.resolve();
+    await engine.stop();
+    jest.useRealTimers();
   }
 });
 
