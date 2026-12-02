@@ -1,5 +1,5 @@
 export { createHealthRouter, createRuntimesRouter } from "./system.ts";
-export { createDocsRouter, type DocsRouterOptions } from "./docs.ts";
+export { createDocsRouter } from "./docs.ts";
 export { createProjectsRouter, type ProjectsRouteDeps } from "./projects.ts";
 export { createTasksRouter, type TasksRouteDeps } from "./tasks.ts";
 export { createToolsRouter, type ToolsRouteDeps } from "./tools.ts";

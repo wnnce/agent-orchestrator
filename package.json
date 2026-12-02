@@ -14,6 +14,7 @@
     "test": "bun test",
     "check": "bun run typecheck && bun run lint && bun run formatCheck && bun test",
     "generate:codex": "codex app-server generate-ts --out src/runtime/codex/generated",
+    "generate:openapi": "bun run scripts/generate-openapi.ts",
     "format": "prettier --write src scripts tests",
     "formatCheck": "prettier --check src scripts tests"
   },

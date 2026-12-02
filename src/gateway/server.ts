@@ -9,6 +9,7 @@ import type { ProjectManager } from "../project/manager.ts";
 import { ProjectStats } from "../project/stats.ts";
 import type { Logger } from "../observability/logger.ts";
 import { createOpenAPIApp } from "./openapi.ts";
+import { API_V1_PREFIX } from "./openapi-document.ts";
 import type { InboundService } from "../app/inbound.ts";
 import type { SessionService } from "../app/sessions.ts";
 import { httpTracing } from "./tracing.ts";
@@ -27,8 +28,6 @@ import {
   createWebhooksRouter,
   createHooksRouter,
 } from "./routes/index.ts";
-
-export const API_V1_PREFIX = "/api/v1";
 
 export interface GatewayDeps {
   readonly config: AppConfig;
