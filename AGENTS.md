@@ -128,7 +128,9 @@ HTTP `Gateway`, and owns startup and shutdown order.
   file or a duplicate id without affecting the rest.
 - `src/config/`, `src/mcp/`, `src/prompt/`, `src/artifacts/`: config loading, MCP client, prompt
   templates, artifact storage.
-- `web/`: React 19 + Vite + Tailwind v4 Web Studio, with its own `package.json` and `bun.lock`.
+- `web/`: React 19 + Vite + Tailwind v4 Web Studio, a separate project with its own `package.json`,
+  `bun.lock`, Biome and Prettier config, and a looser `tsconfig.json` than the backend's. Its types
+  are generated from the gateway's OpenAPI contract. See `docs/references/web-ui.md`.
 - `infra/agent-runtime-base/`, `docker-compose.yaml`: container images for deployment.
 
 When behavior and a design document disagree, the code wins; most designs end with an

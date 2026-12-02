@@ -2,7 +2,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| **Status** | `Accepted` |
+| **Status** | `Implemented` |
 | **Target Module** | `web/`，以及少量后端改动：`src/gateway/`、`src/events/`、`scripts/` |
 | **Base Commit** | `ba1aa3471cb171edf98dc2f1bd37dd23138f5a06` |
 | **Created** | `2026-12-02` |
@@ -610,4 +610,27 @@ web 是独立的前端项目，所有工具配置都放在 `web/` 下。
 
 ## 5. 实现说明
 
-落地后补充。
+在分支 `feat/web-studio-rewrite` 上落地。后端 3 个 commit 各自都能通过 `bun run check`；前端按层提交，最后一个 commit 通过 `cd web && bun run check`（格式、lint、测试、构建）。
+
+**与原提案的差异**
+
+- **边框 token 的命名**：沿用 shadcn 的命名方式，叫 `border`、`border-subtle`、`border-strong`，对应类名 `border-border` 等。这正好也是 streamdown 用的名字。另外补了 `foreground`、`muted-foreground`、`background`、`primary`、`sidebar` 几个别名，只供 streamdown 内部的控件使用。
+- **Context 多了一个**：会话流 store 通过 `SessionStreamsProvider` 注入（store 在模块作用域创建，持有 `queryClient`），所以一共有三个 Context：`QueryClientProvider`、`ThemeProvider`、`SessionStreamsProvider`。
+- **没有手写的请求函数层**：`queries/` 直接调用 `openapi-fetch` 客户端，不再有 `api/<domain>.ts`。
+- **没有可拖动的 SplitPane**：桌面端的侧面板、阶段栏和执行列表都用固定宽度。
+- **Sessions 只分 3 组**：Active、Suspended、Closed。`idle` 状态后端从不设置，归入 Active。
+- **Pipelines 在手机上按状态筛选**：分为 All、Needs you、Active、Ended，而不是按泳道筛选；每行的元信息里显示当前所在阶段。
+- **Run 页选择节点**：用 `?node=<nodeRunId|overview>` 表示；没有这个参数时跟随当前活动节点。还没执行到的节点只做展示，不能点选。
+- **`ZoomableCanvas`**：改用原生滚动加分档缩放，不再劫持滚轮和拖拽，手指和触控板的操作也都一致。
+- **两种弹层**：`Dialog` 在手机上是底部弹出的面板，用于表单；`Drawer`（vaul）用于侧面板和各种选择器。
+- **`motion` 的动画特性改为异步加载**（`LazyMotion features={…}`），减小首屏包体积。
+- **会话流的事件列表只保留会落库的事件**：delta 只合并进消息，不进 `events`。最后一个订阅者离开后，state 还会多保留 5 个会话，用于快速返回。
+- **`useIsDesktop()` 的媒体查询**：用 `(min-width: 1024px)`，与 `lg`（64rem）在默认字号下等价。这样写是因为 Obscura 的 `matchMedia` 不认 `rem`，用 `px` 才能在截图里验证桌面布局。
+- **视觉验证的方式**：Obscura 的 `fetch` 命令只能导出文本，所以通过 `obscura serve` 的 CDP 接口（`Page.captureScreenshot`）截图。Obscura 的排版引擎并不完整，截图只能用来检查布局结构和信息层级，不能作为像素级的视觉验收；canvas 绘制的 ECharts 图表在 Obscura 里无法正确显示，没有验证。
+
+**同步更新的文档**
+
+- 新增 [references/web-ui.md](../../references/web-ui.md)。
+- [references/listeners.md](../../references/listeners.md)：新增 `session.changed` 事件，`session` 视图新增 `status` 字段。
+- [architecture/tasks-hooks-listeners.md](../../architecture/tasks-hooks-listeners.md)：改为项目事件流路由。
+- `AGENTS.md`：补充 web 项目的说明。

@@ -66,6 +66,7 @@
 | [Listeners](references/listeners.md) | EventBus 事件、`defineListener` 与内置通知预设 |
 | [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines）热重载 API 与加载规则 |
 | [运行时与项目配置](references/runtime-setup.md) | Codex / Claude Code / Pi / ACP 原生配置与项目级覆写边界 |
+| [Web Studio 前端约定](references/web-ui.md) | `web/` 的目录分工、数据层、样式 token、组件清单与强制规则 |
 
 ## 设计与决策（`designs/`）
 
