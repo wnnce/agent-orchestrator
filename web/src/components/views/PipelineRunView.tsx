@@ -13,6 +13,7 @@ import {
   Loader2,
   MessageSquareText,
   PanelRightClose,
+  PenLine,
   PanelRightOpen,
   RotateCcw,
   ShieldCheck,
@@ -171,14 +172,14 @@ export function PipelineRunView() {
     return actions.find((a) => a.recordId === selectedNodeRun.triggeredByRecordId);
   }, [actions, selectedNodeRun]);
 
-  const latestConfirmationAction = useMemo(() => {
-    if (!detail) return undefined;
-    for (let i = actions.length - 1; i >= 0; i--) {
-      const a = actions[i];
-      if (a.nodeId === detail.run.currentNodeId) return a;
-    }
-    return actions[actions.length - 1];
-  }, [actions, detail]);
+  // The record of what the active node proposes, if it waits for approval
+  const proposalRecord = useMemo(() => {
+    const wait = activeNodeRun?.humanWait;
+    const recordId = wait?.kind === "approval" ? wait.proposal.recordId : undefined;
+    return recordId ? actions.find((a) => a.recordId === recordId) : undefined;
+  }, [actions, activeNodeRun]);
+
+  const nodeNameById = (id: string) => nodes.find((n) => n.id === id)?.name ?? id;
 
   const respondMutation = useMutation({
     mutationFn: (values: Record<string, unknown>) =>
@@ -274,17 +275,13 @@ export function PipelineRunView() {
   const runStatusStyle = getPipelineStatusStyle(run.status, activeHumanWait);
   const flowOpen = isFlowOpen(run.status);
   const outcomeLabel = run.outcome?.kind === "finished" ? getOutcomeLabel(run.outcome) : undefined;
-  const canApprove =
-    run.status === "waiting_confirmation" && activeHumanWait?.kind === "gate_approval";
-  const canRespond =
-    run.status === "waiting_confirmation" &&
-    (activeHumanWait?.kind === "needs_input" ||
-      (activeHumanWait?.kind === "loop_breaker" &&
-        activeNodeRun?.executorType === "agent" &&
-        Boolean(activeNodeRun.sessionId)));
+  const proposal = activeHumanWait?.kind === "approval" ? activeHumanWait.proposal : undefined;
+  const canApprove = proposal !== undefined;
+  // Only an agent can rework what it proposed
+  const canRevise = proposal !== undefined && activeNodeRun?.executorType === "agent";
+  const canRespond = activeHumanWait?.kind === "input";
   const canReject =
-    run.status === "waiting_confirmation" &&
-    (activeHumanWait?.kind === "gate_approval" || activeHumanWait?.kind === "loop_breaker") &&
+    activeHumanWait !== undefined &&
     Boolean(currentNodeSnapshot?.allowPrev && currentNodeSnapshot.prevTargets.length > 0);
   const canRetry = run.status === "failed";
   const canSignal = run.status === "waiting";
@@ -368,7 +365,17 @@ export function PipelineRunView() {
               className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-[var(--radius-sm)] text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Approve</span>
+              <span>{proposal?.action === "prev" ? "Allow Send Back" : "Approve"}</span>
+            </button>
+          )}
+          {canRevise && (
+            <button
+              type="button"
+              onClick={() => setModalKind("revise")}
+              className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-[var(--radius-sm)] text-xs font-medium bg-sky-600 text-white hover:bg-sky-700 transition-colors cursor-pointer"
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              <span>Revise</span>
             </button>
           )}
           {canRespond && (
@@ -378,7 +385,7 @@ export function PipelineRunView() {
               className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-[var(--radius-sm)] text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer"
             >
               <MessageSquareText className="w-3.5 h-3.5" />
-              <span>{activeHumanWait?.kind === "loop_breaker" ? "Guide Agent" : "Respond"}</span>
+              <span>Respond</span>
             </button>
           )}
           {canReject && (
@@ -519,125 +526,112 @@ export function PipelineRunView() {
             </div>
           ) : selectedNodeRun.executorType === "agent" ? (
             <div className="flex-1 h-full flex flex-col min-h-0 min-w-0 overflow-hidden">
-              {isSelectedActive &&
-                run.status === "waiting_confirmation" &&
-                activeHumanWait?.kind === "gate_approval" && (
-                  <div className="px-5 py-2.5 border-b border-violet-500/25 bg-violet-500/8 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
+              {isSelectedActive && proposal && (
+                <div
+                  className={`px-5 py-2.5 border-b flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+                    proposal.action === "prev"
+                      ? "border-amber-500/30 bg-amber-500/10"
+                      : "border-violet-500/25 bg-violet-500/8"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    {proposal.action === "prev" ? (
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    ) : (
                       <ShieldCheck className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
-                      <div className="text-xs text-[var(--text-primary)] truncate">
-                        <span className="font-semibold">等待门禁审批：</span>
-                        <span className="text-[var(--text-secondary)]">
-                          {activeHumanWait.summary ||
-                            latestConfirmationAction?.context.summary ||
-                            run.statusSummary ||
-                            "请检查下方执行输出，确认后点击 Approve 或 Reject。"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {canApprove && (
-                        <button
-                          type="button"
-                          onClick={() => setModalKind("approve")}
-                          className="px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
-                        >
-                          Approve
-                        </button>
-                      )}
-                      {canReject && (
-                        <button
-                          type="button"
-                          onClick={() => setModalKind("reject")}
-                          className="px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
-                        >
-                          Reject
-                        </button>
+                    )}
+                    <div className="text-xs text-[var(--text-primary)] truncate">
+                      {proposal.action === "prev" ? (
+                        <>
+                          <span className="font-semibold">
+                            循环熔断：想打回到 {nodeNameById(proposal.targetNodeId)} (
+                            {proposal.loop.edge}: {proposal.loop.count}/{proposal.loop.max})：
+                          </span>
+                          <span className="text-[var(--text-secondary)]">
+                            {proposalRecord?.context.feedback ?? activeHumanWait?.summary}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-semibold">等待门禁审批：</span>
+                          <span className="text-[var(--text-secondary)]">
+                            {activeHumanWait?.summary ||
+                              run.statusSummary ||
+                              "请检查下方执行输出，确认后点击 Approve 或 Reject。"}
+                          </span>
+                        </>
                       )}
                     </div>
                   </div>
-                )}
-
-              {isSelectedActive &&
-                run.status === "waiting_confirmation" &&
-                activeHumanWait?.kind === "needs_input" && (
-                  <div className="border-b border-indigo-500/25 bg-indigo-500/6 shrink-0">
-                    <div className="px-5 py-2.5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <MessageSquareText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                        <div className="text-xs text-[var(--text-primary)] min-w-0">
-                          <span className="font-semibold">等待补充信息：</span>
-                          <span className="text-[var(--text-secondary)]">
-                            {activeHumanWait.question}
-                          </span>
-                        </div>
-                      </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setModalKind("approve")}
+                      className="px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                    >
+                      {proposal.action === "prev" ? "允许打回" : "Approve"}
+                    </button>
+                    {canRevise && (
                       <button
                         type="button"
-                        onClick={() => setInputPanelOpen((prev) => !prev)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/12 transition-colors cursor-pointer shrink-0"
+                        onClick={() => setModalKind("revise")}
+                        className="px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-sky-600 text-white hover:bg-sky-700 transition-colors cursor-pointer"
                       >
-                        <span>{inputPanelOpen ? "收起表单" : "展开表单"}</span>
-                        {inputPanelOpen ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
+                        {proposal.action === "prev" ? "让 Agent 改判" : "Revise"}
                       </button>
-                    </div>
-                    {inputPanelOpen && (
-                      <div className="px-5 pb-4 pt-1 max-h-[45vh] overflow-y-auto">
-                        <div className="max-w-2xl p-4 rounded-[var(--radius-md)] bg-[var(--bg-surface)] border border-indigo-500/20">
-                          <DynamicInputForm
-                            fields={activeHumanWait.fields}
-                            submitLabel="Submit & Resume Agent"
-                            submitting={respondMutation.isPending}
-                            onSubmit={handleRespondSubmit}
-                          />
-                        </div>
-                      </div>
+                    )}
+                    {canReject && (
+                      <button
+                        type="button"
+                        onClick={() => setModalKind("reject")}
+                        className="px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                      >
+                        Reject
+                      </button>
                     )}
                   </div>
-                )}
+                </div>
+              )}
 
-              {isSelectedActive &&
-                run.status === "waiting_confirmation" &&
-                activeHumanWait?.kind === "loop_breaker" && (
-                  <div className="px-5 py-2.5 border-b border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              {isSelectedActive && activeHumanWait?.kind === "input" && (
+                <div className="border-b border-indigo-500/25 bg-indigo-500/6 shrink-0">
+                  <div className="px-5 py-2.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <div className="text-xs text-[var(--text-primary)] truncate">
-                        <span className="font-semibold">
-                          触发循环熔断 ({activeHumanWait.edge}: {activeHumanWait.loopCount}/
-                          {activeHumanWait.maxLoops})：
-                        </span>
+                      <MessageSquareText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <div className="text-xs text-[var(--text-primary)] min-w-0">
+                        <span className="font-semibold">等待补充信息：</span>
                         <span className="text-[var(--text-secondary)]">
-                          {activeHumanWait.originalFeedback || activeHumanWait.summary}
+                          {activeHumanWait.question}
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {canReject && (
-                        <button
-                          type="button"
-                          onClick={() => setModalKind("reject")}
-                          className="px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer"
-                        >
-                          继续打回 ({activeHumanWait.targetNodeId})
-                        </button>
+                    <button
+                      type="button"
+                      onClick={() => setInputPanelOpen((prev) => !prev)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/12 transition-colors cursor-pointer shrink-0"
+                    >
+                      <span>{inputPanelOpen ? "收起表单" : "展开表单"}</span>
+                      {inputPanelOpen ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
                       )}
-                      {canRespond && (
-                        <button
-                          type="button"
-                          onClick={() => setModalKind("respond")}
-                          className="px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer"
-                        >
-                          指导 Agent 改判
-                        </button>
-                      )}
-                    </div>
+                    </button>
                   </div>
-                )}
+                  {inputPanelOpen && (
+                    <div className="px-5 pb-4 pt-1 max-h-[45vh] overflow-y-auto">
+                      <div className="max-w-2xl p-4 rounded-[var(--radius-md)] bg-[var(--bg-surface)] border border-indigo-500/20">
+                        <DynamicInputForm
+                          fields={activeHumanWait.fields}
+                          submitLabel="Submit & Resume Agent"
+                          submitting={respondMutation.isPending}
+                          onSubmit={handleRespondSubmit}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {selectedNodeRun.sessionId ? (
                 <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden">

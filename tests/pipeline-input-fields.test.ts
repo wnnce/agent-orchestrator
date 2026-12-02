@@ -4,7 +4,6 @@ import {
   DEFAULT_REPLY_FIELDS,
   buildFieldsFromMap,
   field,
-  formatHumanResponseMessage,
   resolveInputFields,
   validateFieldValues,
   type PipelineInputField,
@@ -111,13 +110,5 @@ describe("pipeline input fields schema and validation", () => {
     expect(() =>
       validateFieldValues(fields, { count: 5, env: "dev", tags: ["a"], flag: "yes" }),
     ).toThrow("expected a boolean");
-  });
-
-  it("formats a human response message with structured JSON for agent turns", () => {
-    const msg = formatHumanResponseMessage("Pick target branch", { branch: "main", retries: 2 });
-    expect(msg).toContain("[Human Response]");
-    expect(msg).toContain("Question: Pick target branch");
-    expect(msg).toContain('"branch": "main"');
-    expect(msg).toContain('"retries": 2');
   });
 });

@@ -473,6 +473,7 @@ export type PipelineActionName =
   | "pipeline_finish"
   | "human_approve"
   | "human_respond"
+  | "human_revise"
   | "human_reject"
   | "human_retry"
   | "human_finish"
@@ -540,29 +541,32 @@ export type PipelineInputField =
       defaultValue?: boolean;
     };
 
-export type PipelineHumanWaitKind = "gate_approval" | "needs_input" | "loop_breaker";
-
-export type PipelineHumanWait =
+/** What approving a wait does: hand on to the next node, or carry out a stopped `pipeline_prev`. */
+export type PipelineProposal =
   | {
-      kind: "gate_approval";
-      summary: string;
+      action: "next";
+      /** The record whose context is handed on. */
+      recordId?: string;
+      /** Human nodes only: the form filled in on approval. */
       fields?: PipelineInputField[];
     }
   | {
-      kind: "needs_input";
+      action: "prev";
+      /** The record of the stopped `pipeline_prev`. */
+      recordId: string;
+      targetNodeId: string;
+      loop: { edge: string; count: number; max: number };
+    };
+
+/** Why a node waits for a person, and so what the person can do. */
+export type PipelineHumanWait =
+  | { kind: "approval"; summary: string; proposal: PipelineProposal }
+  | {
+      kind: "input";
       summary: string;
       question: string;
       fields: PipelineInputField[];
       askKey?: string;
-    }
-  | {
-      kind: "loop_breaker";
-      summary: string;
-      edge: string;
-      loopCount: number;
-      maxLoops: number;
-      targetNodeId: string;
-      originalFeedback?: string;
     };
 
 export type PipelineActorType = "agent" | "ts" | "human" | "system";
@@ -699,18 +703,17 @@ export interface PipelineStepCacheEntry {
   value?: unknown;
 }
 
-export interface PipelineAskStateEntry {
-  status: "waiting" | "answered";
-  startedAt: string;
-  answeredAt?: string;
+/** A person's answer to `ctx.ask(key, ...)`. */
+export interface PipelineAskAnswer {
+  answeredAt: string;
   actorId?: string;
-  values?: Record<string, unknown>;
+  values: Record<string, unknown>;
 }
 
 export interface PipelineStepState {
   steps?: Record<string, PipelineStepCacheEntry>;
   waits?: Record<string, PipelineWaitStateEntry>;
-  asks?: Record<string, PipelineAskStateEntry>;
+  asks?: Record<string, PipelineAskAnswer>;
 }
 
 export interface PipelineActionContextPayload {

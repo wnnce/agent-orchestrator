@@ -13,9 +13,9 @@ import {
   buildAgentNodePrompt,
   buildGlobalContext,
   getHistoryDetail,
+  humanReplyMessage,
   listHistory,
   missingActionReminder,
-  resolveApprovalHandoff,
   type PipelineHistoryQuery,
 } from "./context.ts";
 import { PipelineConflictError, PipelineNotFoundError, PipelineValidationError } from "./errors.ts";
@@ -47,6 +47,7 @@ import {
   type PipelineFlowActionName,
   type PipelineGlobalContextView,
   type PipelineHistoryEntrySummary,
+  type PipelineHumanReply,
   type PipelineNodeConfig,
   type PipelineNodeLogRecord,
   type PipelineNodeRunRecord,
@@ -509,7 +510,7 @@ export class PipelineEngine {
     return this.transition(runId, {
       command: async (state) => ({
         kind: "approve",
-        handoff: await resolveApprovalHandoff(this.deps.store, state.nodeRun),
+        handoff: await this.proposalHandoff(state.nodeRun),
         humanNote: options?.humanNote,
         data: options?.data,
         metadata: options?.metadata,
@@ -531,6 +532,15 @@ export class PipelineEngine {
         values: params.values,
         actorId: params.actorId,
       },
+    });
+  }
+
+  async reviseRun(
+    runId: string,
+    params: { readonly feedback: string; readonly actorId?: string | undefined },
+  ): Promise<PipelineRunRecord> {
+    return this.transition(runId, {
+      command: { kind: "revise", feedback: params.feedback, actorId: params.actorId },
     });
   }
 
@@ -817,8 +827,8 @@ export class PipelineEngine {
           case "send_reminder":
             await this.sendReminder(state, effect.sessionId);
             break;
-          case "send_user_response":
-            await this.sendUserResponse(state.nodeRun, effect.sessionId, effect.message);
+          case "resume_agent":
+            await this.resumeAgent(state.nodeRun, effect.sessionId, effect.reply);
             break;
           case "stop_node":
             this.tsExecutions.get(effect.nodeRunId)?.abort(new Error("pipeline run ended"));
@@ -960,18 +970,18 @@ export class PipelineEngine {
     }
   }
 
-  private async sendUserResponse(
+  private async resumeAgent(
     nodeRun: PipelineNodeRunRecord,
     sessionId: string,
-    message: string,
+    reply: PipelineHumanReply,
   ): Promise<void> {
     try {
-      await this.startAgentTurn(nodeRun, sessionId, message);
+      await this.startAgentTurn(nodeRun, sessionId, humanReplyMessage(reply));
     } catch (error) {
       await this.transitionQuietly(nodeRun, {
         kind: "fail",
         actorType: "system",
-        reason: `Failed to deliver human response to agent session: ${(error as Error).message}`,
+        reason: `Failed to hand the node back to its agent: ${(error as Error).message}`,
       });
     }
   }
@@ -1107,6 +1117,16 @@ export class PipelineEngine {
   // =====================================================================
   // Helpers
   // =====================================================================
+
+  /** The context approving hands on: that of the record the node's proposal names. */
+  private async proposalHandoff(
+    nodeRun: PipelineNodeRunRecord,
+  ): Promise<PipelineActionContextPayload> {
+    const wait = nodeRun.humanWait;
+    const recordId = wait?.kind === "approval" ? wait.proposal.recordId : undefined;
+    if (!recordId) return {};
+    return (await this.deps.store.getActionRecord(recordId))?.context ?? {};
+  }
 
   private definitionForRun(run: {
     runId: string;

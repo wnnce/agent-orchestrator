@@ -206,7 +206,7 @@ export function PipelineTsNodePanel({
         </div>
 
         {/* Human Wait Interaction Cards */}
-        {isActive && humanWait?.kind === "needs_input" && onRespond && (
+        {isActive && humanWait?.kind === "input" && onRespond && (
           <div className="p-5 rounded-[var(--radius-md)] bg-[var(--bg-surface)] border border-indigo-500/30 space-y-4">
             <div className="flex items-start gap-2.5">
               <div className="w-7 h-7 rounded-[var(--radius-sm)] bg-indigo-500/12 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
@@ -235,12 +235,26 @@ export function PipelineTsNodePanel({
           </div>
         )}
 
-        {isActive && humanWait?.kind === "gate_approval" && (canApprove || canReject) && (
-          <div className="p-4 rounded-[var(--radius-md)] bg-violet-500/8 border border-violet-500/25 flex flex-wrap items-center justify-between gap-3">
+        {isActive && humanWait?.kind === "approval" && (canApprove || canReject) && (
+          <div
+            className={`p-4 rounded-[var(--radius-md)] border flex flex-wrap items-center justify-between gap-3 ${
+              humanWait.proposal.action === "prev"
+                ? "bg-amber-500/10 border-amber-500/30"
+                : "bg-violet-500/8 border-violet-500/25"
+            }`}
+          >
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <ShieldCheck className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+              {humanWait.proposal.action === "prev" ? (
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              ) : (
+                <ShieldCheck className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+              )}
               <div className="text-xs text-[var(--text-primary)]">
-                <span className="font-semibold">等待门禁审批：</span>
+                <span className="font-semibold">
+                  {humanWait.proposal.action === "prev"
+                    ? `循环熔断：想打回到 ${humanWait.proposal.targetNodeId} (${humanWait.proposal.loop.edge}: ${humanWait.proposal.loop.count}/${humanWait.proposal.loop.max})：`
+                    : "等待门禁审批："}
+                </span>
                 <span className="text-[var(--text-secondary)]">{humanWait.summary}</span>
               </div>
             </div>
@@ -252,7 +266,7 @@ export function PipelineTsNodePanel({
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Approve</span>
+                  <span>{humanWait.proposal.action === "prev" ? "允许打回" : "Approve"}</span>
                 </button>
               )}
               {canReject && onReject && (
@@ -266,32 +280,6 @@ export function PipelineTsNodePanel({
                 </button>
               )}
             </div>
-          </div>
-        )}
-
-        {isActive && humanWait?.kind === "loop_breaker" && (
-          <div className="p-4 rounded-[var(--radius-md)] bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2 min-w-0 flex-1">
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-[var(--text-primary)] space-y-1">
-                <div className="font-semibold">
-                  触发循环熔断 ({humanWait.edge}: {humanWait.loopCount}/{humanWait.maxLoops})
-                </div>
-                <div className="text-[var(--text-secondary)]">
-                  {humanWait.originalFeedback || humanWait.summary}
-                </div>
-              </div>
-            </div>
-            {canReject && onReject && (
-              <button
-                type="button"
-                onClick={onReject}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer shrink-0"
-              >
-                <Undo2 className="w-3.5 h-3.5" />
-                <span>继续打回 ({humanWait.targetNodeId})</span>
-              </button>
-            )}
           </div>
         )}
 
@@ -363,7 +351,7 @@ export function PipelineTsNodePanel({
               </h3>
               {askEntries.length === 0 ? (
                 <div className="p-4 rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)]">
-                  No <code className="font-mono">ctx.ask</code> human input state recorded.
+                  No <code className="font-mono">ctx.ask</code> answered yet.
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -376,28 +364,14 @@ export function PipelineTsNodePanel({
                         <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
                           {key}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
-                            entry.status === "answered"
-                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
-                              : "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25"
-                          }`}
-                        >
-                          {entry.status}
+                        <span className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[var(--text-muted)]">
+                          <span>Answered: {formatDateTime(entry.answeredAt)}</span>
+                          {entry.actorId && <span>By: {entry.actorId}</span>}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[var(--text-muted)]">
-                        <span>Started: {formatDateTime(entry.startedAt)}</span>
-                        {entry.answeredAt && (
-                          <span>Answered: {formatDateTime(entry.answeredAt)}</span>
-                        )}
-                        {entry.actorId && <span>By: {entry.actorId}</span>}
-                      </div>
-                      {entry.values !== undefined && (
-                        <pre className="p-3 rounded-[var(--radius-sm)] bg-[var(--bg-code)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-code)] overflow-x-auto">
-                          {JSON.stringify(entry.values, null, 2)}
-                        </pre>
-                      )}
+                      <pre className="p-3 rounded-[var(--radius-sm)] bg-[var(--bg-code)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-code)] overflow-x-auto">
+                        {JSON.stringify(entry.values, null, 2)}
+                      </pre>
                     </div>
                   ))}
                 </div>

@@ -82,7 +82,7 @@ export function getPipelineStatusStyle(
   humanWait?: PipelineHumanWait,
 ): StatusStyle {
   if (status === "waiting_confirmation" && humanWait) {
-    if (humanWait.kind === "needs_input") {
+    if (humanWait.kind === "input") {
       return {
         label: "Needs Input",
         shortLabel: "Input",
@@ -91,7 +91,7 @@ export function getPipelineStatusStyle(
         borderAccentClass: "border-l-indigo-500",
       };
     }
-    if (humanWait.kind === "loop_breaker") {
+    if (humanWait.kind === "approval" && humanWait.proposal.action === "prev") {
       return {
         label: "Loop Limit",
         shortLabel: "Loop Cap",
@@ -161,6 +161,10 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
   human_respond: {
     label: "Responded",
     badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25",
+  },
+  human_revise: {
+    label: "Revise",
+    badgeClass: "bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25",
   },
   human_reject: {
     label: "Rejected",

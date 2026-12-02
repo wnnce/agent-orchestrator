@@ -420,19 +420,3 @@ export function buildFieldsFromMap(map: FieldBuilderMap): readonly PipelineInput
   const fields = Object.entries(map).map(([name, builder]) => builder.toField(name));
   return resolveInputFields(fields);
 }
-
-/** Formats a human form submission into a clear JSON message for an agent turn. */
-export function formatHumanResponseMessage(
-  question: string,
-  values: Readonly<Record<string, unknown>>,
-): string {
-  return [
-    "[Human Response]",
-    `Question: ${question}`,
-    "Response (JSON):",
-    "```json",
-    JSON.stringify(values, null, 2),
-    "```",
-    "Please continue completing this node and invoke the appropriate pipeline flow action when done.",
-  ].join("\n");
-}

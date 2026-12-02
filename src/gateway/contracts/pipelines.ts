@@ -141,28 +141,35 @@ const pipelineStepStateSchema = z.object({
   asks: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const pipelineHumanWaitSchema = z
-  .discriminatedUnion("kind", [
+const pipelineProposalSchema = z
+  .discriminatedUnion("action", [
     z.object({
-      kind: z.literal("gate_approval"),
-      summary: z.string(),
+      action: z.literal("next"),
+      recordId: z.string().optional(),
       fields: z.array(pipelineInputFieldSchema).readonly().optional(),
     }),
     z.object({
-      kind: z.literal("needs_input"),
+      action: z.literal("prev"),
+      recordId: z.string(),
+      targetNodeId: z.string(),
+      loop: z.object({ edge: z.string(), count: z.number().int(), max: z.number().int() }),
+    }),
+  ])
+  .openapi("PipelineProposal");
+
+export const pipelineHumanWaitSchema = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("approval"),
+      summary: z.string(),
+      proposal: pipelineProposalSchema,
+    }),
+    z.object({
+      kind: z.literal("input"),
       summary: z.string(),
       question: z.string(),
       fields: z.array(pipelineInputFieldSchema).readonly(),
       askKey: z.string().optional(),
-    }),
-    z.object({
-      kind: z.literal("loop_breaker"),
-      summary: z.string(),
-      edge: z.string(),
-      loopCount: z.number().int(),
-      maxLoops: z.number().int(),
-      targetNodeId: z.string(),
-      originalFeedback: z.string().optional(),
     }),
   ])
   .openapi("PipelineHumanWait");
@@ -481,7 +488,7 @@ export const approvePipelineRunRoute = createRoute({
   method: "post",
   path: "/pipeline-runs/{runId}/approve",
   tags: ["Pipelines"],
-  summary: "Approve a pipeline run waiting at a gate_approval checkpoint",
+  summary: "Approve what a pipeline run waiting for approval proposes",
   request: {
     params: runIdParamSchema,
     body: jsonBody(
@@ -505,12 +512,34 @@ export const respondPipelineRunRoute = createRoute({
   method: "post",
   path: "/pipeline-runs/{runId}/respond",
   tags: ["Pipelines"],
-  summary: "Submit structured input for a needs_input wait or guidance for an agent loop_breaker",
+  summary: "Answer a pipeline run that waits for input",
   request: {
     params: runIdParamSchema,
     body: jsonBody(
       z.object({
         values: z.record(z.string(), z.unknown()),
+        actorId: z.string().optional(),
+      }),
+    ),
+  },
+  responses: {
+    200: jsonContent(z.object({ run: pipelineRunRecordSchema }), "Updated pipeline run"),
+    400: badRequestResponse,
+    404: notFoundResponse,
+    409: conflictResponse,
+  },
+});
+
+export const revisePipelineRunRoute = createRoute({
+  method: "post",
+  path: "/pipeline-runs/{runId}/revise",
+  tags: ["Pipelines"],
+  summary: "Send an agent's proposal back to it with feedback instead of approving it",
+  request: {
+    params: runIdParamSchema,
+    body: jsonBody(
+      z.object({
+        feedback: z.string().trim().min(1),
         actorId: z.string().optional(),
       }),
     ),

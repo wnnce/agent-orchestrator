@@ -53,6 +53,7 @@ export const PIPELINE_ACTION_NAMES = [
   "pipeline_finish",
   "human_approve",
   "human_respond",
+  "human_revise",
   "human_reject",
   "human_retry",
   "human_finish",
@@ -63,33 +64,58 @@ export const PIPELINE_ACTION_NAMES = [
 ] as const;
 export type PipelineActionName = (typeof PIPELINE_ACTION_NAMES)[number];
 
-export const PIPELINE_HUMAN_WAIT_KINDS = ["gate_approval", "needs_input", "loop_breaker"] as const;
-export type PipelineHumanWaitKind = (typeof PIPELINE_HUMAN_WAIT_KINDS)[number];
-
-/** Why a node is parked in `waiting_confirmation`, and what a human can do next. */
-export type PipelineHumanWait =
+/**
+ * What approving a wait does: hand the node's work on to the next node, or carry out the
+ * `pipeline_prev` the loop breaker stopped.
+ */
+export type PipelineProposal =
   | {
-      readonly kind: "gate_approval";
-      readonly summary: string;
-      /** Optional form fields declared on a `node.human` checkpoint. */
+      readonly action: "next";
+      /**
+       * The record whose context is handed on: the node's own `pipeline_next` at a manual gate, or
+       * what a human node was handed. Absent when a human node starts the run.
+       */
+      readonly recordId?: string | undefined;
+      /** Human nodes only: the form filled in on approval, merged into the next `data`. */
       readonly fields?: readonly PipelineInputField[] | undefined;
     }
   | {
-      readonly kind: "needs_input";
+      readonly action: "prev";
+      /** The record of the stopped `pipeline_prev`. */
+      readonly recordId: string;
+      readonly targetNodeId: string;
+      readonly loop: { readonly edge: string; readonly count: number; readonly max: number };
+    };
+
+/** Why a node waits for a person (`waiting_confirmation`), and so what the person can do. */
+export type PipelineHumanWait =
+  /** The node proposes how to go on; a person approves it, or revises or rejects it. */
+  | {
+      readonly kind: "approval";
+      readonly summary: string;
+      readonly proposal: PipelineProposal;
+    }
+  /** The node cannot go on without an answer; a person fills in the form. */
+  | {
+      readonly kind: "input";
       readonly summary: string;
       readonly question: string;
       readonly fields: readonly PipelineInputField[];
-      /** Set when suspended by a TS node's `ctx.ask(key, ...)`. */
+      /** Set when a code node asked with `ctx.ask(key, ...)`. */
       readonly askKey?: string | undefined;
+    };
+
+/** What a person sends back to a waiting agent, which resumes the node. */
+export type PipelineHumanReply =
+  | {
+      readonly kind: "input";
+      readonly question: string;
+      readonly values: Readonly<Record<string, unknown>>;
     }
   | {
-      readonly kind: "loop_breaker";
-      readonly summary: string;
-      readonly edge: string;
-      readonly loopCount: number;
-      readonly maxLoops: number;
-      readonly targetNodeId: string;
-      readonly originalFeedback?: string | undefined;
+      readonly kind: "revise";
+      readonly proposal: PipelineProposal;
+      readonly feedback: string;
     };
 
 export const PIPELINE_OUTCOME_KINDS = ["completed", "finished", "cancelled"] as const;
@@ -245,18 +271,17 @@ export interface PipelineStepCacheEntry {
   readonly value?: unknown;
 }
 
-export interface PipelineAskStateEntry {
-  readonly status: "waiting" | "answered";
-  readonly startedAt: string;
-  readonly answeredAt?: string | undefined;
+/** A person's answer to `ctx.ask(key, ...)`, returned when the handler replays. */
+export interface PipelineAskAnswer {
+  readonly answeredAt: string;
   readonly actorId?: string | undefined;
-  readonly values?: Record<string, unknown> | undefined;
+  readonly values: Record<string, unknown>;
 }
 
 export interface PipelineStepState {
   readonly steps?: Record<string, PipelineStepCacheEntry> | undefined;
   readonly waits?: Record<string, PipelineWaitStateEntry> | undefined;
-  readonly asks?: Record<string, PipelineAskStateEntry> | undefined;
+  readonly asks?: Record<string, PipelineAskAnswer> | undefined;
 }
 
 /** The flow actions a node takes: an agent through its tools, a code node through its result. */
@@ -607,7 +632,7 @@ export interface NodeContext<TData = Readonly<Record<string, unknown>>> extends 
 
   /**
    * Durable human input request: returns cached validated values once answered; otherwise suspends
-   * the node in `waiting_confirmation` (`needs_input`) and renders the declared fields in Studio.
+   * the node in `waiting_confirmation` (an `input` wait) and renders the declared fields in Studio.
    */
   ask<TFields extends FieldBuilderMap>(
     key: string,

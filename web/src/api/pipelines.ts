@@ -160,6 +160,17 @@ export const pipelinesApi = {
     return data.run;
   },
 
+  async reviseRun(
+    runId: string,
+    params: { feedback: string; actorId?: string },
+  ): Promise<PipelineRunRecord> {
+    const data = await http.post<{ run: PipelineRunRecord }>(
+      `/pipeline-runs/${encodeURIComponent(runId)}/revise`,
+      params,
+    );
+    return data.run;
+  },
+
   async rejectRun(
     runId: string,
     params: {

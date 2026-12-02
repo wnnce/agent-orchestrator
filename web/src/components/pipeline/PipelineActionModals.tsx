@@ -7,6 +7,7 @@ import {
   CircleStop,
   Loader2,
   MessageSquareText,
+  PenLine,
   RotateCcw,
   Undo2,
   X,
@@ -31,19 +32,7 @@ import {
 } from "./dynamicInputFormState";
 
 export type PipelineActionModalKind =
-  "approve" | "respond" | "reject" | "retry" | "finish" | "cancel";
-
-const LOOP_BREAKER_REPLY_FIELDS: readonly PipelineInputField[] = [
-  {
-    name: "reply",
-    label: "Guidance for Agent",
-    description:
-      "Explain how the agent should re-evaluate this stage (e.g. accept minor caveats and advance, or what to check next).",
-    type: "textarea",
-    required: true,
-    placeholder: "Enter guidance to resume the agent...",
-  },
-];
+  "approve" | "respond" | "revise" | "reject" | "retry" | "finish" | "cancel";
 
 interface PipelineActionModalProps {
   kind: PipelineActionModalKind | null;
@@ -75,17 +64,14 @@ export function PipelineActionModal({
   const prevTargets = currentNode?.prevTargets ?? [];
   const isTsNode = activeNodeRun?.executorType === "ts" || currentNode?.executor === "ts";
   const humanWait = activeNodeRun?.humanWait;
+  const proposal = humanWait?.kind === "approval" ? humanWait.proposal : undefined;
+  const stoppedPrev = proposal?.action === "prev" ? proposal : undefined;
 
   const modalFields = useMemo<readonly PipelineInputField[]>(() => {
-    if (kind === "approve" && humanWait?.kind === "gate_approval" && humanWait.fields?.length) {
-      return humanWait.fields;
-    }
-    if (kind === "respond") {
-      if (humanWait?.kind === "needs_input") return humanWait.fields;
-      if (humanWait?.kind === "loop_breaker") return LOOP_BREAKER_REPLY_FIELDS;
-    }
+    if (kind === "approve" && proposal?.action === "next") return proposal.fields ?? [];
+    if (kind === "respond" && humanWait?.kind === "input") return humanWait.fields;
     return [];
-  }, [kind, humanWait]);
+  }, [kind, humanWait, proposal]);
 
   const actionMutation = useMutation({
     mutationFn: async (payload: {
@@ -103,6 +89,12 @@ export function PipelineActionModal({
       if (actionKind === "respond") {
         return pipelinesApi.respondToRun(run.runId, {
           values: values ?? {},
+          actorId: "studio-ui",
+        });
+      }
+      if (actionKind === "revise") {
+        return pipelinesApi.reviseRun(run.runId, {
+          feedback: feedback.trim(),
           actorId: "studio-ui",
         });
       }
@@ -133,8 +125,9 @@ export function PipelineActionModal({
       });
     },
     onSuccess: async (updated, { actionKind }) => {
-      if (actionKind === "approve") toast.success("Approved — advancing pipeline");
+      if (actionKind === "approve") toast.success("Approved");
       else if (actionKind === "respond") toast.success("Response submitted — resuming node");
+      else if (actionKind === "revise") toast.success("Sent back to the agent");
       else if (actionKind === "reject") toast.success("Rejected — routed back for rework");
       else if (actionKind === "retry") toast.success("Retry queued");
       else if (actionKind === "finish") toast.success("Pipeline run finished");
@@ -166,15 +159,9 @@ export function PipelineActionModal({
     if (!kind) return;
     setHumanNote("");
     setSummary("");
-    if (kind === "reject" && humanWait?.kind === "loop_breaker") {
-      setReason(`Loop breaker override (${humanWait.edge})`);
-      setFeedback(humanWait.originalFeedback ?? "");
-      setTargetNodeId(humanWait.targetNodeId || prevTargets[0] || "");
-    } else {
-      setReason("");
-      setFeedback("");
-      setTargetNodeId(prevTargets[0] ?? "");
-    }
+    setReason("");
+    setFeedback("");
+    setTargetNodeId(stoppedPrev?.targetNodeId ?? prevTargets[0] ?? "");
     setPreserveStepState(true);
     setFormDraft(createInitialFormDraft(modalFields));
     setFormErrors({});
@@ -205,6 +192,10 @@ export function PipelineActionModal({
     e.preventDefault();
     if (!kind || submitting) return;
 
+    if (kind === "revise" && !feedback.trim()) {
+      toast.error("Please tell the agent what to change");
+      return;
+    }
     if (kind === "reject" && (!reason.trim() || !feedback.trim())) {
       toast.error("Please provide both a rejection reason and feedback");
       return;
@@ -257,20 +248,16 @@ export function PipelineActionModal({
                 {kind === "respond" && (
                   <MessageSquareText className="w-4 h-4 text-indigo-500 shrink-0" />
                 )}
+                {kind === "revise" && <PenLine className="w-4 h-4 text-sky-500 shrink-0" />}
                 {kind === "reject" && <Undo2 className="w-4 h-4 text-amber-500 shrink-0" />}
                 {kind === "retry" && <RotateCcw className="w-4 h-4 text-blue-500 shrink-0" />}
                 {kind === "finish" && <CircleStop className="w-4 h-4 text-teal-500 shrink-0" />}
                 {kind === "cancel" && <XOctagon className="w-4 h-4 text-red-500 shrink-0" />}
                 <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                  {kind === "approve" && "Approve & Advance"}
-                  {kind === "respond" &&
-                    (humanWait?.kind === "loop_breaker"
-                      ? "Guide Agent to Reconsider"
-                      : "Provide Requested Input")}
-                  {kind === "reject" &&
-                    (humanWait?.kind === "loop_breaker"
-                      ? "Override Loop Limit & Rework"
-                      : "Reject & Send Back")}
+                  {kind === "approve" && (stoppedPrev ? "Allow Sending Back" : "Approve & Advance")}
+                  {kind === "respond" && "Provide Requested Input"}
+                  {kind === "revise" && "Send Back to the Agent"}
+                  {kind === "reject" && "Reject & Send Back"}
                   {kind === "retry" && "Retry Failed Node"}
                   {kind === "finish" && "Finish Pipeline Run"}
                   {kind === "cancel" && "Cancel Pipeline Run"}
@@ -289,13 +276,28 @@ export function PipelineActionModal({
               <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
                 {kind === "approve" && (
                   <>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      Approve node{" "}
-                      <span className="font-mono font-medium text-[var(--text-primary)]">
-                        {currentNode?.name ?? run.currentNodeId}
-                      </span>{" "}
-                      and advance the run to the next stage.
-                    </p>
+                    {stoppedPrev ? (
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        Let{" "}
+                        <span className="font-mono font-medium text-[var(--text-primary)]">
+                          {currentNode?.name ?? run.currentNodeId}
+                        </span>{" "}
+                        send the work back to{" "}
+                        <span className="font-mono font-medium text-[var(--text-primary)]">
+                          {nodeNameById(stoppedPrev.targetNodeId)}
+                        </span>{" "}
+                        past the loop limit ({stoppedPrev.loop.edge}: {stoppedPrev.loop.count}/
+                        {stoppedPrev.loop.max}), with the feedback it gave.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        Approve node{" "}
+                        <span className="font-mono font-medium text-[var(--text-primary)]">
+                          {currentNode?.name ?? run.currentNodeId}
+                        </span>{" "}
+                        and advance the run to the next stage.
+                      </p>
+                    )}
                     {modalFields.length > 0 && (
                       <DynamicInputFields
                         fields={modalFields}
@@ -324,16 +326,9 @@ export function PipelineActionModal({
 
                 {kind === "respond" && (
                   <>
-                    {humanWait?.kind === "needs_input" && (
+                    {humanWait?.kind === "input" && (
                       <div className="p-3 rounded-[var(--radius-sm)] bg-indigo-500/8 border border-indigo-500/20 text-xs text-[var(--text-primary)] leading-relaxed">
                         {humanWait.question}
-                      </div>
-                    )}
-                    {humanWait?.kind === "loop_breaker" && (
-                      <div className="p-3 rounded-[var(--radius-sm)] bg-amber-500/8 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                        Loop cap reached on <span className="font-mono">{humanWait.edge}</span> (
-                        {humanWait.loopCount}/{humanWait.maxLoops}). Your guidance will be sent to
-                        the agent so it can reconsider and invoke a flow action.
                       </div>
                     )}
                     <DynamicInputFields
@@ -343,6 +338,29 @@ export function PipelineActionModal({
                       disabled={submitting}
                       onChange={handleFieldChange}
                     />
+                  </>
+                )}
+
+                {kind === "revise" && (
+                  <>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {stoppedPrev
+                        ? `Instead of sending the work back to ${nodeNameById(stoppedPrev.targetNodeId)}, the agent reconsiders with your feedback and invokes a flow action again.`
+                        : "The agent continues this node with your feedback and invokes a flow action again."}
+                    </p>
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--text-primary)] mb-1.5">
+                        Feedback <span className="text-red-500">*</span>
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={feedback}
+                        onChange={(e) => setFeedback(e.target.value)}
+                        placeholder="What the agent should change or consider..."
+                        autoFocus
+                        className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-xs bg-[var(--bg-input)] border border-[var(--border-default)] focus:border-[var(--border-focus)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors resize-y"
+                      />
+                    </div>
                   </>
                 )}
 
@@ -514,6 +532,7 @@ export function PipelineActionModal({
                   type="submit"
                   disabled={
                     submitting ||
+                    (kind === "revise" && !feedback.trim()) ||
                     (kind === "reject" && (!reason.trim() || !feedback.trim())) ||
                     (kind === "finish" && !summary.trim())
                   }
@@ -524,18 +543,20 @@ export function PipelineActionModal({
                         ? "bg-emerald-600 text-white hover:bg-emerald-700"
                         : kind === "respond"
                           ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                          : kind === "finish"
-                            ? "bg-teal-600 text-white hover:bg-teal-700"
-                            : kind === "reject"
-                              ? "bg-amber-600 text-white hover:bg-amber-700"
-                              : "bg-[var(--primary)] text-[var(--text-inverted)] hover:opacity-90"
+                          : kind === "revise"
+                            ? "bg-sky-600 text-white hover:bg-sky-700"
+                            : kind === "finish"
+                              ? "bg-teal-600 text-white hover:bg-teal-700"
+                              : kind === "reject"
+                                ? "bg-amber-600 text-white hover:bg-amber-700"
+                                : "bg-[var(--primary)] text-[var(--text-inverted)] hover:opacity-90"
                   }`}
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
                     {kind === "approve" && "Confirm Approval"}
-                    {kind === "respond" &&
-                      (humanWait?.kind === "loop_breaker" ? "Send Guidance" : "Submit Response")}
+                    {kind === "respond" && "Submit Response"}
+                    {kind === "revise" && "Send Feedback"}
                     {kind === "reject" && "Confirm Rejection"}
                     {kind === "retry" && "Start Retry"}
                     {kind === "finish" && "Finish Run"}

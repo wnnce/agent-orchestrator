@@ -14,7 +14,7 @@ import { PipelineNodeLogBuffer } from "./log-buffer.ts";
 import { validateCleanupData } from "./sdk.ts";
 import type {
   NodeContext,
-  PipelineAskStateEntry,
+  PipelineAskAnswer,
   PipelineCleanupSpec,
   PipelineNodeConfig,
   PipelineNodeRunRecord,
@@ -133,7 +133,7 @@ export async function runTsNode(execution: TsNodeExecution): Promise<TsNodeOutco
 
   const steps: Record<string, PipelineStepCacheEntry> = { ...nodeRun.stepState.steps };
   const waits: Record<string, PipelineWaitStateEntry> = { ...nodeRun.stepState.waits };
-  const asks: Record<string, PipelineAskStateEntry> = { ...nodeRun.stepState.asks };
+  const asks: Readonly<Record<string, PipelineAskAnswer>> = nodeRun.stepState.asks ?? {};
   const saveStepState = () =>
     store.updateNodeRunProgress(nodeRun.nodeRunId, { stepState: { steps, waits, asks } });
   const throwIfAborted = () => {
@@ -234,16 +234,10 @@ export async function runTsNode(execution: TsNodeExecution): Promise<TsNodeOutco
             ? resolveInputFields(spec.fields)
             : buildFieldsFromMap(spec.fields as FieldBuilderMap);
 
-      const existing = asks[askKey];
-      if (existing?.status === "answered" && existing.values !== undefined) {
-        return validateFieldValues(fields, existing.values);
-      }
-
-      const startedAt = existing?.startedAt ?? new Date().toISOString();
-      asks[askKey] = { status: "waiting", startedAt };
-      await saveStepState();
-      const summary = spec.summary?.trim() || question;
-      throw new AskSignal(askKey, summary, question, fields);
+      // Answered while the node waited: the handler now replays past this point.
+      const answer = asks[askKey];
+      if (answer) return validateFieldValues(fields, answer.values);
+      throw new AskSignal(askKey, spec.summary?.trim() || question, question, fields);
     }) as NodeContext["ask"],
 
     defer: async (cleanup, cleanupData, options) => {

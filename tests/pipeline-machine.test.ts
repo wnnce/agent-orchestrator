@@ -211,7 +211,13 @@ describe("pipeline state machine", () => {
       expect(parked.runPatch.status).toBe("waiting_confirmation");
 
       const waiting = state("design", "waiting_confirmation", {
-        nodeRun: { humanWait: { kind: "gate_approval", summary: "looks good" } },
+        nodeRun: {
+          humanWait: {
+            kind: "approval",
+            summary: "looks good",
+            proposal: { action: "next", recordId: "pact_next" },
+          },
+        },
       });
       const t = apply(
         { ...waiting, nodes, nodeRun: { ...waiting.nodeRun, nodeId: "review" } },
@@ -321,36 +327,17 @@ describe("pipeline state machine", () => {
       status: "waiting_confirmation",
       loopCounts: { "implement->design": 2 },
     });
+    // A person decides on the stopped `pipeline_prev`, which its record keeps
     expect(t.nodeRunPatch?.humanWait).toEqual({
-      kind: "loop_breaker",
+      kind: "approval",
       summary: "Loop breaker tripped on implement->design (2/2)",
-      edge: "implement->design",
-      loopCount: 2,
-      maxLoops: 2,
-      targetNodeId: "design",
-      originalFeedback: "add tests",
-    });
-  });
-
-  it("lets a person send work back past the loop limit", () => {
-    const s = state("implement", "waiting_confirmation", {
-      run: { loopCounts: { "implement->design": 5 } },
-      nodeRun: {
-        humanWait: {
-          kind: "loop_breaker",
-          summary: "Loop breaker tripped",
-          edge: "implement->design",
-          loopCount: 5,
-          maxLoops: 2,
-          targetNodeId: "design",
-          originalFeedback: "fix it",
-        },
+      proposal: {
+        action: "prev",
+        recordId: "pact_new",
+        targetNodeId: "design",
+        loop: { edge: "implement->design", count: 2, max: 2 },
       },
     });
-    const t = apply(s, { kind: "reject", reason: "r", feedback: "f" })!;
-    expect(t.record?.action).toBe("human_reject");
-    expect(t.runPatch).toMatchObject({ currentNodeId: "design", status: "queued" });
-    expect(t.nodeRunPatch?.clearHumanWait).toBe(true);
   });
 
   it("rejects an invalid flow action when it is registered", () => {
@@ -426,40 +413,153 @@ describe("pipeline state machine", () => {
     expect(() => apply(state("ci", "running"), { kind: "claim" })).toThrow(PipelineConflictError);
   });
 
-  describe("human wait semantics (gate_approval, needs_input, loop_breaker)", () => {
-    it("forbids approve and reject on needs_input, and resumes agent with JSON response via respond", () => {
-      const fields = [
+  describe("waiting for a person", () => {
+    const stoppedPrev = state("implement", "waiting_confirmation", {
+      run: { loopCounts: { "implement->design": 2 } },
+      nodeRun: {
+        humanWait: {
+          kind: "approval",
+          summary: "Loop breaker tripped",
+          proposal: {
+            action: "prev",
+            recordId: "pact_prev",
+            targetNodeId: "design",
+            loop: { edge: "implement->design", count: 2, max: 2 },
+          },
+        },
+      },
+    });
+    const question = {
+      kind: "input" as const,
+      summary: "Need clarification",
+      question: "Which option and limit?",
+      fields: [
         { name: "choice", label: "Choice", type: "select" as const, options: ["A", "B"] },
         { name: "limit", label: "Limit", type: "number" as const, min: 1, max: 10, integer: true },
-      ];
-      const askDecision = {
-        action: "pipeline_request_input" as const,
-        context: {
-          summary: "Need clarification",
-          question: "Which option and limit?",
-          fields,
-        },
-      };
-      const parked = apply(
-        state("implement", "running", { nodeRun: { pendingDecision: askDecision } }),
-        { kind: "turn_finished", turnId: "turn_agent", status: "completed" },
-      )!;
-      expect(parked.runPatch.status).toBe("waiting_confirmation");
-      expect(parked.nodeRunPatch?.humanWait).toEqual({
-        kind: "needs_input",
-        summary: "Need clarification",
-        question: "Which option and limit?",
-        fields,
-      });
+      ],
+    };
 
-      const waiting = state("implement", "waiting_confirmation", {
-        nodeRun: { humanWait: parked.nodeRunPatch!.humanWait },
+    it("parks a manual gate as an approval of the node's own pipeline_next", () => {
+      const t = apply(state("design", "running", { nodeRun: { pendingDecision: next } }), {
+        kind: "turn_finished",
+        turnId: "turn_agent",
+        status: "completed",
+      })!;
+      expect(t.record?.recordId).toBe("pact_new");
+      expect(t.nodeRunPatch?.humanWait).toEqual({
+        kind: "approval",
+        summary: "done",
+        proposal: { action: "next", recordId: "pact_new" },
       });
-      expect(() => apply(waiting, { kind: "approve", handoff: {} })).toThrow(PipelineConflictError);
-      expect(() => apply(waiting, { kind: "reject", reason: "r", feedback: "f" })).toThrow(
+    });
+
+    it("carries out a stopped pipeline_prev when a person approves it", () => {
+      const t = apply(stoppedPrev, {
+        kind: "approve",
+        handoff: { reason: "missing tests", feedback: "add tests", targetNodeId: "design" },
+        humanNote: "one more round",
+        actorId: "alice",
+      })!;
+      expect(t.record).toMatchObject({
+        action: "human_approve",
+        actorId: "alice",
+        toNodeId: "design",
+        context: { feedback: "add tests", humanNote: "one more round" },
+      });
+      // Past the loop limit: a person's approval is never stopped by the loop breaker
+      expect(t.runPatch).toMatchObject({
+        currentNodeId: "design",
+        status: "queued",
+        loopCounts: { "implement->design": 3 },
+      });
+      expect(t.nodeRunPatch?.clearHumanWait).toBe(true);
+    });
+
+    it("lets a person send work back from any wait, by default where it was proposed to go", () => {
+      const fromApproval = apply(stoppedPrev, { kind: "reject", reason: "r", feedback: "f" })!;
+      expect(fromApproval.record?.action).toBe("human_reject");
+      expect(fromApproval.runPatch).toMatchObject({ currentNodeId: "design", status: "queued" });
+
+      const asking = state("implement", "waiting_confirmation", {
+        nodeRun: { humanWait: question },
+      });
+      const fromInput = apply(asking, { kind: "reject", reason: "r", feedback: "f" })!;
+      expect(fromInput.runPatch.currentNodeId).toBe("design");
+    });
+
+    it("sends an agent's proposal back to it with feedback", () => {
+      const t = apply(stoppedPrev, { kind: "revise", feedback: " Move on ", actorId: "bob" })!;
+      expect(t.runPatch).toMatchObject({ status: "running", clearStatusSummary: true });
+      expect(t.nodeRunPatch).toMatchObject({
+        status: "running",
+        reminderSent: false,
+        clearHumanWait: true,
+      });
+      expect(t.record).toMatchObject({
+        action: "human_revise",
+        actorId: "bob",
+        context: { feedback: "Move on" },
+      });
+      expect(t.effects).toEqual([
+        {
+          kind: "resume_agent",
+          sessionId: "ses_1",
+          reply: {
+            kind: "revise",
+            proposal: {
+              action: "prev",
+              recordId: "pact_prev",
+              targetNodeId: "design",
+              loop: { edge: "implement->design", count: 2, max: 2 },
+            },
+            feedback: "Move on",
+          },
+        },
+      ]);
+
+      expect(() => apply(stoppedPrev, { kind: "revise", feedback: " " })).toThrow(
+        PipelineValidationError,
+      );
+      // Only an agent can rework its proposal
+      const codeGate = state("ci", "waiting_confirmation", {
+        nodeRun: {
+          humanWait: {
+            kind: "approval",
+            summary: "Ready",
+            proposal: { action: "next", recordId: "pact_ci" },
+          },
+        },
+      });
+      expect(() => apply(codeGate, { kind: "revise", feedback: "again" })).toThrow(
         PipelineConflictError,
       );
+    });
 
+    it("hands an agent the answer to its question and refuses to approve past it", () => {
+      const parked = apply(
+        state("implement", "running", {
+          nodeRun: {
+            pendingDecision: {
+              action: "pipeline_request_input",
+              context: {
+                summary: question.summary,
+                question: question.question,
+                fields: question.fields,
+              },
+            },
+          },
+        }),
+        { kind: "turn_finished", turnId: "turn_agent", status: "completed" },
+      )!;
+      expect(parked.nodeRunPatch?.humanWait).toEqual(question);
+
+      const waiting = state("implement", "waiting_confirmation", {
+        nodeRun: { humanWait: question },
+      });
+      expect(() => apply(waiting, { kind: "approve", handoff: {} })).toThrow(PipelineConflictError);
+      expect(() => apply(waiting, { kind: "revise", feedback: "f" })).toThrow(
+        PipelineConflictError,
+      );
       expect(() => apply(waiting, { kind: "respond", values: { choice: "A", limit: 99 } })).toThrow(
         PipelineValidationError,
       );
@@ -470,27 +570,21 @@ describe("pipeline state machine", () => {
         actorId: "alice",
       })!;
       expect(resumed.runPatch).toMatchObject({ status: "running", clearStatusSummary: true });
-      expect(resumed.nodeRunPatch).toMatchObject({
-        status: "running",
-        reminderSent: false,
-        clearHumanWait: true,
-      });
       expect(resumed.record).toMatchObject({
         action: "human_respond",
-        actorType: "human",
         actorId: "alice",
         context: { values: { choice: "B", limit: 5 } },
       });
-      expect(resumed.effects).toHaveLength(1);
-      expect(resumed.effects[0]?.kind).toBe("send_user_response");
-      if (resumed.effects[0]?.kind === "send_user_response") {
-        expect(resumed.effects[0].sessionId).toBe("ses_1");
-        expect(resumed.effects[0].message).toContain('"choice": "B"');
-        expect(resumed.effects[0].message).toContain('"limit": 5');
-      }
+      expect(resumed.effects).toEqual([
+        {
+          kind: "resume_agent",
+          sessionId: "ses_1",
+          reply: { kind: "input", question: question.question, values: { choice: "B", limit: 5 } },
+        },
+      ]);
     });
 
-    it("suspends TS node on ask command and requeues with saved stepState.asks on respond", () => {
+    it("stores the answer to a code node's ctx.ask and queues the node to replay", () => {
       const fields = [{ name: "title", label: "Title", type: "text" as const }];
       const parked = apply(state("ci", "running"), {
         kind: "ask",
@@ -498,10 +592,10 @@ describe("pipeline state machine", () => {
         summary: "Need release title",
         question: "Enter release title",
         fields,
-        stepState: { asks: { release_meta: { status: "waiting", startedAt: NOW } } },
+        stepState: { steps: { build: { value: 1 } } },
       })!;
       expect(parked.nodeRunPatch?.humanWait).toEqual({
-        kind: "needs_input",
+        kind: "input",
         summary: "Need release title",
         question: "Enter release title",
         fields,
@@ -520,81 +614,34 @@ describe("pipeline state machine", () => {
         actorId: "bob",
       })!;
       expect(resumed.runPatch).toMatchObject({ status: "queued", clearStatusSummary: true });
-      expect(resumed.nodeRunPatch).toMatchObject({
+      expect(resumed.nodeRunPatch).toEqual({
         status: "queued",
         clearHumanWait: true,
         stepState: {
-          asks: {
-            release_meta: {
-              status: "answered",
-              startedAt: NOW,
-              answeredAt: NOW,
-              actorId: "bob",
-              values: { title: "v2.0.0" },
-            },
-          },
+          steps: { build: { value: 1 } },
+          asks: { release_meta: { answeredAt: NOW, actorId: "bob", values: { title: "v2.0.0" } } },
         },
       });
       expect(resumed.effects).toEqual([]);
     });
 
-    it("forbids respond on gate_approval and forbids approve on loop_breaker", () => {
-      const gateWaiting = state("design", "waiting_confirmation", {
-        nodeRun: { humanWait: { kind: "gate_approval", summary: "Ready" } },
-      });
-      expect(() => apply(gateWaiting, { kind: "respond", values: { reply: "hi" } })).toThrow(
+    it("refuses to answer an approval, or to act on a wait it does not know", () => {
+      expect(() => apply(stoppedPrev, { kind: "respond", values: { reply: "hi" } })).toThrow(
         PipelineConflictError,
       );
-
-      const loopWaiting = state("implement", "waiting_confirmation", {
-        nodeRun: {
-          humanWait: {
-            kind: "loop_breaker",
-            summary: "Cap hit",
-            edge: "implement->design",
-            loopCount: 2,
-            maxLoops: 2,
-            targetNodeId: "design",
-          },
-        },
-      });
-      expect(() => apply(loopWaiting, { kind: "approve", handoff: {} })).toThrow(
-        PipelineConflictError,
-      );
-
-      const guided = apply(loopWaiting, {
-        kind: "respond",
-        values: { reply: "Reconsider and advance" },
-      })!;
-      expect(guided.runPatch.status).toBe("running");
-      expect(guided.effects[0]?.kind).toBe("send_user_response");
-
-      // TS loop_breaker has no sessionId -> respond is forbidden
-      const tsLoopWaiting = state("ci", "waiting_confirmation", {
-        nodeRun: {
-          sessionId: undefined,
-          humanWait: {
-            kind: "loop_breaker",
-            summary: "Cap hit",
-            edge: "ci->implement",
-            loopCount: 2,
-            maxLoops: 2,
-            targetNodeId: "implement",
-          },
-        },
-      });
-      expect(() => apply(tsLoopWaiting, { kind: "respond", values: { reply: "hi" } })).toThrow(
-        PipelineConflictError,
+      const unknown = state("design", "waiting_confirmation");
+      expect(() => apply(unknown, { kind: "approve", handoff: {} })).toThrow(
+        "waits without a recorded wait",
       );
     });
 
-    it("parks interrupted turns and system_fallback as needs_input", () => {
+    it("asks for a reply when an agent turn is interrupted or ends without a flow action", () => {
       const interrupted = apply(state("implement", "running"), {
         kind: "turn_finished",
         turnId: "turn_agent",
         status: "interrupted",
       })!;
-      expect(interrupted.nodeRunPatch?.humanWait?.kind).toBe("needs_input");
+      expect(interrupted.nodeRunPatch?.humanWait?.kind).toBe("input");
 
       const fallback = apply(state("implement", "running", { nodeRun: { reminderSent: true } }), {
         kind: "turn_finished",
@@ -602,10 +649,10 @@ describe("pipeline state machine", () => {
         status: "completed",
         output: "forgot",
       })!;
-      expect(fallback.nodeRunPatch?.humanWait?.kind).toBe("needs_input");
+      expect(fallback.nodeRunPatch?.humanWait?.kind).toBe("input");
     });
 
-    it("validates node.human fields on approve and merges them into handoff data", () => {
+    it("validates a human node's form on approve and merges it into the handoff data", () => {
       const fields = [
         { name: "env", label: "Env", type: "select" as const, options: ["staging", "prod"] },
         {
@@ -630,7 +677,11 @@ describe("pipeline state machine", () => {
           ...base.nodeRun,
           nodeId: "approve",
           executorType: "human",
-          humanWait: { kind: "gate_approval", summary: "Approve deploy", fields },
+          humanWait: {
+            kind: "approval",
+            summary: "Approve deploy",
+            proposal: { action: "next", fields },
+          },
         },
       };
       expect(() => apply(waiting, { kind: "approve", handoff: {}, data: { env: "prod" } })).toThrow(
@@ -638,7 +689,7 @@ describe("pipeline state machine", () => {
       );
       const approved = decide(
         waiting,
-        { kind: "approve", handoff: {}, data: { env: "prod", replicas: 3 } },
+        { kind: "approve", handoff: { data: { ticket: 7 } }, data: { env: "prod", replicas: 3 } },
         {
           now: NOW,
           newRecordId: "pact_1",
@@ -646,10 +697,10 @@ describe("pipeline state machine", () => {
           resolveNodeData: (_id, raw) => raw ?? {},
         },
       )!;
-      expect(approved.newNodeRun?.inputContext).toEqual({ env: "prod", replicas: 3 });
+      expect(approved.newNodeRun?.inputContext).toEqual({ ticket: 7, env: "prod", replicas: 3 });
     });
 
-    it("enters a human node with the approval form from its snapshot", () => {
+    it("enters a human node proposing to hand on what it was handed", () => {
       const fields = [{ name: "env", label: "Env", type: "text" as const }];
       const nodes = [
         node({ id: "design", executor: "agent" }),
@@ -661,9 +712,9 @@ describe("pipeline state machine", () => {
         { kind: "ts_result", result: { action: "next", summary: "s", content: "c" } },
       )!;
       expect(advanced.newNodeRun?.humanWait).toEqual({
-        kind: "gate_approval",
+        kind: "approval",
         summary: 'Waiting for human approval at "approve"',
-        fields,
+        proposal: { action: "next", recordId: "pact_new", fields },
       });
     });
   });

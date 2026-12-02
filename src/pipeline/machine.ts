@@ -1,7 +1,6 @@
 import { PipelineConflictError, PipelineValidationError } from "./errors.ts";
 import {
   DEFAULT_REPLY_FIELDS,
-  formatHumanResponseMessage,
   resolveInputFields,
   validateFieldValues,
   type PipelineInputField,
@@ -15,6 +14,7 @@ import {
   type PipelineActorType,
   type PipelineAgentDecision,
   type PipelineFlowActionName,
+  type PipelineHumanReply,
   type PipelineHumanWait,
   type PipelineNodeRunPatch,
   type PipelineNodeRunRecord,
@@ -100,17 +100,23 @@ export type PipelineCommand =
   | { readonly kind: "fail"; readonly actorType: "system" | "ts"; readonly reason: string }
   | {
       readonly kind: "approve";
-      /** What the approved node hands to the next one. */
+      /** The context of the proposal's record: what the approved node hands on. */
       readonly handoff: PipelineActionContextPayload;
       readonly humanNote?: string | undefined;
       readonly data?: Record<string, unknown> | undefined;
       readonly metadata?: Record<string, unknown> | undefined;
       readonly actorId?: string | undefined;
     }
-  /** A person answers a `needs_input` form or sends guidance on an agent `loop_breaker`. */
+  /** A person answers an `input` wait. */
   | {
       readonly kind: "respond";
       readonly values: Record<string, unknown>;
+      readonly actorId?: string | undefined;
+    }
+  /** A person sends an agent's proposal back to it with feedback instead of approving it. */
+  | {
+      readonly kind: "revise";
+      readonly feedback: string;
       readonly actorId?: string | undefined;
     }
   | {
@@ -149,8 +155,12 @@ export type PipelineEffect =
   | { readonly kind: "launch_node" }
   /** Ask the agent, once, to call a flow action it forgot. */
   | { readonly kind: "send_reminder"; readonly sessionId: string }
-  /** Deliver a human's structured response or loop-breaker guidance as a new turn on the agent session. */
-  | { readonly kind: "send_user_response"; readonly sessionId: string; readonly message: string }
+  /** Start a turn on the agent's session with what a person sent back. */
+  | {
+      readonly kind: "resume_agent";
+      readonly sessionId: string;
+      readonly reply: PipelineHumanReply;
+    }
   /** Abort a running TS handler or interrupt the node's agent turn. */
   | { readonly kind: "stop_node"; readonly nodeRunId: string; readonly sessionId?: string }
   /** Make a finished node's session read-only. The shared workspace stays. */
@@ -205,19 +215,15 @@ export function decide(
 
     case "ask": {
       requireNodeStatus(nodeRun, ["running"], "ask for input on");
-      const fields = resolveInputFields(command.fields);
-      const question = command.question.trim();
-      const summary = command.summary.trim() || question;
-      return park(
-        state,
-        "pipeline_request_input",
-        "ts",
-        { summary, question, fields },
-        question,
-        { kind: "needs_input", summary, question, fields, askKey: command.askKey },
-        env,
-        command.stepState,
-      );
+      const { askKey, summary, question, fields } = command;
+      return park(state, env, {
+        action: "pipeline_request_input",
+        actorType: "ts",
+        context: { summary, question, fields },
+        statusSummary: question,
+        wait: { kind: "input", summary, question, fields, askKey },
+        stepState: command.stepState,
+      });
     }
 
     case "wake":
@@ -257,56 +263,77 @@ export function decide(
       return failNode(state, command.actorType, command.reason, env);
 
     case "approve": {
-      requireRunStatus(run, "waiting_confirmation", "approve");
-      if (nodeRun.humanWait?.kind !== "gate_approval") {
-        const kind = nodeRun.humanWait?.kind ?? "unknown";
+      const wait = waitingFor(state, "approve");
+      if (wait.kind !== "approval") {
         throw new PipelineConflictError(
-          `cannot approve pipeline run ${run.runId}: node "${nodeRun.nodeId}" is waiting for "${kind}", not "gate_approval"`,
+          `cannot approve pipeline run ${run.runId}: node "${nodeRun.nodeId}" is waiting for input; respond to it instead`,
         );
       }
-      const validatedFields = nodeRun.humanWait.fields
-        ? validateFieldValues(nodeRun.humanWait.fields, command.data ?? {})
-        : undefined;
-      const effectiveData =
-        validatedFields !== undefined
-          ? { ...(command.data ?? {}), ...validatedFields }
-          : command.data;
-      const mergedData =
-        effectiveData !== undefined
-          ? { ...(command.handoff.data ?? {}), ...effectiveData }
-          : command.handoff.data;
-      const mergedMetadata =
-        command.metadata !== undefined
-          ? { ...(command.handoff.metadata ?? {}), ...command.metadata }
-          : command.handoff.metadata;
+      const { proposal } = wait;
+      const formValues =
+        proposal.action === "next" && proposal.fields
+          ? validateFieldValues(proposal.fields, command.data ?? {})
+          : undefined;
+      const data = mergeRecords(command.handoff.data, command.data, formValues);
+      const metadata = mergeRecords(command.handoff.metadata, command.metadata);
       const context: PipelineActionContextPayload = {
         ...command.handoff,
-        summary:
-          command.handoff.summary ||
-          nodeRun.outputSummary ||
-          `Approved at node "${currentNode(state).node.name}"`,
-        ...(mergedData !== undefined ? { data: mergedData } : {}),
-        ...(mergedMetadata !== undefined ? { metadata: mergedMetadata } : {}),
+        summary: command.handoff.summary || `Approved at "${currentNode(state).node.name}"`,
+        ...(data !== undefined ? { data } : {}),
+        ...(metadata !== undefined ? { metadata } : {}),
         ...(command.humanNote?.trim() ? { humanNote: command.humanNote.trim() } : {}),
       };
+      if (proposal.action === "prev") {
+        // A person's approval is never stopped by the loop breaker.
+        const target = resolvePrevTarget(state, proposal.targetNodeId);
+        return routeBack(
+          state,
+          target,
+          "human_approve",
+          "human",
+          { ...context, targetNodeId: target.id },
+          env,
+          command.actorId,
+        );
+      }
       return advance(state, "human_approve", "human", context, env, command.actorId);
     }
 
     case "respond":
       return respond(state, command, env);
 
-    case "reject": {
-      requireRunStatus(run, "waiting_confirmation", "reject");
-      const wait = nodeRun.humanWait;
-      if (wait?.kind !== "gate_approval" && wait?.kind !== "loop_breaker") {
+    case "revise": {
+      const wait = waitingFor(state, "revise");
+      if (wait.kind !== "approval") {
         throw new PipelineConflictError(
-          `cannot reject pipeline run ${run.runId}: node "${nodeRun.nodeId}" is waiting for "${wait?.kind ?? "unknown"}"; use respond, finish, or cancel instead`,
+          `cannot revise pipeline run ${run.runId}: node "${nodeRun.nodeId}" is waiting for input; respond to it instead`,
         );
       }
-      const target = resolvePrevTarget(
-        state,
-        command.targetNodeId ?? (wait.kind === "loop_breaker" ? wait.targetNodeId : undefined),
-      );
+      if (nodeRun.executorType !== "agent") {
+        throw new PipelineConflictError(
+          `cannot revise pipeline run ${run.runId}: only an agent node can revise its proposal, and "${nodeRun.nodeId}" is a ${nodeRun.executorType} node`,
+        );
+      }
+      const feedback = command.feedback.trim();
+      if (!feedback) throw new PipelineValidationError("feedback is required to revise a proposal");
+      return resumeAgent(state, env, {
+        action: "human_revise",
+        actorId: command.actorId,
+        context: {
+          summary: `Sent the ${wait.proposal.action} proposal back to the agent`,
+          feedback,
+        },
+        reply: { kind: "revise", proposal: wait.proposal, feedback },
+      });
+    }
+
+    case "reject": {
+      const wait = waitingFor(state, "reject");
+      const proposedTarget =
+        wait.kind === "approval" && wait.proposal.action === "prev"
+          ? wait.proposal.targetNodeId
+          : undefined;
+      const target = resolvePrevTarget(state, command.targetNodeId ?? proposedTarget);
       const context: PipelineActionContextPayload = {
         reason: command.reason,
         feedback: command.feedback,
@@ -439,20 +466,16 @@ function decideTurnFinished(
   }
   if (command.status === "interrupted") {
     const summary = "Turn interrupted; awaiting user input or action";
-    const question =
-      "The agent turn was interrupted before completing this node. Send instructions to continue.";
     return {
-      runPatch: {
-        status: "waiting_confirmation",
-        statusSummary: summary,
-      },
+      runPatch: { status: "waiting_confirmation", statusSummary: summary },
       nodeRunPatch: {
         status: "waiting_confirmation",
         clearPendingDecision: true,
         humanWait: {
-          kind: "needs_input",
+          kind: "input",
           summary,
-          question,
+          question:
+            "The agent turn was interrupted before completing this node. Send instructions to continue.",
           fields: DEFAULT_REPLY_FIELDS,
         },
       },
@@ -470,26 +493,18 @@ function decideTurnFinished(
     command.output?.trim().slice(0, 400) || "Agent finished without invoking a pipeline action.";
   const question =
     "The agent finished without invoking a pipeline flow action. Send instructions so it can complete this node.";
-  return park(
-    state,
-    "system_fallback",
-    "system",
-    {
+  return park(state, env, {
+    action: "system_fallback",
+    actorType: "system",
+    context: {
       summary,
       question,
-      fields: DEFAULT_REPLY_FIELDS,
       ...(command.output ? { content: command.output } : {}),
       reason: "missing_pipeline_action",
     },
-    "Agent did not invoke a pipeline action; awaiting human input",
-    {
-      kind: "needs_input",
-      summary,
-      question,
-      fields: DEFAULT_REPLY_FIELDS,
-    },
-    env,
-  );
+    statusSummary: "Agent did not invoke a pipeline action; awaiting human input",
+    wait: { kind: "input", summary, question, fields: DEFAULT_REPLY_FIELDS },
+  });
 }
 
 function tsResultToDecision(result: PipelineTsResult): {
@@ -575,11 +590,6 @@ function validateFlowAction(
   } else if (action === "pipeline_prev") {
     const target = resolvePrevTarget(state, context.targetNodeId);
     resolveTargetData(env, target.id, context.data, "rework");
-  } else if (action === "pipeline_request_input") {
-    if (!context.question?.trim()) {
-      throw new PipelineValidationError("pipeline_request_input requires a non-empty question");
-    }
-    resolveInputFields(context.fields);
   } else if (action === "pipeline_finish") {
     const { node } = currentNode(state);
     if (!node.allowFinish) {
@@ -601,15 +611,17 @@ function applyFlowAction(
     case "pipeline_next":
       if (node.gate === "manual") {
         const summary = context.summary ?? `Ready for manual confirmation at "${node.name}"`;
-        return park(
-          state,
+        return park(state, env, {
           action,
           actorType,
           context,
-          summary,
-          { kind: "gate_approval", summary },
-          env,
-        );
+          statusSummary: summary,
+          wait: {
+            kind: "approval",
+            summary,
+            proposal: { action: "next", recordId: env.newRecordId },
+          },
+        });
       }
       return advance(state, action, actorType, context, env);
     case "pipeline_prev": {
@@ -625,20 +637,15 @@ function applyFlowAction(
     }
     case "pipeline_request_input": {
       const fields = resolveInputFields(context.fields);
-      const question =
-        context.question?.trim() ||
-        context.summary?.trim() ||
-        `Awaiting human input at "${node.name}"`;
-      const summary = context.summary?.trim() || question;
-      return park(
-        state,
+      const question = context.question ?? `Awaiting human input at "${node.name}"`;
+      const summary = context.summary ?? question;
+      return park(state, env, {
         action,
         actorType,
-        { ...context, summary, question, fields },
-        question,
-        { kind: "needs_input", summary, question, fields },
-        env,
-      );
+        context: { ...context, summary, question, fields },
+        statusSummary: question,
+        wait: { kind: "input", summary, question, fields },
+      });
     }
     case "pipeline_fail":
       return failNode(state, actorType, context.reason ?? "Node declared failure", env, context);
@@ -736,23 +743,22 @@ function routeBack(
   // Only agents and handlers are stopped from bouncing work back and forth forever.
   if (actorType !== "human" && loopCount >= node.maxLoops) {
     const summary = `Loop breaker tripped on ${edge} (${loopCount}/${node.maxLoops})`;
-    const transition = park(
-      state,
-      "system_loop_breaker",
-      "system",
-      { ...context, summary },
-      `Loop limit reached (${edge}: ${loopCount}/${node.maxLoops}); awaiting human decision`,
-      {
-        kind: "loop_breaker",
+    const transition = park(state, env, {
+      action: "system_loop_breaker",
+      actorType: "system",
+      context: { ...context, summary },
+      statusSummary: `Loop limit reached (${edge}: ${loopCount}/${node.maxLoops}); awaiting human decision`,
+      wait: {
+        kind: "approval",
         summary,
-        edge,
-        loopCount,
-        maxLoops: node.maxLoops,
-        targetNodeId: target.id,
-        ...(context.feedback ? { originalFeedback: context.feedback } : {}),
+        proposal: {
+          action: "prev",
+          recordId: env.newRecordId,
+          targetNodeId: target.id,
+          loop: { edge, count: loopCount, max: node.maxLoops },
+        },
       },
-      env,
-    );
+    });
     return { ...transition, runPatch: { ...transition.runPatch, loopCounts } };
   }
 
@@ -801,101 +807,72 @@ function respond(
   env: PipelineMachineEnv,
 ): PipelineTransition {
   const { run, nodeRun } = state;
-  requireRunStatus(run, "waiting_confirmation", "respond to");
-  const wait = nodeRun.humanWait;
-  if (!wait) {
+  const wait = waitingFor(state, "respond to");
+  if (wait.kind !== "input") {
     throw new PipelineConflictError(
-      `cannot respond to pipeline run ${run.runId}: node "${nodeRun.nodeId}" has no structured human wait context`,
+      `cannot respond to pipeline run ${run.runId}: node "${nodeRun.nodeId}" is waiting for approval; approve, revise or reject it instead`,
     );
   }
-  if (wait.kind === "gate_approval") {
-    throw new PipelineConflictError(
-      `cannot respond to pipeline run ${run.runId}: node "${nodeRun.nodeId}" is waiting for "gate_approval"; use approve or reject instead`,
-    );
+  const values = validateFieldValues(wait.fields, command.values);
+  const context: PipelineActionContextPayload = {
+    summary: `Answered: ${wait.question.slice(0, 120)}`,
+    question: wait.question,
+    values,
+  };
+  if (wait.askKey === undefined) {
+    return resumeAgent(state, env, {
+      action: "human_respond",
+      actorId: command.actorId,
+      context,
+      reply: { kind: "input", question: wait.question, values },
+    });
   }
 
-  if (wait.kind === "needs_input") {
-    const values = validateFieldValues(wait.fields, command.values);
-    const summary = `Human responded to "${wait.question.slice(0, 120)}"`;
-    if (wait.askKey) {
-      const existingAsk = nodeRun.stepState.asks?.[wait.askKey];
-      const nextStepState: PipelineStepState = {
-        ...nodeRun.stepState,
-        asks: {
-          ...nodeRun.stepState.asks,
-          [wait.askKey]: {
-            status: "answered",
-            startedAt: existingAsk?.startedAt ?? env.now,
-            answeredAt: env.now,
-            ...(command.actorId ? { actorId: command.actorId } : {}),
-            values,
-          },
-        },
-      };
-      return {
-        runPatch: { status: "queued", clearStatusSummary: true },
-        nodeRunPatch: {
-          status: "queued",
-          stepState: nextStepState,
-          clearHumanWait: true,
-          clearPendingDecision: true,
-        },
-        record: actionRecord(state, env, {
-          action: "human_respond",
-          actorType: "human",
-          actorId: command.actorId,
-          toNodeId: nodeRun.nodeId,
-          toStatus: "queued",
-          context: { summary, question: wait.question, values },
-          result: { resumed: "ts", askKey: wait.askKey },
-        }),
-        effects: [],
-      };
-    }
-    if (!nodeRun.sessionId) {
-      throw new PipelineConflictError(
-        `cannot respond to pipeline run ${run.runId}: node "${nodeRun.nodeId}" has no active agent session`,
-      );
-    }
-    const message = formatHumanResponseMessage(wait.question, values);
-    return {
-      runPatch: { status: "running", clearStatusSummary: true },
-      nodeRunPatch: {
-        status: "running",
-        reminderSent: false,
-        clearHumanWait: true,
-        clearPendingDecision: true,
+  // The handler runs again and its `ctx.ask` now returns the answer.
+  const stepState: PipelineStepState = {
+    ...nodeRun.stepState,
+    asks: {
+      ...nodeRun.stepState.asks,
+      [wait.askKey]: {
+        answeredAt: env.now,
+        ...(command.actorId ? { actorId: command.actorId } : {}),
+        values,
       },
-      record: actionRecord(state, env, {
-        action: "human_respond",
-        actorType: "human",
-        actorId: command.actorId,
-        toNodeId: nodeRun.nodeId,
-        toStatus: "running",
-        context: { summary, question: wait.question, values },
-        result: { resumed: "agent" },
-      }),
-      effects: [{ kind: "send_user_response", sessionId: nodeRun.sessionId, message }],
-    };
-  }
+    },
+  };
+  return {
+    runPatch: { status: "queued", clearStatusSummary: true },
+    nodeRunPatch: { status: "queued", stepState, clearHumanWait: true },
+    record: actionRecord(state, env, {
+      action: "human_respond",
+      actorType: "human",
+      actorId: command.actorId,
+      toNodeId: nodeRun.nodeId,
+      toStatus: "queued",
+      context,
+      result: { askKey: wait.askKey },
+    }),
+    effects: [],
+  };
+}
 
-  // loop_breaker
+/** Hands the node back to its agent with what a person sent; the new turn drives the node again. */
+function resumeAgent(
+  state: PipelineMachineState,
+  env: PipelineMachineEnv,
+  params: {
+    readonly action: PipelineActionName;
+    readonly actorId?: string | undefined;
+    readonly context: PipelineActionContextPayload;
+    readonly reply: PipelineHumanReply;
+  },
+): PipelineTransition {
+  const { run, nodeRun } = state;
   if (!nodeRun.sessionId) {
     throw new PipelineConflictError(
-      `cannot respond to loop breaker on non-agent node "${nodeRun.nodeId}"; use reject, finish, or cancel instead`,
+      `cannot resume pipeline run ${run.runId}: node "${nodeRun.nodeId}" has no agent session`,
     );
   }
-  const values = validateFieldValues(DEFAULT_REPLY_FIELDS, command.values);
-  const guidance = String(values.reply ?? "").trim();
-  const message = [
-    `[Human Guidance — Loop Breaker (${wait.edge}, ${wait.loopCount}/${wait.maxLoops})]`,
-    `Your previous rejection to "${wait.targetNodeId}" tripped the loop limit.`,
-    "Human guidance:",
-    guidance,
-    "",
-    "Please re-evaluate this node and invoke the appropriate pipeline flow action (`pipeline_next`, `pipeline_prev`, `pipeline_request_input`, `pipeline_finish`, or `pipeline_fail`).",
-  ].join("\n");
-  const summary = `Human guided agent to reconsider after loop breaker on ${wait.edge}`;
   return {
     runPatch: { status: "running", clearStatusSummary: true },
     nodeRunPatch: {
@@ -905,29 +882,33 @@ function respond(
       clearPendingDecision: true,
     },
     record: actionRecord(state, env, {
-      action: "human_respond",
+      action: params.action,
       actorType: "human",
-      actorId: command.actorId,
+      actorId: params.actorId,
       toNodeId: nodeRun.nodeId,
       toStatus: "running",
-      context: { summary, values },
-      result: { resumed: "agent", loopBreakerEdge: wait.edge },
+      context: params.context,
+      result: { resumed: true },
     }),
-    effects: [{ kind: "send_user_response", sessionId: nodeRun.sessionId, message }],
+    effects: [{ kind: "resume_agent", sessionId: nodeRun.sessionId, reply: params.reply }],
   };
 }
 
-/** Keeps the node and its session, waiting for a person to act based on `humanWait.kind`. */
+/** Keeps the node and its session, waiting for a person to act on `wait`. */
 function park(
   state: PipelineMachineState,
-  action: PipelineActionName,
-  actorType: PipelineActorType,
-  context: PipelineActionContextPayload,
-  statusSummary: string,
-  humanWait: PipelineHumanWait,
   env: PipelineMachineEnv,
-  stepState?: PipelineStepState,
+  params: {
+    readonly action: PipelineActionName;
+    readonly actorType: PipelineActorType;
+    readonly context: PipelineActionContextPayload;
+    readonly statusSummary: string;
+    readonly wait: PipelineHumanWait;
+    /** A code node's step state at the point it asked. */
+    readonly stepState?: PipelineStepState | undefined;
+  },
 ): PipelineTransition {
+  const { action, context, statusSummary, wait } = params;
   const summary = context.summary ?? statusSummary;
   return {
     runPatch: {
@@ -939,18 +920,18 @@ function park(
       status: "waiting_confirmation",
       finalAction: action,
       outputSummary: summary,
-      humanWait,
-      ...(stepState !== undefined ? { stepState } : {}),
+      humanWait: wait,
+      ...(params.stepState !== undefined ? { stepState: params.stepState } : {}),
       clearNextPollAt: true,
       clearPendingDecision: true,
     },
     record: actionRecord(state, env, {
       action,
-      actorType,
+      actorType: params.actorType,
       toNodeId: state.nodeRun.nodeId,
       toStatus: "waiting_confirmation",
       context,
-      result: { waitingConfirmation: true, humanWaitKind: humanWait.kind },
+      result: { waitingFor: wait.kind },
     }),
     effects: [],
   };
@@ -1156,12 +1137,17 @@ function enterNode(
     node.executor === "human" ? "waiting_confirmation" : "queued";
   const statusSummary =
     node.executor === "human" ? `Waiting for human approval at "${node.name}"` : undefined;
+  // A human node proposes to hand on what it was handed.
   const humanWait: PipelineHumanWait | undefined =
     node.executor === "human"
       ? {
-          kind: "gate_approval",
+          kind: "approval",
           summary: statusSummary!,
-          ...(node.fields ? { fields: node.fields } : {}),
+          proposal: {
+            action: "next",
+            ...(input.triggeredByRecordId ? { recordId: input.triggeredByRecordId } : {}),
+            ...(node.fields ? { fields: node.fields } : {}),
+          },
         }
       : undefined;
   return {
@@ -1310,6 +1296,26 @@ function singleTarget(node: PipelineNodeSnapshot): string {
   throw new PipelineValidationError(
     `node "${node.id}" has multiple prevTargets (${node.prevTargets.join(", ")}); targetNodeId is required`,
   );
+}
+
+/** The wait of a run that waits for a person; refuses a run in any other state. */
+function waitingFor(state: PipelineMachineState, verb: string): PipelineHumanWait {
+  const { run, nodeRun } = state;
+  requireRunStatus(run, "waiting_confirmation", verb);
+  if (!nodeRun.humanWait) {
+    throw new PipelineConflictError(
+      `cannot ${verb} pipeline run ${run.runId}: node run ${nodeRun.nodeRunId} waits without a recorded wait`,
+    );
+  }
+  return nodeRun.humanWait;
+}
+
+/** Shallow-merges the records that are set, later ones winning; undefined when none is. */
+function mergeRecords(
+  ...records: readonly (Readonly<Record<string, unknown>> | undefined)[]
+): Record<string, unknown> | undefined {
+  const present = records.filter((r) => r !== undefined);
+  return present.length > 0 ? Object.assign({}, ...present) : undefined;
 }
 
 function requireFlowOpen(run: PipelineRunRecord): void {

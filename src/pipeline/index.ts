@@ -5,7 +5,6 @@ export {
   DEFAULT_REPLY_FIELDS,
   buildFieldsFromMap,
   field,
-  formatHumanResponseMessage,
   pipelineInputFieldSchema,
   pipelineInputFieldsSchema,
   resolveInputFields,

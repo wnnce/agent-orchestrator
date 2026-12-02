@@ -14,6 +14,7 @@ import {
   pipelineEventsStreamRoute,
   rejectPipelineRunRoute,
   respondPipelineRunRoute,
+  revisePipelineRunRoute,
   retryPipelineCleanupsRoute,
   retryPipelineRunRoute,
   signalPipelineRunRoute,
@@ -131,6 +132,13 @@ export function createPipelinesRouter(deps: PipelinesRouteDeps): OpenAPIHono {
     const { runId } = c.req.valid("param");
     const runtime = await deps.projects.runtimeForPipelineRun(runId);
     const run = await runtime.pipelines.respondToRun(runId, c.req.valid("json"));
+    return c.json({ run }, 200);
+  });
+
+  router.openapi(revisePipelineRunRoute, async (c) => {
+    const { runId } = c.req.valid("param");
+    const runtime = await deps.projects.runtimeForPipelineRun(runId);
+    const run = await runtime.pipelines.reviseRun(runId, c.req.valid("json"));
     return c.json({ run }, 200);
   });
 

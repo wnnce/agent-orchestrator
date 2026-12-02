@@ -29,7 +29,7 @@ import {
 | `defineHandler({ input?, run })` | Declares a reusable, strongly-typed external handler for `node.code`.                                                                                                                                        |
 | `node.agent(config)`             | AI Agent stage backed by a dedicated session and prompt template.                                                                                                                                            |
 | `node.code(config)`              | Deterministic TypeScript stage supporting durable `ctx.step`, zero-token `ctx.waitUntil`, and structured `ctx.ask`.                                                                                          |
-| `node.human(config)`             | Human review/approval gate (`waiting_confirmation` / `gate_approval`), with optional structured `fields`.                                                                                                    |
+| `node.human(config)`             | Human review/approval gate (`waiting_confirmation`, an `approval` wait), with optional structured `fields`.                                                                                                  |
 | `field.*`                        | Typed field builders (`text`, `textarea`, `number`, `boolean`, `select`, `multiSelect`) for `ctx.ask` and `node.human({ fields })`.                                                                          |
 | `defineCleanup(spec)`            | Declares a cleanup a run executes once its flow ends; code nodes register it with `ctx.defer` (see §11).                                                                                                     |
 
@@ -168,14 +168,18 @@ node.code({
 | `ctx.sessions.start`, `ctx.pipelines.start` / `find` / `get` / `listRuns` / `signal` | Start agent sessions and other pipeline runs (created by `pipeline:<runId>`), and read the project's runs             |
 | `ctx.render(template, extra?)`                                                       | Render a template with the same variables as agent prompts (`project`, `vars`, `now`, `data`, `metadata`, `pipeline`) |
 
-### 5.1 Structured Human Input (`ctx.ask` & `pipeline_request_input`)
+### 5.1 Waiting for a Person (`humanWait`, `ctx.ask`, `pipeline_request_input`)
 
-When a node pauses in `waiting_confirmation`, `nodeRun.humanWait` records one of three explicit wait kinds:
+When a node pauses in `waiting_confirmation`, `nodeRun.humanWait` says why, and so what a person can do. There are two kinds of wait:
 
-- **`gate_approval`** (`gate: "manual"` on `pipeline_next`, or `node.human`): human can **Approve** (`POST /pipeline-runs/:runId/approve`) or **Reject**.
-- **`needs_input`** (Agent `pipeline_request_input`, TS `ctx.ask`, interrupted turn, or fallback): human submits the declared form via **`POST /pipeline-runs/:runId/respond`** (`approve` returns `409 Conflict`).
-  - For an **Agent node**, the validated JSON payload is sent back as a user message so the agent resumes and calls `pipeline_next({ data })`, `pipeline_prev`, or `pipeline_finish`.
-  - For a **TS node**, `await ctx.ask(key, spec)` suspends the handler, persists the answer in `stepState.asks[key]`, and replays the handler returning the typed values object directly:
+- **`approval`**: the node proposes how to go on (`humanWait.proposal`) and a person decides on it.
+  - `proposal.action: "next"`: hand the node's work on. Entered by `pipeline_next` at a `gate: "manual"` node, or by entering a `node.human`. `proposal.recordId` names the action record whose context is handed on.
+  - `proposal.action: "prev"`: carry out a `pipeline_prev` the loop breaker stopped (`maxLoops` reached). `proposal.loop` has the edge and its count; `proposal.recordId` names the stopped action's record.
+  - **Approve** (`POST /pipeline-runs/:runId/approve`) carries out the proposal. A person's approval is never stopped by the loop breaker.
+  - **Revise** (`POST /pipeline-runs/:runId/revise`, `{ feedback }`, agent nodes only) sends the proposal back to the agent with the feedback; the agent continues the node and invokes a flow action again.
+- **`input`**: the node cannot go on without an answer. Entered by Agent `pipeline_request_input`, TS `ctx.ask`, an interrupted agent turn, or an agent turn that ended without a flow action (with a single free-text `reply` field). A person submits the declared form with **`POST /pipeline-runs/:runId/respond`** (`{ values }`); `approve` returns `409 Conflict`, since the node has nothing to hand on yet.
+  - For an **Agent node**, the validated values are sent back as a JSON user message so the agent resumes and calls `pipeline_next({ data })`, `pipeline_prev`, or `pipeline_finish`.
+  - For a **TS node**, `await ctx.ask(key, spec)` suspends the handler. The answer is stored in `stepState.asks[key]` and the handler replays, with `ctx.ask` now returning the typed values:
 
 ```ts
 const { title, priority, target } = await ctx.ask("release-info", {
@@ -190,9 +194,9 @@ const { title, priority, target } = await ctx.ask("release-info", {
 
 Supported field primitives (shared by `field.*` and Agent `pipeline_request_input`): `select` (optional `allowOther`), `multi_select`, `text`, `textarea`, `number` (optional `min`, `max`, `integer`), and `boolean`.
 
-- **`loop_breaker`** (`system_loop_breaker` when `maxLoops` is reached): human can **Reject** to override the limit and route back (editing feedback), or on Agent nodes **Respond** with guidance so the agent re-evaluates (`approve` returns `409 Conflict`).
+From any wait, a person can also **Reject** (send the work back upstream with feedback; at a stopped `pipeline_prev` the proposed target is the default), **Finish**, or **Cancel**.
 
-`node.human` also accepts optional `fields` (using `field.*` or raw `PipelineInputField[]`); when declared, the Approve dialog renders them and merges validated values into downstream `data`.
+`node.human` also accepts optional `fields` (using `field.*` or raw `PipelineInputField[]`). They are part of the node's topology (`topologyHash`); the Approve dialog renders them and merges the validated values into downstream `data`.
 
 ## 6. Rework (`pipeline_prev` / `rejectRun`) Data Inheritance
 
@@ -202,7 +206,7 @@ When a downstream node rejects work back to an upstream node (e.g. `pr_watch` ->
 2. If the rejection includes optional `data`, it shallow-merges `{ ...inheritedData, ...overrideData }`.
 3. The merged object is re-validated against the target node's `input` schema (or `{}` if undeclared) and stored on the new attempt.
 4. For `node.code`, rejection details are also exposed via `ctx.rework` (`{ fromNodeId, reason, feedback }`).
-5. For `approveRun`, any human-supplied `data` / `metadata` is shallow-merged on top of the node's approval handoff payload (`own.context` for `gate: "manual"`, or upstream handoff for `node.human`) and then validated against the next node's `input` schema (or collapsed to `{}` if undeclared).
+5. For `approveRun`, any human-supplied `data` / `metadata` is shallow-merged on top of the context of the proposal's record (the node's own `pipeline_next` for `gate: "manual"`, or the upstream handoff for `node.human`) and then validated against the next node's `input` schema (or collapsed to `{}` if undeclared).
 6. For `retryRun`, the failed attempt's validated `inputContext` is preserved directly.
 
 ## 7. Complete Example

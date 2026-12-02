@@ -37,8 +37,9 @@ export function PipelineHumanNodePanel({
   const question = ctx?.question;
   const artifacts = ctx?.artifacts ?? [];
   const data = ctx?.data;
+  const wait = nodeRun.humanWait;
   const approvalFields =
-    nodeRun.humanWait?.kind === "gate_approval" ? nodeRun.humanWait.fields : undefined;
+    wait?.kind === "approval" && wait.proposal.action === "next" ? wait.proposal.fields : undefined;
 
   return (
     <div className="h-full overflow-y-auto bg-[var(--bg-canvas)] select-text">

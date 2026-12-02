@@ -11,6 +11,7 @@ import type {
   PipelineActionRecord,
   PipelineGlobalContextView,
   PipelineHistoryEntrySummary,
+  PipelineHumanReply,
   PipelineNodeConfig,
   PipelineNodeRunRecord,
   PipelineNodeSnapshot,
@@ -148,24 +149,6 @@ export async function getHistoryDetail(
  * manual-gate `pipeline_next` or a confirmation request), else what it was handed itself, which is
  * how a `human` node passes its upstream work through.
  */
-export async function resolveApprovalHandoff(
-  store: PipelineStore,
-  nodeRun: PipelineNodeRunRecord,
-): Promise<PipelineActionContextPayload> {
-  const records = await store.listActionRecords(nodeRun.runId, {
-    nodeId: nodeRun.nodeId,
-    limit: 1000,
-  });
-  const own = records.filter((r) => r.nodeRunId === nodeRun.nodeRunId).at(-1);
-  if (own && (own.context.content || own.context.summary)) return own.context;
-
-  if (nodeRun.triggeredByRecordId) {
-    const upstream = await store.getActionRecord(nodeRun.triggeredByRecordId);
-    if (upstream) return upstream.context;
-  }
-  return {};
-}
-
 export async function buildAgentNodePrompt(params: {
   readonly store: PipelineStore;
   readonly project: ProjectConfig;
@@ -331,4 +314,27 @@ export function missingActionReminder(node: PipelineNodeSnapshot): string {
     "[System Reminder] Your previous turn finished without calling a pipeline flow action.",
     `Please invoke exactly one of: ${actions.join(", ")} with explicit context.`,
   ].join("\n");
+}
+
+/** What a person sent back to a waiting agent, as the message of the turn that resumes it. */
+export function humanReplyMessage(reply: PipelineHumanReply): string {
+  const closing =
+    "Continue this node and invoke the appropriate pipeline flow action when you are done.";
+  if (reply.kind === "input") {
+    return [
+      "[Human Response]",
+      `Question: ${reply.question}`,
+      "Response (JSON):",
+      "```json",
+      JSON.stringify(reply.values, null, 2),
+      "```",
+      closing,
+    ].join("\n");
+  }
+  const { proposal } = reply;
+  const proposed =
+    proposal.action === "next"
+      ? "A human reviewed your `pipeline_next` and did not approve it yet."
+      : `Your \`pipeline_prev\` to "${proposal.targetNodeId}" was stopped by the loop limit (${proposal.loop.edge}: ${proposal.loop.count}/${proposal.loop.max}).`;
+  return ["[Human Feedback]", proposed, "Feedback:", reply.feedback, "", closing].join("\n");
 }

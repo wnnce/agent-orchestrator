@@ -752,9 +752,10 @@ export default definePipeline({
       });
     });
 
-    // Turn 7 (review attempt #2 resumed by human guidance after loop breaker): advances to release_gate
+    // Turn 7 (review attempt #2, sent back to the agent with feedback after the loop breaker):
+    // advances to release_gate
     env.runtime.enqueueTurnHandler(async ({ input, callAction }) => {
-      expect(input).toContain("Loop Breaker");
+      expect(input).toContain("was stopped by the loop limit");
       expect(input).toContain("Minor nitpicks are fine");
       await callAction("pipeline_next", {
         summary: "Review approved after human guidance",
@@ -832,10 +833,13 @@ export default definePipeline({
         expect(wsPath).toBe(atDesign.workspacePath!);
       }
 
-      // 4. Loop breaker forbids approveRun; human guides review agent via respondToRun -> lands on release_gate
-      await expect(env.projectRuntime.pipelines.approveRun(runId)).rejects.toThrow("loop_breaker");
-      await env.projectRuntime.pipelines.respondToRun(runId, {
-        values: { reply: "Minor nitpicks are fine, please advance." },
+      // 4. The loop breaker waits for a decision on review's pipeline_prev; instead of approving
+      // it, a person sends it back to the review agent with feedback -> lands on release_gate
+      await expect(
+        env.projectRuntime.pipelines.respondToRun(runId, { values: {} }),
+      ).rejects.toThrow("waiting for approval");
+      await env.projectRuntime.pipelines.reviseRun(runId, {
+        feedback: "Minor nitpicks are fine, please advance.",
         actorId: "reviewer",
       });
       const atHumanGate = await waitFor(async () => {
@@ -1994,17 +1998,19 @@ export default definePipeline({
       });
       const runId = run.runId;
 
-      // 1. Agent pauses in needs_input
+      // 1. Agent pauses waiting for input
       await waitFor(async () => {
         const detail = await env.projectRuntime.pipelines.getRunDetail(runId);
         const nr = detail.nodeRuns.find((n) => n.nodeRunId === detail.run.activeNodeRunId);
-        return detail.run.status === "waiting_confirmation" && nr?.humanWait?.kind === "needs_input"
+        return detail.run.status === "waiting_confirmation" && nr?.humanWait?.kind === "input"
           ? nr
           : undefined;
       });
 
-      // Approve MUST fail on needs_input (prevents missing downstream input crash!)
-      await expect(env.projectRuntime.pipelines.approveRun(runId)).rejects.toThrow("needs_input");
+      // Nothing to approve: the node has not done its work yet
+      await expect(env.projectRuntime.pipelines.approveRun(runId)).rejects.toThrow(
+        "waiting for input",
+      );
 
       // Out-of-range number MUST fail validation
       await expect(
@@ -2024,7 +2030,7 @@ export default definePipeline({
         const detail = await env.projectRuntime.pipelines.getRunDetail(runId);
         const nr = detail.nodeRuns.find((n) => n.nodeRunId === detail.run.activeNodeRunId);
         return nr?.nodeId === "release" &&
-          nr.humanWait?.kind === "needs_input" &&
+          nr.humanWait?.kind === "input" &&
           nr.humanWait.askKey === "release_note"
           ? nr
           : undefined;
@@ -2040,12 +2046,15 @@ export default definePipeline({
         const detail = await env.projectRuntime.pipelines.getRunDetail(runId);
         const nr = detail.nodeRuns.find((n) => n.nodeRunId === detail.run.activeNodeRunId);
         return nr?.nodeId === "release" &&
-          nr.humanWait?.kind === "needs_input" &&
+          nr.humanWait?.kind === "input" &&
           nr.humanWait.askKey === "confirm_notify"
           ? nr
           : undefined;
       });
-      expect(secondAsk.stepState.asks?.release_note?.status).toBe("answered");
+      expect(secondAsk.stepState.asks?.release_note?.values).toEqual({
+        title: "v3.0.0",
+        retries: 2,
+      });
 
       await env.projectRuntime.pipelines.respondToRun(runId, {
         values: { channels: ["slack", "email"], dryRun: false },
@@ -2390,7 +2399,7 @@ export default definePipeline({
           : undefined;
       });
 
-      // Approve rejected on needs_input (409)
+      // Approve rejected while waiting for input (409)
       const approveOnAsk = await gateway.handle(
         new Request(`http://localhost/api/v1/pipeline-runs/${runId}/approve`, {
           method: "POST",
@@ -2427,7 +2436,7 @@ export default definePipeline({
           : undefined;
       });
 
-      // Respond rejected on gate_approval (409)
+      // A human node's approval is answered by approving, and has no agent to revise it (409)
       const respondOnGate = await gateway.handle(
         new Request(`http://localhost/api/v1/pipeline-runs/${runId}/respond`, {
           method: "POST",
@@ -2436,6 +2445,14 @@ export default definePipeline({
         }),
       );
       expect(respondOnGate.status).toBe(409);
+      const reviseHumanNode = await gateway.handle(
+        new Request(`http://localhost/api/v1/pipeline-runs/${runId}/revise`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ feedback: "again" }),
+        }),
+      );
+      expect(reviseHumanNode.status).toBe(409);
 
       // Missing required human.fields on approve rejected with 400
       const missingFieldApprove = await gateway.handle(
