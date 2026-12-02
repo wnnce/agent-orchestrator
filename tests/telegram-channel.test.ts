@@ -297,12 +297,12 @@ function integrationHarness(root: string) {
   return { ...channelHarness, api, project, config, registry, agent, projects, inbound };
 }
 
-test("closes the same session while its cancellation receipt is still pending", async () => {
+test("closes the same session while its single interruption notice is still pending", async () => {
   const root = await mkdtemp("/tmp/telegram-slow-receipt-");
   const { api, channel, agent, projects, inbound, store, lines } = integrationHarness(root);
   const response = Promise.withResolvers<Response>();
   api.respond = ({ method, body }) =>
-    method === "sendMessage" && body.text === "Cancellation requested." ? response.promise : ok();
+    method === "sendMessage" && body.text === "The turn was interrupted." ? response.promise : ok();
 
   try {
     await projects.start();
@@ -311,7 +311,7 @@ test("closes the same session while its cancellation receipt is still pending", 
     await until(() => agent.starts.length === 1);
     await api.batch(1, update(2, "/cancel", 1));
     await until(() =>
-      api.calls("sendMessage").some(({ body }) => body.text === "Cancellation requested."),
+      api.calls("sendMessage").some(({ body }) => body.text === "The turn was interrupted."),
     );
     await api.batch(2, update(3, "/close", 1));
     await until(() => lines.some((line) => line.includes("session closed via /close command")));
@@ -322,11 +322,7 @@ test("closes the same session while its cancellation receipt is still pending", 
 
     response.resolve(ok());
     await until(() => sent().includes("Session closed."));
-    expect(sent()).toEqual([
-      "The turn was interrupted.",
-      "Cancellation requested.",
-      "Session closed.",
-    ]);
+    expect(sent()).toEqual(["The turn was interrupted.", "Session closed."]);
   } finally {
     response.resolve(ok());
     await inbound.stop();
@@ -383,7 +379,11 @@ test("cancels only the addressed topic and sends one close notice for chat and S
       },
     });
     await api.batch(3, stop(5, 2), stop(6, 1), stop(7, 1));
-    await until(() => sent().some(([topic, text]) => topic === 1 && text === "partial reply"));
+    await until(() =>
+      sent().some(
+        ([topic, text]) => topic === 1 && text === "The turn was interrupted.\n\npartial reply",
+      ),
+    );
     expect(agent.interrupts).toEqual([agent.starts[0]!.id]);
     expect(accepted).toContain("telegram:42:6");
     expect(accepted).not.toContain("telegram:42:5");
@@ -400,8 +400,10 @@ test("cancels only the addressed topic and sends one close notice for chat and S
     await api.batch(7, update(12, "/close", 1));
     await until(() => sent().some(([topic, text]) => topic === 1 && text === "Session closed."));
     const topicOne = sent().filter(([topic]) => topic === 1);
-    expect(topicOne.slice(-2)).toEqual([
-      [1, "reply before close"],
+    expect(topicOne).toEqual([
+      [1, "The turn was interrupted.\n\npartial reply"],
+      [1, "The turn was interrupted."],
+      [1, "The turn was interrupted.\n\nreply before close"],
       [1, "Session closed."],
     ]);
     expect(await store.findSessionByExternal("telegram", "42:34:12", "1")).toBeNull();

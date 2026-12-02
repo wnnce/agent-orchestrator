@@ -101,9 +101,10 @@ export class TelegramReply {
             ? "The turn failed."
             : event.type === "turn.interrupted"
               ? "The turn was interrupted."
-              : "The turn completed without a text reply.";
+              : "";
+        const reply = [status, text].filter((part) => part.trim()).join("\n\n");
         // Keep event delivery synchronous while the final send waits for the in-flight draft.
-        void this.finish(text.trim() ? text : status);
+        void this.finish(reply || "The turn completed without a text reply.");
         break;
       }
     }

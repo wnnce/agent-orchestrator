@@ -133,6 +133,7 @@ test("queues exactly one final reply behind a draft still in flight", async () =
 });
 
 test.each([
+  ["turn.completed", "The turn completed without a text reply."],
   ["turn.failed", "The turn failed."],
   ["turn.interrupted", "The turn was interrupted."],
 ])("sends a status for %s when there is no visible reply", async (type, status) => {
@@ -142,6 +143,26 @@ test.each([
     emit(type);
     await until(() => done() === 1);
     expect(api.calls("sendMessage").map(({ body }) => body.text)).toEqual([status]);
+  } finally {
+    await reply.close();
+  }
+});
+
+test.each([
+  ["turn.failed", {}, "The turn failed.\n\nPartial reply"],
+  [
+    "turn.interrupted",
+    { finalText: "Recovered reply" },
+    "The turn was interrupted.\n\nRecovered reply",
+  ],
+])("sends the status and available reply together for %s", async (type, payload, expected) => {
+  const api = new FakeTelegram();
+  const { reply, emit, done } = setup(api);
+  try {
+    emit("agent.message.delta", { delta: "Partial reply" });
+    emit(type, payload);
+    await until(() => done() === 1);
+    expect(api.calls("sendMessage").map(({ body }) => body.text)).toEqual([expected]);
   } finally {
     await reply.close();
   }

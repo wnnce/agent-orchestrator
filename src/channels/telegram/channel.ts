@@ -174,10 +174,11 @@ export class TelegramChannel implements Channel {
 
   async afterCommand(
     envelope: InboundEnvelope,
-    command: InboundCommand,
+    _command: InboundCommand,
     session: SessionRoute | undefined,
   ): Promise<void> {
-    if (command === "close" && session) return;
+    // Turn and session events drive Telegram interruption and close notices.
+    if (session) return;
     const run = this.run;
     const target = this.resolveTarget(
       run?.bot,
@@ -186,11 +187,7 @@ export class TelegramChannel implements Channel {
     );
     if (!run || run.polling.signal.aborted || !target) return;
     // The channel tracks delivery so Telegram retries cannot hold the inbound queue.
-    this.queueStatus(
-      run,
-      target.address,
-      session ? "Cancellation requested." : "There is no open session.",
-    );
+    this.queueStatus(run, target.address, "There is no open session.");
   }
 
   private sessionDestroyed(run: ChannelRun, route: SessionRoute): void {
