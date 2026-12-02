@@ -17,7 +17,7 @@
   - `src/events/`：进程内共享的领域事件总线（`MemoryEventBus`），向外分发会话、回合、流水线、任务及自定义 `x.*` 事件。
   - `src/listeners/`：按项目或全局范围运行事件监听器，提供按 subject 保序、跨 subject 并发、队列限流、递归深度熔断与故障隔离。
 - **不负责**：引擎之间的核心状态协调（Pipeline 等核心引擎只向 `EventBus` 发布事件，绝不订阅，内部协作通过显式回调完成）；HTTP Hook 的具体签名算法（由各项目 Hook 代码自行实现）。
-- **依赖方向**：`SessionEvents`、`PipelineEngine`、`TaskEngine` 和 `ProjectContext` 仅持有只写接口 `EventPublisher`（`Pick<EventBus, "publish">`）；只有 `ProjectListeners` 和 Pipeline SSE 路由订阅 `EventBus`。
+- **依赖方向**：`SessionEvents`、`PipelineEngine`、`TaskEngine` 和 `ProjectContext` 仅持有只写接口 `EventPublisher`（`Pick<EventBus, "publish">`）；只有 `ProjectListeners` 和项目事件流路由（`GET /api/v1/projects/{projectId}/events`）订阅 `EventBus`。
 
 ## 2. 核心概念与状态
 
@@ -64,7 +64,7 @@ flowchart LR
   PE["PipelineEngine"] -->|"pipeline.run.changed / node.finished / cleanup.failed"| Bus
   TE["TaskEngine"] -->|"task.execution.finished"| Bus
   Ctx["ctx.events.publish"] -->|"x.*"| Bus
-  Bus --> SSE["Pipeline SSE 流（/pipelines/events）"]
+  Bus --> SSE["项目事件流（/projects/{projectId}/events）"]
   Bus --> ProjL["项目 Listeners（projects/<id>/listeners/）"]
   Bus --> GlobL["全局 Listeners（projects/.listeners/）"]
 ```
@@ -92,7 +92,7 @@ flowchart LR
 ## 6. 已知限制与历史资料
 
 - **已知限制**：
-  - `EventBus` 为纯内存最多一次投递，进程重启会丢失尚未消费的监听器队列；Pipeline SSE 缓冲满（默认 256）时会主动断开连接由客户端重连。
+  - `EventBus` 为纯内存最多一次投递，进程重启会丢失尚未消费的监听器队列；项目事件流缓冲满（默认 256）时会主动断开连接由客户端重连。
   - `AgentTaskExecutor` 当前未把 `timeoutMs` 信号直接透传去中断底层 Agent 回合，超时仅在回合返回后将本次执行记为 `failed`。
   - `TaskEngine` 目前只向 `task_executions.status` 写入 `success` 或 `failed`（schema 中的 `skipped_overlapping` 和 `timeout` 尚未单独落库）。
   - `projects/.listeners/*.ts` 改动后需重启服务生效。

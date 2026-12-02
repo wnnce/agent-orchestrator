@@ -1,6 +1,7 @@
 import { PIPELINE_RUN_STATUSES } from "../../pipeline/types.ts";
 import { createRoute, z } from "@hono/zod-openapi";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
+import { DOMAIN_EVENT_TYPES } from "../../events/types.ts";
 import { PROJECT_RELOAD_KINDS } from "../../project/reload.ts";
 import { isValidTimeZone } from "../../persistence/stats-helpers.ts";
 import {
@@ -420,6 +421,29 @@ export const getProjectMetricsRoute = createRoute({
       "Aggregated daily metrics, token usage, and model/source breakdowns",
     ),
     400: badRequestResponse,
+    404: notFoundResponse,
+  },
+});
+
+export const projectEventsStreamRoute = createRoute({
+  method: "get",
+  path: "/projects/{projectId}/events",
+  tags: ["Projects"],
+  summary: "Subscribe to a project's domain events via SSE",
+  description:
+    "Streams every built-in domain event of the project as it is published, each as an SSE " +
+    "message named after the event type with the JSON event as data. The first message is " +
+    "`connected`. A reader that falls behind gets only the newest state event of each subject.",
+  request: { params: projectIdParamSchema },
+  responses: {
+    200: {
+      description: `Server-Sent Events stream of ${DOMAIN_EVENT_TYPES.map((t) => `\`${t}\``).join(", ")}`,
+      content: {
+        "text/event-stream": {
+          schema: z.string().openapi({ description: "Server-Sent Events stream of domain events" }),
+        },
+      },
+    },
     404: notFoundResponse,
   },
 });

@@ -403,34 +403,6 @@ export const startPipelineRunRoute = createRoute({
   },
 });
 
-export const pipelineEventsStreamRoute = createRoute({
-  method: "get",
-  path: "/projects/{projectId}/pipeline-events",
-  tags: ["Pipelines"],
-  summary: "Subscribe to project pipeline run and action events via SSE",
-  request: {
-    params: projectIdParamSchema,
-    query: z.object({
-      pipelineId: z.string().min(1).optional(),
-      runId: z.string().min(1).optional(),
-    }),
-  },
-  responses: {
-    200: {
-      description:
-        "Server-Sent Events stream of `pipeline.run.changed`, `pipeline.node.finished` and `pipeline.cleanup.failed` domain events",
-      content: {
-        "text/event-stream": {
-          schema: z.string().openapi({
-            description: "Server-Sent Events stream of pipeline lifecycle events",
-          }),
-        },
-      },
-    },
-    404: notFoundResponse,
-  },
-});
-
 export const getPipelineRunDetailRoute = createRoute({
   method: "get",
   path: "/pipeline-runs/{runId}",

@@ -7061,12 +7061,13 @@
         }
       }
     },
-    "/api/v1/projects/{projectId}/pipeline-events": {
+    "/api/v1/projects/{projectId}/events": {
       "get": {
         "tags": [
-          "Pipelines"
+          "Projects"
         ],
-        "summary": "Subscribe to project pipeline run and action events via SSE",
+        "summary": "Subscribe to a project's domain events via SSE",
+        "description": "Streams every built-in domain event of the project as it is published, each as an SSE message named after the event type with the JSON event as data. The first message is `connected`. A reader that falls behind gets only the newest state event of each subject.",
         "parameters": [
           {
             "schema": {
@@ -7076,34 +7077,16 @@
             "required": true,
             "name": "projectId",
             "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false,
-            "name": "pipelineId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false,
-            "name": "runId",
-            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Server-Sent Events stream of `pipeline.run.changed`, `pipeline.node.finished` and `pipeline.cleanup.failed` domain events",
+            "description": "Server-Sent Events stream of `session.created`, `session.changed`, `session.ended`, `turn.finished`, `pipeline.run.changed`, `pipeline.node.finished`, `pipeline.cleanup.failed`, `task.execution.finished`",
             "content": {
               "text/event-stream": {
                 "schema": {
                   "type": "string",
-                  "description": "Server-Sent Events stream of pipeline lifecycle events"
+                  "description": "Server-Sent Events stream of domain events"
                 }
               }
             }

@@ -1,4 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { TypedResponse } from "hono";
+import { streamSSE } from "hono/streaming";
+import { DOMAIN_EVENT_TYPES } from "../../events/types.ts";
 import type { ProjectManager } from "../../project/manager.ts";
 import type { ProjectStats } from "../../project/stats.ts";
 import { describeProjectTools } from "../../tools/describe.ts";
@@ -11,6 +14,7 @@ import {
   listProjectSkillsRoute,
   listProjectToolsRoute,
   listProjectsRoute,
+  projectEventsStreamRoute,
   reloadProjectRoute,
 } from "../contracts/projects.ts";
 import { createOpenAPIApp } from "../openapi.ts";
@@ -110,6 +114,32 @@ export function createProjectsRouter(deps: ProjectsRouteDeps): OpenAPIHono {
       refresh: isSet(refresh),
     });
     return c.json(data, 200);
+  });
+
+  router.openapi(projectEventsStreamRoute, async (c) => {
+    const { projectId } = c.req.valid("param");
+    deps.projects.get(projectId); // answers 404 for an unknown project
+    const subscription = { projectId, types: DOMAIN_EVENT_TYPES };
+
+    return streamSSE(c, async (stream) => {
+      const ac = new AbortController();
+      stream.onAbort(() => ac.abort());
+      const keepAlive = setInterval(() => {
+        void stream.write(": keep-alive\n\n").catch(() => ac.abort());
+      }, 15_000);
+
+      try {
+        await stream.writeSSE({ event: "connected", data: JSON.stringify({ projectId }) });
+        for await (const event of deps.projects.eventBus.stream(subscription, {
+          signal: ac.signal,
+        })) {
+          await stream.writeSSE({ id: event.id, event: event.type, data: JSON.stringify(event) });
+        }
+      } finally {
+        clearInterval(keepAlive);
+        ac.abort();
+      }
+    }) as unknown as Response & TypedResponse<string, 200, "text/event-stream">;
   });
 
   return router;

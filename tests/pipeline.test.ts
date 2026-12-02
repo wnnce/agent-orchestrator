@@ -2149,7 +2149,7 @@ export default definePipeline({
       // 2. Subscribe to SSE stream BEFORE creating a run
       const sseController = new AbortController();
       const sseRes = await gateway.handle(
-        new Request("http://localhost/api/v1/projects/api-proj/pipeline-events", {
+        new Request("http://localhost/api/v1/projects/api-proj/events", {
           signal: sseController.signal,
         }),
       );
