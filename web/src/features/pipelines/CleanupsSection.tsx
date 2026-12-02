@@ -1,0 +1,76 @@
+import { RotateCcw } from "lucide-react";
+import type { PipelineCleanupRecord } from "@/api/types";
+import { formatDateTime } from "@/lib/formatters";
+import { useRetryCleanups } from "@/queries/pipelines";
+import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
+import { SectionLabel } from "@/ui/Card";
+import { ListGroup } from "@/ui/ListRow";
+import { LiveCountdown } from "@/ui/Time";
+
+const STATUS = {
+  pending: { label: "Pending", tone: "accent" },
+  done: { label: "Done", tone: "success" },
+  failed: { label: "Failed", tone: "danger" },
+} as const;
+
+/** Work registered to run after the run ends, e.g. closing a branch. */
+export function CleanupsSection({
+  runId,
+  cleanups,
+}: {
+  runId: string;
+  cleanups: PipelineCleanupRecord[];
+}) {
+  const retry = useRetryCleanups(runId);
+  if (cleanups.length === 0) return null;
+  const failed = cleanups.some((c) => c.status === "failed");
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <SectionLabel>Cleanups</SectionLabel>
+        {failed && (
+          <Button
+            size="sm"
+            icon={<RotateCcw />}
+            loading={retry.isPending}
+            onClick={() => retry.mutate()}
+          >
+            Retry failed
+          </Button>
+        )}
+      </div>
+      <ListGroup>
+        {cleanups.map((cleanup) => (
+          <details key={cleanup.key} className="group px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1 truncate text-body font-medium">
+                {cleanup.cleanupName}
+              </span>
+              {cleanup.status === "pending" && cleanup.nextAttemptAt && (
+                <LiveCountdown
+                  className="text-small text-fg-muted"
+                  targetAt={cleanup.nextAttemptAt}
+                />
+              )}
+              <Badge tone={STATUS[cleanup.status].tone}>{STATUS[cleanup.status].label}</Badge>
+            </summary>
+            <div className="mt-2 flex flex-col gap-1 text-small text-fg-muted">
+              <span>
+                {cleanup.attempts} attempt{cleanup.attempts === 1 ? "" : "s"} · registered by{" "}
+                {cleanup.registeredBy}
+              </span>
+              {cleanup.lastError && <span className="text-danger-text">{cleanup.lastError}</span>}
+              {cleanup.logs.map((log, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: log lines are append-only
+                <span key={i} className="font-mono text-caption">
+                  {formatDateTime(log.createdAt).slice(6)} {log.level.toUpperCase()} {log.message}
+                </span>
+              ))}
+            </div>
+          </details>
+        ))}
+      </ListGroup>
+    </section>
+  );
+}
