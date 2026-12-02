@@ -56,7 +56,7 @@ export class PostgresProjectStatsRepo {
       sessionCountRows,
       activeSessionRows,
       pipelineCountRows,
-      waitingConfirmationRows,
+      waitingHumanRows,
       failedPipelineRows,
       activeNodeRows,
       failedTaskRows,
@@ -114,12 +114,7 @@ export class PostgresProjectStatsRepo {
           createdAt: pipelineRuns.createdAt,
         })
         .from(pipelineRuns)
-        .where(
-          and(
-            eq(pipelineRuns.projectId, projectId),
-            eq(pipelineRuns.status, "waiting_confirmation"),
-          ),
-        )
+        .where(and(eq(pipelineRuns.projectId, projectId), eq(pipelineRuns.status, "waiting_human")))
         .orderBy(desc(pipelineRuns.id))
         .limit(limit),
 
@@ -256,7 +251,7 @@ export class PostgresProjectStatsRepo {
     const pipelineCounts = {
       running: 0,
       waiting: 0,
-      waitingConfirmation: 0,
+      waitingHuman: 0,
       settling: 0,
       failed: 0,
       completed: 0,
@@ -273,8 +268,8 @@ export class PostgresProjectStatsRepo {
         case "waiting":
           pipelineCounts.waiting += cnt;
           break;
-        case "waiting_confirmation":
-          pipelineCounts.waitingConfirmation += cnt;
+        case "waiting_human":
+          pipelineCounts.waitingHuman += cnt;
           break;
         case "failed":
           pipelineCounts.failed += cnt;
@@ -292,7 +287,7 @@ export class PostgresProjectStatsRepo {
     }
 
     const mapRunItem = (
-      row: (typeof waitingConfirmationRows)[number],
+      row: (typeof waitingHumanRows)[number],
     ): ProjectOverviewPipelineRunItem => ({
       runId: row.runId,
       pipelineId: row.pipelineId,
@@ -357,7 +352,7 @@ export class PostgresProjectStatsRepo {
         pending: Number(pendingJobCountRows[0]?.cnt ?? 0),
       },
       attention: {
-        waitingConfirmations: waitingConfirmationRows.map(mapRunItem),
+        waitingHumanRuns: waitingHumanRows.map(mapRunItem),
         failedPipelineRuns: failedPipelineRows.map(mapRunItem),
         failedTaskExecutions,
       },

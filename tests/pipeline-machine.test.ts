@@ -118,9 +118,9 @@ describe("pipeline state machine", () => {
   it("applies an agent's next on a manual gate as a wait for confirmation", () => {
     const s = state("design", "running", { nodeRun: { pendingDecision: next } });
     const t = apply(s, { kind: "turn_finished", turnId: "turn_agent", status: "completed" })!;
-    expect(t.runPatch.status).toBe("waiting_confirmation");
+    expect(t.runPatch.status).toBe("waiting_human");
     expect(t.nodeRunPatch).toMatchObject({
-      status: "waiting_confirmation",
+      status: "waiting_human",
       clearPendingDecision: true,
     });
     expect(t.record).toMatchObject({ action: "pipeline_next", toNodeId: "design" });
@@ -208,9 +208,9 @@ describe("pipeline state machine", () => {
         },
         { kind: "turn_finished", turnId: "turn_agent", status: "completed" },
       )!;
-      expect(parked.runPatch.status).toBe("waiting_confirmation");
+      expect(parked.runPatch.status).toBe("waiting_human");
 
-      const waiting = state("design", "waiting_confirmation", {
+      const waiting = state("design", "waiting_human", {
         nodeRun: {
           humanWait: {
             kind: "approval",
@@ -324,7 +324,7 @@ describe("pipeline state machine", () => {
     const t = apply(s, { kind: "turn_finished", turnId: "turn_agent", status: "completed" })!;
     expect(t.record?.action).toBe("system_loop_breaker");
     expect(t.runPatch).toMatchObject({
-      status: "waiting_confirmation",
+      status: "waiting_human",
       loopCounts: { "implement->design": 2 },
     });
     // A person decides on the stopped `pipeline_prev`, which its record keeps
@@ -358,14 +358,14 @@ describe("pipeline state machine", () => {
 
   describe("a finished turn without a flow action", () => {
     it("is ignored when a person was chatting", () => {
-      const s = state("design", "waiting_confirmation");
+      const s = state("design", "waiting_human");
       expect(
         apply(s, { kind: "turn_finished", turnId: "turn_user", status: "completed" }),
       ).toBeNull();
     });
 
     it("drops a flow action registered in a turn that failed", () => {
-      const s = state("design", "waiting_confirmation", {
+      const s = state("design", "waiting_human", {
         nodeRun: { pendingDecision: { ...next, turnId: "turn_user" } },
       });
       const t = apply(s, { kind: "turn_finished", turnId: "turn_user", status: "failed" })!;
@@ -393,7 +393,7 @@ describe("pipeline state machine", () => {
         action: "system_fallback",
         context: { content: "forgot" },
       });
-      expect(second.runPatch.status).toBe("waiting_confirmation");
+      expect(second.runPatch.status).toBe("waiting_human");
     });
   });
 
@@ -414,7 +414,7 @@ describe("pipeline state machine", () => {
   });
 
   describe("waiting for a person", () => {
-    const stoppedPrev = state("implement", "waiting_confirmation", {
+    const stoppedPrev = state("implement", "waiting_human", {
       run: { loopCounts: { "implement->design": 2 } },
       nodeRun: {
         humanWait: {
@@ -480,7 +480,7 @@ describe("pipeline state machine", () => {
       expect(fromApproval.record?.action).toBe("human_reject");
       expect(fromApproval.runPatch).toMatchObject({ currentNodeId: "design", status: "queued" });
 
-      const asking = state("implement", "waiting_confirmation", {
+      const asking = state("implement", "waiting_human", {
         nodeRun: { humanWait: question },
       });
       const fromInput = apply(asking, { kind: "reject", reason: "r", feedback: "f" })!;
@@ -521,7 +521,7 @@ describe("pipeline state machine", () => {
         PipelineValidationError,
       );
       // Only an agent can rework its proposal
-      const codeGate = state("ci", "waiting_confirmation", {
+      const codeGate = state("ci", "waiting_human", {
         nodeRun: {
           humanWait: {
             kind: "approval",
@@ -553,7 +553,7 @@ describe("pipeline state machine", () => {
       )!;
       expect(parked.nodeRunPatch?.humanWait).toEqual(question);
 
-      const waiting = state("implement", "waiting_confirmation", {
+      const waiting = state("implement", "waiting_human", {
         nodeRun: { humanWait: question },
       });
       expect(() => apply(waiting, { kind: "approve", handoff: {} })).toThrow(PipelineConflictError);
@@ -602,7 +602,7 @@ describe("pipeline state machine", () => {
         askKey: "release_meta",
       });
 
-      const waiting = state("ci", "waiting_confirmation", {
+      const waiting = state("ci", "waiting_human", {
         nodeRun: {
           humanWait: parked.nodeRunPatch!.humanWait,
           stepState: parked.nodeRunPatch!.stepState!,
@@ -629,7 +629,7 @@ describe("pipeline state machine", () => {
       expect(() => apply(stoppedPrev, { kind: "respond", values: { reply: "hi" } })).toThrow(
         PipelineConflictError,
       );
-      const unknown = state("design", "waiting_confirmation");
+      const unknown = state("design", "waiting_human");
       expect(() => apply(unknown, { kind: "approve", handoff: {} })).toThrow(
         "waits without a recorded wait",
       );
@@ -668,7 +668,7 @@ describe("pipeline state machine", () => {
         node({ id: "approve", executor: "human", gate: "manual" }),
         node({ id: "deploy", executor: "ts" }),
       ];
-      const base = state("design", "waiting_confirmation");
+      const base = state("design", "waiting_human");
       const waiting: PipelineMachineState = {
         ...base,
         nodes,

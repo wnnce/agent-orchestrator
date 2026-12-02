@@ -89,12 +89,12 @@ describe("EventBus publishing", () => {
       {
         projectId: "demo",
         types: ["pipeline.run.changed", "task.execution.finished"],
-        where: { status: ["failed", "waiting_confirmation"] },
+        where: { status: ["failed", "waiting_human"] },
       },
       (e) => failed.push(e.type),
     );
     events.publish(runChanged("demo", run({ status: "running" })));
-    events.publish(runChanged("demo", run({ status: "waiting_confirmation" })));
+    events.publish(runChanged("demo", run({ status: "waiting_human" })));
     events.publish(taskFinished("demo", "success"));
     events.publish(taskFinished("demo", "failed"));
     expect(failed).toEqual(["pipeline.run.changed", "task.execution.finished"]);
@@ -208,7 +208,7 @@ describe("EventBus streams", () => {
     events.publish(runChanged("demo", run({ status: "running" })));
     // While the first event is being read, two more of the same run arrive.
     await first;
-    events.publish(runChanged("demo", run({ status: "waiting_confirmation" })));
+    events.publish(runChanged("demo", run({ status: "waiting_human" })));
     events.publish(runChanged("demo", run({ status: "completed" })));
     events.publish(runChanged("demo", run({ runId: "run_other", status: "failed" })));
 

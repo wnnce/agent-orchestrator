@@ -3,7 +3,7 @@ import type { PipelineRunStatus } from "../pipeline/types.ts";
 import { defineListener, type DefinedListener } from "./sdk.ts";
 
 export interface PipelineStatusAlertsOptions {
-  /** The run statuses to notify about, e.g. `["failed", "waiting_confirmation"]`. */
+  /** The run statuses to notify about, e.g. `["failed", "waiting_human"]`. */
   readonly statuses: readonly PipelineRunStatus[];
   /** Also notify when a cleanup of an ended run gives up. */
   readonly cleanupFailures?: boolean | undefined;

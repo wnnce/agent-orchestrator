@@ -105,7 +105,7 @@ export function PipelineTsNodePanel({
   const askEntries = Object.entries(nodeRun.stepState?.asks ?? {});
   const stateCount = stepEntries.length + waitEntries.length + askEntries.length;
   const statusStyle = getPipelineStatusStyle(nodeRun.status, nodeRun.humanWait);
-  const humanWait = nodeRun.status === "waiting_confirmation" ? nodeRun.humanWait : undefined;
+  const humanWait = nodeRun.status === "waiting_human" ? nodeRun.humanWait : undefined;
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--bg-canvas)] select-text">

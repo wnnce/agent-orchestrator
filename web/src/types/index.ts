@@ -150,7 +150,7 @@ export interface ProjectOverviewData {
   pipelines: {
     running: number;
     waiting: number;
-    waitingConfirmation: number;
+    waitingHuman: number;
     failed: number;
     completed: number;
     cancelled: number;
@@ -164,7 +164,7 @@ export interface ProjectOverviewData {
     pending: number;
   };
   attention: {
-    waitingConfirmations: ProjectOverviewPipelineRunItem[];
+    waitingHumanRuns: ProjectOverviewPipelineRunItem[];
     failedPipelineRuns: ProjectOverviewPipelineRunItem[];
     failedTaskExecutions: ProjectOverviewTaskFailureItem[];
   };
@@ -454,14 +454,14 @@ export type PipelineRunStatus =
   | "queued"
   | "running"
   | "waiting"
-  | "waiting_confirmation"
+  | "waiting_human"
   | "failed"
   | "settling"
   | "completed"
   | "cancelled";
 
 export type PipelineNodeRunStatus =
-  "queued" | "running" | "waiting" | "waiting_confirmation" | "completed" | "failed" | "cancelled";
+  "queued" | "running" | "waiting" | "waiting_human" | "completed" | "failed" | "cancelled";
 
 export type PipelineWorkspaceStatus = "none" | "active" | "cleaned";
 

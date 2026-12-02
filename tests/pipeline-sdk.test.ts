@@ -768,7 +768,7 @@ export default definePipeline({
       expect(first.ok).toBe(true);
       const firstRun = first.data as Dispatched;
       expect(firstRun.created).toBe(true);
-      expect(firstRun.status).toBe("waiting_confirmation");
+      expect(firstRun.status).toBe("waiting_human");
       expect(firstRun.currentNodeId).toBe("approve");
 
       const storedRun = await store.pipelines.getRun(firstRun.runId);
@@ -823,7 +823,7 @@ export default definePipeline({
       expect((byKey.data as Listing).runs).toEqual([
         expect.objectContaining({
           runId: firstRun.runId,
-          status: "waiting_confirmation",
+          status: "waiting_human",
           externalKey: "rel:1.2.0",
         }),
       ]);

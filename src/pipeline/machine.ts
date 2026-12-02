@@ -235,7 +235,7 @@ export function decide(
       };
 
     case "register_decision": {
-      requireNodeStatus(nodeRun, ["running", "waiting_confirmation"], "accept a flow action on");
+      requireNodeStatus(nodeRun, ["running", "waiting_human"], "accept a flow action on");
       if (nodeRun.pendingDecision) {
         throw new PipelineConflictError(
           `A flow transition action (${nodeRun.pendingDecision.action}) has already been registered for this turn. Complete your response without calling another flow action.`,
@@ -443,7 +443,7 @@ function decideTurnFinished(
   env: PipelineMachineEnv,
 ): PipelineTransition | null {
   const { nodeRun } = state;
-  if (nodeRun.status !== "running" && nodeRun.status !== "waiting_confirmation") return null;
+  if (nodeRun.status !== "running" && nodeRun.status !== "waiting_human") return null;
 
   const pending = nodeRun.pendingDecision;
   const decision =
@@ -467,9 +467,9 @@ function decideTurnFinished(
   if (command.status === "interrupted") {
     const summary = "Turn interrupted; awaiting user input or action";
     return {
-      runPatch: { status: "waiting_confirmation", statusSummary: summary },
+      runPatch: { status: "waiting_human", statusSummary: summary },
       nodeRunPatch: {
-        status: "waiting_confirmation",
+        status: "waiting_human",
         clearPendingDecision: true,
         humanWait: {
           kind: "input",
@@ -912,12 +912,12 @@ function park(
   const summary = context.summary ?? statusSummary;
   return {
     runPatch: {
-      status: "waiting_confirmation",
+      status: "waiting_human",
       statusSummary,
       latestNodeOutputs: withNodeOutput(state, action, summary, env),
     },
     nodeRunPatch: {
-      status: "waiting_confirmation",
+      status: "waiting_human",
       finalAction: action,
       outputSummary: summary,
       humanWait: wait,
@@ -929,7 +929,7 @@ function park(
       action,
       actorType: params.actorType,
       toNodeId: state.nodeRun.nodeId,
-      toStatus: "waiting_confirmation",
+      toStatus: "waiting_human",
       context,
       result: { waitingFor: wait.kind },
     }),
@@ -1133,8 +1133,7 @@ function enterNode(
   readonly runStatus: PipelineRunStatus;
   readonly statusSummary?: string | undefined;
 } {
-  const status: PipelineNodeRunStatus =
-    node.executor === "human" ? "waiting_confirmation" : "queued";
+  const status: PipelineNodeRunStatus = node.executor === "human" ? "waiting_human" : "queued";
   const statusSummary =
     node.executor === "human" ? `Waiting for human approval at "${node.name}"` : undefined;
   // A human node proposes to hand on what it was handed.
@@ -1301,7 +1300,7 @@ function singleTarget(node: PipelineNodeSnapshot): string {
 /** The wait of a run that waits for a person; refuses a run in any other state. */
 function waitingFor(state: PipelineMachineState, verb: string): PipelineHumanWait {
   const { run, nodeRun } = state;
-  requireRunStatus(run, "waiting_confirmation", verb);
+  requireRunStatus(run, "waiting_human", verb);
   if (!nodeRun.humanWait) {
     throw new PipelineConflictError(
       `cannot ${verb} pipeline run ${run.runId}: node run ${nodeRun.nodeRunId} waits without a recorded wait`,

@@ -30,7 +30,7 @@ import { defineListener } from "../../../src/listeners/index.ts";
 export default defineListener({
   name: "Needs attention",
   on: ["pipeline.run.changed", "task.execution.finished"],
-  where: { status: ["waiting_confirmation", "failed"] },
+  where: { status: ["waiting_human", "failed"] },
   filter: (event) =>
     event.type !== "pipeline.run.changed" || event.data.previousStatus !== event.data.run.status,
   async handle(event, ctx) {
@@ -148,7 +148,7 @@ export default defineListener({
 // projects/<id>/listeners/pipeline-alerts.ts
 import { pipelineStatusAlerts } from "../../../src/listeners/index.ts";
 export default pipelineStatusAlerts({
-  statuses: ["failed", "waiting_confirmation", "completed"],
+  statuses: ["failed", "waiting_human", "completed"],
   cleanupFailures: true,
 });
 

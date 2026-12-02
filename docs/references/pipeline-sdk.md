@@ -29,7 +29,7 @@ import {
 | `defineHandler({ input?, run })` | Declares a reusable, strongly-typed external handler for `node.code`.                                                                                                                                        |
 | `node.agent(config)`             | AI Agent stage backed by a dedicated session and prompt template.                                                                                                                                            |
 | `node.code(config)`              | Deterministic TypeScript stage supporting durable `ctx.step`, zero-token `ctx.waitUntil`, and structured `ctx.ask`.                                                                                          |
-| `node.human(config)`             | Human review/approval gate (`waiting_confirmation`, an `approval` wait), with optional structured `fields`.                                                                                                  |
+| `node.human(config)`             | Human review/approval gate (`waiting_human`, an `approval` wait), with optional structured `fields`.                                                                                                  |
 | `field.*`                        | Typed field builders (`text`, `textarea`, `number`, `boolean`, `select`, `multiSelect`) for `ctx.ask` and `node.human({ fields })`.                                                                          |
 | `defineCleanup(spec)`            | Declares a cleanup a run executes once its flow ends; code nodes register it with `ctx.defer` (see §11).                                                                                                     |
 
@@ -170,7 +170,7 @@ node.code({
 
 ### 5.1 Waiting for a Person (`humanWait`, `ctx.ask`, `pipeline_request_input`)
 
-When a node pauses in `waiting_confirmation`, `nodeRun.humanWait` says why, and so what a person can do. There are two kinds of wait:
+When a node pauses in `waiting_human`, `nodeRun.humanWait` says why, and so what a person can do. There are two kinds of wait:
 
 - **`approval`**: the node proposes how to go on (`humanWait.proposal`) and a person decides on it.
   - `proposal.action: "next"`: hand the node's work on. Entered by `pipeline_next` at a `gate: "manual"` node, or by entering a `node.human`. `proposal.recordId` names the action record whose context is handed on.
@@ -280,7 +280,7 @@ Four built-in tools are offered to conversation and task sessions (and intention
 - **`list_project_pipelines({ includeDisabled? })`**: Lists pipelines configured for the current project along with their stages and `entryInputSchema` (JSON Schema of `nodes[0].input`).
 - **`dispatch_pipeline_run({ pipelineId, title, description?, externalKey?, externalUrl?, data?, metadata? })`**: Starts a new run (idempotent on `externalKey`), validates `data` against `nodes[0].input`, and records `createdBy` as `session:<sessionId>` (the session that called the tool).
 - **`list_pipeline_runs({ pipelineId?, status?, externalKey?, limit? })`**: Lists the project's runs, newest first (10 by default, at most 50), with status, current node and status summary. `externalKey` finds the run started with that key and requires `pipelineId`.
-- **`get_pipeline_run({ runId })`**: Reads one run of the project: status and status summary (the open question while `waiting_confirmation`), its outcome once it has ended, each node's latest output summary, rework loop counts, its cleanups, and the latest 20 recorded actions. A run of another project is reported as not found.
+- **`get_pipeline_run({ runId })`**: Reads one run of the project: status and status summary (the open question while `waiting_human`), its outcome once it has ended, each node's latest output summary, rework loop counts, its cleanups, and the latest 20 recorded actions. A run of another project is reported as not found.
 
 ## 10. Ending a Run (`finish`) and the Run Lifecycle
 
@@ -306,7 +306,7 @@ An agent node ends a run with the `pipeline_finish({ summary, reason, content?, 
 Every way a run ends goes through the same path. The flow ends, the run records its **outcome** (`run.outcome`: `kind` `completed` | `finished` | `cancelled`, the node it ended at, who ended it and why) and enters `settling`. Settling runs the run's cleanups (§11) and removes its workspace, then the run takes its final status: `completed` (for `completed` and `finished` outcomes) or `cancelled`. Settling is durable: a restart resumes it. A `failed` run is still in flow (it can be retried), so it does not settle until a person retries, finishes or cancels it.
 
 ```text
-queued → running ⇄ waiting ⇄ waiting_confirmation ⇄ failed ──(next on last node | finish | cancel)──▶ settling ──▶ completed | cancelled
+queued → running ⇄ waiting ⇄ waiting_human ⇄ failed ──(next on last node | finish | cancel)──▶ settling ──▶ completed | cancelled
 ```
 
 `currentNodeId` stays at the node the flow ended at. Listeners see `pipeline.run.changed` for `settling` and again for the final status; `completed` means the cleanups have run too.

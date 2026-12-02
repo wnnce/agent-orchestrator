@@ -705,7 +705,7 @@ export default definePipeline({
       return "Design completed";
     });
 
-    // Turn 2 (user follow-up chat on design session while waiting_confirmation): no action called, no nagging!
+    // Turn 2 (user follow-up chat on design session while waiting_human): no action called, no nagging!
     env.runtime.enqueueTurnHandler(async () => {
       return "Sure, clarified the edge case.";
     });
@@ -772,10 +772,10 @@ export default definePipeline({
       expect(started.created).toBe(true);
       const runId = started.run.runId;
 
-      // 1. Wait for design (manual gate) to park in waiting_confirmation
+      // 1. Wait for design (manual gate) to park in waiting_human
       const atDesign = await waitFor(async () => {
         const r = await env.store.pipelines.getRun(runId);
-        return r?.status === "waiting_confirmation" ? r : undefined;
+        return r?.status === "waiting_human" ? r : undefined;
       });
       expect(atDesign.currentNodeId).toBe("design");
       expect(atDesign.workspacePath).toBeDefined();
@@ -791,7 +791,7 @@ export default definePipeline({
       const designDetail = await env.projectRuntime.pipelines.getRunDetail(runId);
       const designSessionId = designDetail.nodeRuns[0]!.sessionId!;
 
-      // 2. Interactive user follow-up chat during waiting_confirmation (must NOT nag!)
+      // 2. Interactive user follow-up chat during waiting_human (must NOT nag!)
       const followUpTurn = await env.projectRuntime.turns.submit(
         designSessionId,
         "Can you clarify edge case #2?",
@@ -799,7 +799,7 @@ export default definePipeline({
       await waitFor(async () => {
         const r = await env.store.pipelines.getRun(runId);
         const turn = await env.store.getTurn(followUpTurn.id);
-        return turn?.status === "completed" && r?.status === "waiting_confirmation" ? r : undefined;
+        return turn?.status === "completed" && r?.status === "waiting_human" ? r : undefined;
       });
       // Confirm no reminder turn was sent (design session received exactly 2 turns total)
       const designSession = await env.store.getSession(designSessionId);
@@ -821,10 +821,10 @@ export default definePipeline({
         "archived",
       );
 
-      // Wait for review's loop circuit breaker to pause in waiting_confirmation
+      // Wait for review's loop circuit breaker to pause in waiting_human
       const atCircuitBreaker = await waitFor(async () => {
         const r = await env.store.pipelines.getRun(runId);
-        return r?.currentNodeId === "review" && r.status === "waiting_confirmation" ? r : undefined;
+        return r?.currentNodeId === "review" && r.status === "waiting_human" ? r : undefined;
       });
       expect(atCircuitBreaker.statusSummary).toContain("Loop limit");
 
@@ -844,9 +844,7 @@ export default definePipeline({
       });
       const atHumanGate = await waitFor(async () => {
         const r = await env.store.pipelines.getRun(runId);
-        return r?.currentNodeId === "release_gate" && r.status === "waiting_confirmation"
-          ? r
-          : undefined;
+        return r?.currentNodeId === "release_gate" && r.status === "waiting_human" ? r : undefined;
       });
       expect(atHumanGate.currentNodeId).toBe("release_gate");
 
@@ -922,7 +920,7 @@ export default definePipeline({
     }
   });
 
-  it("reminds once when an automated agent turn misses a flow action, then falls back safely to waiting_confirmation", async () => {
+  it("reminds once when an automated agent turn misses a flow action, then falls back safely to waiting_human", async () => {
     const pipelineCode = `
 import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
 export default definePipeline({
@@ -947,7 +945,7 @@ export default definePipeline({
       });
       const paused = await waitFor(async () => {
         const r = await env.store.pipelines.getRun(run.runId);
-        return r?.status === "waiting_confirmation" ? r : undefined;
+        return r?.status === "waiting_human" ? r : undefined;
       });
       expect(paused.statusSummary).toContain("did not invoke a pipeline action");
 
@@ -1343,7 +1341,7 @@ export default definePipeline({
       });
       await waitFor(async () => {
         const r = await env.store.pipelines.getRun(run.runId);
-        return r?.status === "waiting_confirmation" ? r : undefined;
+        return r?.status === "waiting_human" ? r : undefined;
       });
       const { nodeRuns } = await env.projectRuntime.pipelines.getRunDetail(run.runId);
       const sessionId = nodeRuns[0]!.sessionId!;
@@ -1364,7 +1362,7 @@ export default definePipeline({
         const r = await env.store.pipelines.getRun(run.runId);
         return r?.currentNodeId === "sign_off" ? r : undefined;
       });
-      expect(atSignOff.status).toBe("waiting_confirmation");
+      expect(atSignOff.status).toBe("waiting_human");
     } finally {
       await env.projectRuntime.stop();
     }
@@ -1782,7 +1780,7 @@ export default definePipeline({
     const prompts: string[] = [];
     const start = async (title: string) => {
       const { run } = await engine.startRun({ pipelineId: "delivery", title });
-      await waitFor(async () => (await engine.getRun(run.runId)).status === "waiting_confirmation");
+      await waitFor(async () => (await engine.getRun(run.runId)).status === "waiting_human");
       return run;
     };
     try {
@@ -1837,9 +1835,7 @@ export const handler = (prompt) => defineHandler({
     const { pipelines, reloads } = env.projectRuntime;
     const start = async (title: string) => {
       const { run } = await pipelines.startRun({ pipelineId: "delivery", title });
-      await waitFor(
-        async () => (await pipelines.getRun(run.runId)).status === "waiting_confirmation",
-      );
+      await waitFor(async () => (await pipelines.getRun(run.runId)).status === "waiting_human");
       return run.runId;
     };
     try {
@@ -1893,7 +1889,7 @@ export default definePipeline({
       const { run } = await engine.startRun({ pipelineId: "delivery", title: "Gated" });
       const parked = await waitFor(async () => {
         const r = await env.store.pipelines.getRun(run.runId);
-        return r?.status === "waiting_confirmation" ? r : undefined;
+        return r?.status === "waiting_human" ? r : undefined;
       });
       expect(parked.pipelineVersion).toBe(2);
     } finally {
@@ -2002,7 +1998,7 @@ export default definePipeline({
       await waitFor(async () => {
         const detail = await env.projectRuntime.pipelines.getRunDetail(runId);
         const nr = detail.nodeRuns.find((n) => n.nodeRunId === detail.run.activeNodeRunId);
-        return detail.run.status === "waiting_confirmation" && nr?.humanWait?.kind === "input"
+        return detail.run.status === "waiting_human" && nr?.humanWait?.kind === "input"
           ? nr
           : undefined;
       });
@@ -2169,7 +2165,7 @@ export default definePipeline({
         run: { runId: string; status: string };
       };
       expect(created.created).toBe(true);
-      expect(created.run.status).toBe("waiting_confirmation");
+      expect(created.run.status).toBe("waiting_human");
       const runId = created.run.runId;
 
       // SSE receives the new run as a pipeline.run.changed domain event
@@ -2180,7 +2176,7 @@ export default definePipeline({
         type: "pipeline.run.changed",
         projectId: "api-proj",
         subject: { kind: "pipeline_run", id: runId },
-        data: { run: { runId, pipelineId: "release", status: "waiting_confirmation" } },
+        data: { run: { runId, pipelineId: "release", status: "waiting_human" } },
       });
       expect(data.data.previousStatus).toBeUndefined();
       sseController.abort();
@@ -2217,7 +2213,7 @@ export default definePipeline({
       expect(detail.revision.version).toBe(1);
       expect(detail.nodeRuns).toHaveLength(1);
 
-      // 5. Invalid state conflict (signal on waiting_confirmation -> 409) & unknown run -> 404
+      // 5. Invalid state conflict (signal on waiting_human -> 409) & unknown run -> 404
       const conflictSignal = await gateway.handle(
         new Request(`http://localhost/api/v1/pipeline-runs/${runId}/signal`, {
           method: "POST",
@@ -2241,7 +2237,7 @@ export default definePipeline({
       expect(approve1.status).toBe(200);
       await waitFor(async () => {
         const r = await store.pipelines.getRun(runId);
-        return r?.currentNodeId === "ship" && r.status === "waiting_confirmation" ? r : undefined;
+        return r?.currentNodeId === "ship" && r.status === "waiting_human" ? r : undefined;
       });
 
       const reject1 = await gateway.handle(
@@ -2254,7 +2250,7 @@ export default definePipeline({
       expect(reject1.status).toBe(200);
       await waitFor(async () => {
         const r = await store.pipelines.getRun(runId);
-        return r?.currentNodeId === "review" && r.status === "waiting_confirmation" ? r : undefined;
+        return r?.currentNodeId === "review" && r.status === "waiting_human" ? r : undefined;
       });
 
       // Approve twice: approving the last node completes the run
@@ -2267,7 +2263,7 @@ export default definePipeline({
       );
       await waitFor(async () => {
         const r = await store.pipelines.getRun(runId);
-        return r?.currentNodeId === "ship" && r.status === "waiting_confirmation" ? r : undefined;
+        return r?.currentNodeId === "ship" && r.status === "waiting_human" ? r : undefined;
       });
       await gateway.handle(
         new Request(`http://localhost/api/v1/pipeline-runs/${runId}/approve`, {
@@ -2394,9 +2390,7 @@ export default definePipeline({
 
       await waitFor(async () => {
         const r = await store.pipelines.getRun(runId);
-        return r?.status === "waiting_confirmation" && r.currentNodeId === "collect"
-          ? r
-          : undefined;
+        return r?.status === "waiting_human" && r.currentNodeId === "collect" ? r : undefined;
       });
 
       // Approve rejected while waiting for input (409)
@@ -2431,9 +2425,7 @@ export default definePipeline({
 
       await waitFor(async () => {
         const r = await store.pipelines.getRun(runId);
-        return r?.status === "waiting_confirmation" && r.currentNodeId === "approve"
-          ? r
-          : undefined;
+        return r?.status === "waiting_human" && r.currentNodeId === "approve" ? r : undefined;
       });
 
       // A human node's approval is answered by approving, and has no agent to revise it (409)

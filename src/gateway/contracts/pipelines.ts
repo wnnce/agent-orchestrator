@@ -20,7 +20,7 @@ export const pipelineNodeRunStatusSchema = z.enum([
   "queued",
   "running",
   "waiting",
-  "waiting_confirmation",
+  "waiting_human",
   "completed",
   "failed",
   "cancelled",

@@ -237,7 +237,7 @@ describe("listener ordering and concurrency", () => {
     });
     bus.publish(runChanged("A", "running"));
     await until(() => statuses.length === 1);
-    bus.publish(runChanged("A", "waiting_confirmation"));
+    bus.publish(runChanged("A", "waiting_human"));
     bus.publish(runChanged("A", "completed"));
     gate.resolve();
     await registry.stop();

@@ -87,7 +87,7 @@ describe("Project Overview & Metrics Store + Gateway", () => {
       createdAt: "2026-11-26T11:50:00.000Z",
     });
 
-    // Pipeline runs: one waiting_confirmation, one running, one recent failed
+    // Pipeline runs: one waiting_human, one running, one recent failed
     await store.pipelines.createRun(
       {
         runId: "prun_confirm",
@@ -98,7 +98,7 @@ describe("Project Overview & Metrics Store + Gateway", () => {
         data: {},
         metadata: {},
         currentNodeId: "design_review",
-        status: "waiting_confirmation",
+        status: "waiting_human",
         workspaceStatus: "none",
         loopCounts: {},
         latestNodeOutputs: {},
@@ -114,7 +114,7 @@ describe("Project Overview & Metrics Store + Gateway", () => {
         pipelineId: "feature-dev",
         nodeId: "design_review",
         executorType: "human",
-        status: "waiting_confirmation",
+        status: "waiting_human",
         inputContext: {},
         stepState: {},
         pollCount: 0,
@@ -196,11 +196,11 @@ describe("Project Overview & Metrics Store + Gateway", () => {
       archived: 0,
       total: 2,
     });
-    expect(overview.pipelines.waitingConfirmation).toBe(1);
+    expect(overview.pipelines.waitingHuman).toBe(1);
     expect(overview.pipelines.running).toBe(1);
     expect(overview.scheduledJobs.pending).toBe(1);
-    expect(overview.attention.waitingConfirmations).toHaveLength(1);
-    expect(overview.attention.waitingConfirmations[0]?.runId).toBe("prun_confirm");
+    expect(overview.attention.waitingHumanRuns).toHaveLength(1);
+    expect(overview.attention.waitingHumanRuns[0]?.runId).toBe("prun_confirm");
     expect(overview.attention.failedTaskExecutions).toHaveLength(1);
     expect(overview.live.activeSessions).toHaveLength(1);
     expect(overview.live.activePipelineNodes).toHaveLength(1);

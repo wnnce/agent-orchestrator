@@ -31,4 +31,8 @@ UPDATE "pipeline_node_runs" AS nr SET "human_wait" = CASE
 END
 FROM "pipeline_node_runs" AS n
 LEFT JOIN "last_action" AS a ON a."node_run_id" = n."node_run_id"
-WHERE nr."node_run_id" = n."node_run_id" AND n."status" = 'waiting_confirmation';
+WHERE nr."node_run_id" = n."node_run_id" AND n."status" = 'waiting_confirmation';--> statement-breakpoint
+UPDATE "pipeline_runs" SET "status" = 'waiting_human' WHERE "status" = 'waiting_confirmation';--> statement-breakpoint
+UPDATE "pipeline_node_runs" SET "status" = 'waiting_human' WHERE "status" = 'waiting_confirmation';--> statement-breakpoint
+UPDATE "pipeline_action_records" SET "from_status" = 'waiting_human' WHERE "from_status" = 'waiting_confirmation';--> statement-breakpoint
+UPDATE "pipeline_action_records" SET "to_status" = 'waiting_human' WHERE "to_status" = 'waiting_confirmation';

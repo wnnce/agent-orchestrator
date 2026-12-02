@@ -276,7 +276,7 @@ export function PipelinesView() {
           return false;
         }
       } else if (statusFilter === "attention") {
-        if (run.status !== "waiting_confirmation" && run.status !== "failed") {
+        if (run.status !== "waiting_human" && run.status !== "failed") {
           return false;
         }
       } else if (statusFilter === "done") {
@@ -319,7 +319,7 @@ export function PipelinesView() {
     let active = 0;
     let done = 0;
     for (const r of runs) {
-      if (r.status === "waiting_confirmation" || r.status === "failed") attention += 1;
+      if (r.status === "waiting_human" || r.status === "failed") attention += 1;
       else if (!isFlowOpen(r.status)) done += 1;
       else active += 1;
     }
@@ -672,7 +672,7 @@ export function PipelinesView() {
             const laneRuns = runsByLane.get(lane.id) ?? [];
             const execStyle = node ? getExecutorStyle(node.executor) : undefined;
             const hasActiveRun = laneRuns.some(
-              (r) => r.status === "running" || r.status === "waiting_confirmation",
+              (r) => r.status === "running" || r.status === "waiting_human",
             );
 
             return (

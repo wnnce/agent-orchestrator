@@ -270,8 +270,7 @@ export function PipelineRunView() {
   }
 
   const { run, nodeRuns } = detail;
-  const activeHumanWait =
-    run.status === "waiting_confirmation" ? activeNodeRun?.humanWait : undefined;
+  const activeHumanWait = run.status === "waiting_human" ? activeNodeRun?.humanWait : undefined;
   const runStatusStyle = getPipelineStatusStyle(run.status, activeHumanWait);
   const flowOpen = isFlowOpen(run.status);
   const outcomeLabel = run.outcome?.kind === "finished" ? getOutcomeLabel(run.outcome) : undefined;
@@ -296,7 +295,7 @@ export function PipelineRunView() {
 
   const agentReadOnly = !(
     isSelectedActive &&
-    (run.status === "running" || run.status === "waiting_confirmation")
+    (run.status === "running" || run.status === "waiting_human")
   );
   const agentReadOnlyReason = !isSelectedActive
     ? "历史阶段只读回放"

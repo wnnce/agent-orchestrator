@@ -5,4 +5,4 @@ import { pipelineStatusAlerts } from "../../../src/listeners/index.ts";
  * Pipelines send no notifications of their own; a project that wants them adds a listener like
  * this one.
  */
-export default pipelineStatusAlerts({ statuses: ["waiting_confirmation", "failed", "completed"] });
+export default pipelineStatusAlerts({ statuses: ["waiting_human", "failed", "completed"] });

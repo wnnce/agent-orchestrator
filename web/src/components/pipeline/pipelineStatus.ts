@@ -39,9 +39,9 @@ const STATUS_STYLES: Record<PipelineRunStatus, StatusStyle> = {
     dotClass: "bg-amber-500 animate-pulse",
     borderAccentClass: "border-l-amber-500",
   },
-  waiting_confirmation: {
-    label: "Needs Approval",
-    shortLabel: "Approval",
+  waiting_human: {
+    label: "Awaiting Human",
+    shortLabel: "Human",
     badgeClass: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
     dotClass: "bg-violet-500 animate-pulse",
     borderAccentClass: "border-l-violet-500",
@@ -81,7 +81,7 @@ export function getPipelineStatusStyle(
   status: PipelineRunStatus | PipelineNodeRunStatus,
   humanWait?: PipelineHumanWait,
 ): StatusStyle {
-  if (status === "waiting_confirmation" && humanWait) {
+  if (status === "waiting_human" && humanWait) {
     if (humanWait.kind === "input") {
       return {
         label: "Needs Input",
@@ -90,6 +90,9 @@ export function getPipelineStatusStyle(
         dotClass: "bg-indigo-500 animate-pulse",
         borderAccentClass: "border-l-indigo-500",
       };
+    }
+    if (humanWait.kind === "approval" && humanWait.proposal.action === "next") {
+      return { ...STATUS_STYLES.waiting_human, label: "Needs Approval", shortLabel: "Approval" };
     }
     if (humanWait.kind === "approval" && humanWait.proposal.action === "prev") {
       return {

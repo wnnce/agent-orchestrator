@@ -15,7 +15,7 @@ export default defineListener({
   name: "Needs attention",
   description: "Notifies when a pipeline run waits for confirmation or fails, or a task fails",
   on: ["pipeline.run.changed", "task.execution.finished"],
-  where: { status: ["waiting_confirmation", "failed"] },
+  where: { status: ["waiting_human", "failed"] },
   // A run reports every transition; only its arrival in one of the statuses is news.
   filter: (event) =>
     event.type !== "pipeline.run.changed" || event.data.previousStatus !== event.data.run.status,
@@ -29,7 +29,7 @@ export default defineListener({
       return;
     }
     const { run } = event.data;
-    const waiting = run.status === "waiting_confirmation";
+    const waiting = run.status === "waiting_human";
     await ctx.notify({
       title: waiting ? `${run.title} is waiting for you` : `${run.title} failed`,
       text: `${run.pipelineName} at ${run.currentNodeId}${run.statusSummary ? `: ${run.statusSummary}` : ""}`,

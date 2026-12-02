@@ -223,7 +223,7 @@ export function ProjectInfoView() {
   ].filter(Boolean) as string[];
 
   const attentionCount =
-    (overview?.attention.waitingConfirmations.length ?? 0) +
+    (overview?.attention.waitingHumanRuns.length ?? 0) +
     (overview?.attention.failedPipelineRuns.length ?? 0) +
     (overview?.attention.failedTaskExecutions.length ?? 0);
 
@@ -384,10 +384,10 @@ export function ProjectInfoView() {
                 </span>
                 <span className="text-xs font-mono text-[var(--text-secondary)]">running</span>
               </div>
-              {overview && overview.pipelines.waitingConfirmation > 0 && (
+              {overview && overview.pipelines.waitingHuman > 0 && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/25">
                   <ShieldCheck className="w-2.5 h-2.5" />
-                  {overview.pipelines.waitingConfirmation} 待确认
+                  {overview.pipelines.waitingHuman} 待处理
                 </span>
               )}
             </div>
@@ -513,7 +513,7 @@ export function ProjectInfoView() {
               </div>
             ) : (
               <div className="divide-y divide-[var(--border-subtle)]">
-                {overview?.attention.waitingConfirmations.map((run) => (
+                {overview?.attention.waitingHumanRuns.map((run) => (
                   <button
                     key={`confirm:${run.runId}`}
                     type="button"

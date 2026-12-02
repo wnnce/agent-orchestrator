@@ -81,14 +81,14 @@ export class MemoryProjectStatsStore {
     const pipelineCounts = {
       running: 0,
       waiting: 0,
-      waitingConfirmation: 0,
+      waitingHuman: 0,
       settling: 0,
       failed: 0,
       completed: 0,
       cancelled: 0,
       total: allRuns.length,
     };
-    const waitingConfirmations: ProjectOverviewPipelineRunItem[] = [];
+    const waitingHumanRuns: ProjectOverviewPipelineRunItem[] = [];
     const failedPipelineRuns: ProjectOverviewPipelineRunItem[] = [];
     const runTitleById = new Map<string, string>();
 
@@ -101,10 +101,10 @@ export class MemoryProjectStatsStore {
         case "waiting":
           pipelineCounts.waiting += 1;
           break;
-        case "waiting_confirmation":
-          pipelineCounts.waitingConfirmation += 1;
-          if (waitingConfirmations.length < limit) {
-            waitingConfirmations.push({
+        case "waiting_human":
+          pipelineCounts.waitingHuman += 1;
+          if (waitingHumanRuns.length < limit) {
+            waitingHumanRuns.push({
               runId: run.runId,
               pipelineId: run.pipelineId,
               pipelineVersion: run.pipelineVersion,
@@ -208,7 +208,7 @@ export class MemoryProjectStatsStore {
       pipelines: pipelineCounts,
       scheduledJobs: { pending: pendingJobs.length },
       attention: {
-        waitingConfirmations,
+        waitingHumanRuns,
         failedPipelineRuns,
         failedTaskExecutions,
       },

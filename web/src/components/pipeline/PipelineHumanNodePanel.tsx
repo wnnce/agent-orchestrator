@@ -95,7 +95,7 @@ export function PipelineHumanNodePanel({
             </div>
           )}
 
-          {isActive && nodeRun.status === "waiting_confirmation" && (canApprove || canReject) && (
+          {isActive && nodeRun.status === "waiting_human" && (canApprove || canReject) && (
             <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)]">
               {canApprove && (
                 <button

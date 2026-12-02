@@ -90,7 +90,7 @@ export interface ProjectOverviewStoreSnapshot {
   pipelines: {
     running: number;
     waiting: number;
-    waitingConfirmation: number;
+    waitingHuman: number;
     settling: number;
     failed: number;
     completed: number;
@@ -101,7 +101,7 @@ export interface ProjectOverviewStoreSnapshot {
     pending: number;
   };
   attention: {
-    waitingConfirmations: ProjectOverviewPipelineRunItem[];
+    waitingHumanRuns: ProjectOverviewPipelineRunItem[];
     failedPipelineRuns: ProjectOverviewPipelineRunItem[];
     failedTaskExecutions: ProjectOverviewTaskFailureItem[];
   };

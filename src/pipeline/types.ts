@@ -22,7 +22,7 @@ export const PIPELINE_RUN_STATUSES = [
   "queued",
   "running",
   "waiting",
-  "waiting_confirmation",
+  "waiting_human",
   "failed",
   "settling",
   "completed",
@@ -31,7 +31,7 @@ export const PIPELINE_RUN_STATUSES = [
 export type PipelineRunStatus = (typeof PIPELINE_RUN_STATUSES)[number];
 
 export type PipelineNodeRunStatus =
-  "queued" | "running" | "waiting" | "waiting_confirmation" | "completed" | "failed" | "cancelled";
+  "queued" | "running" | "waiting" | "waiting_human" | "completed" | "failed" | "cancelled";
 
 /** The flow has not ended: nodes may still act, and people may approve, retry, finish or cancel. */
 export function isFlowOpen(status: PipelineRunStatus): boolean {
@@ -87,7 +87,7 @@ export type PipelineProposal =
       readonly loop: { readonly edge: string; readonly count: number; readonly max: number };
     };
 
-/** Why a node waits for a person (`waiting_confirmation`), and so what the person can do. */
+/** Why a node waits for a person (`waiting_human`), and so what the person can do. */
 export type PipelineHumanWait =
   /** The node proposes how to go on; a person approves it, or revises or rejects it. */
   | {
@@ -328,7 +328,7 @@ export interface PipelineNodeRunRecord {
   readonly reminderSent: boolean;
   /** The flow action registered during the current turn, applied when the turn finishes. */
   readonly pendingDecision?: PipelineAgentDecision | undefined;
-  /** Structured wait reason while the node is parked in `waiting_confirmation`. */
+  /** Structured wait reason while the node is parked in `waiting_human`. */
   readonly humanWait?: PipelineHumanWait | undefined;
   readonly startedAt?: string | undefined;
   readonly finishedAt?: string | undefined;
@@ -632,7 +632,7 @@ export interface NodeContext<TData = Readonly<Record<string, unknown>>> extends 
 
   /**
    * Durable human input request: returns cached validated values once answered; otherwise suspends
-   * the node in `waiting_confirmation` (an `input` wait) and renders the declared fields in Studio.
+   * the node in `waiting_human` (an `input` wait) and renders the declared fields in Studio.
    */
   ask<TFields extends FieldBuilderMap>(
     key: string,

@@ -198,7 +198,7 @@ describe("Gateway with Hono", () => {
       for (let i = 0; i < 100 && (await engine.getRun(run.runId)).status === "queued"; i++) {
         await Bun.sleep(5);
       }
-      expect((await engine.getRun(run.runId)).status).toBe("waiting_confirmation");
+      expect((await engine.getRun(run.runId)).status).toBe("waiting_human");
     } finally {
       await projectManager.stop();
       await rm(projectDir, { recursive: true, force: true });

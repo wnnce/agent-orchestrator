@@ -120,7 +120,7 @@ const projectOverviewPipelineNodeItemSchema = z.object({
     "queued",
     "running",
     "waiting",
-    "waiting_confirmation",
+    "waiting_human",
     "completed",
     "failed",
     "cancelled",
@@ -161,7 +161,7 @@ export const projectOverviewSchema = z
     pipelines: z.object({
       running: z.number().int(),
       waiting: z.number().int(),
-      waitingConfirmation: z.number().int(),
+      waitingHuman: z.number().int(),
       settling: z.number().int(),
       failed: z.number().int(),
       completed: z.number().int(),
@@ -176,7 +176,7 @@ export const projectOverviewSchema = z
       pending: z.number().int(),
     }),
     attention: z.object({
-      waitingConfirmations: z.array(projectOverviewPipelineRunItemSchema),
+      waitingHumanRuns: z.array(projectOverviewPipelineRunItemSchema),
       failedPipelineRuns: z.array(projectOverviewPipelineRunItemSchema),
       failedTaskExecutions: z.array(projectOverviewTaskFailureItemSchema),
     }),
