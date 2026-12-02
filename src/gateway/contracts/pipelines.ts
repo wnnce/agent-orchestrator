@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { pipelineInputFieldSchema } from "../../pipeline/input-fields.ts";
 import {
   PIPELINE_ACTION_NAMES,
   PIPELINE_OUTCOME_KINDS,
@@ -136,7 +137,34 @@ export const pipelineRunRecordSchema = z
 const pipelineStepStateSchema = z.object({
   steps: z.record(z.string(), z.unknown()).optional(),
   waits: z.record(z.string(), z.unknown()).optional(),
+  asks: z.record(z.string(), z.unknown()).optional(),
 });
+
+export const pipelineHumanWaitSchema = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("gate_approval"),
+      summary: z.string(),
+      fields: z.array(pipelineInputFieldSchema).readonly().optional(),
+    }),
+    z.object({
+      kind: z.literal("needs_input"),
+      summary: z.string(),
+      question: z.string(),
+      fields: z.array(pipelineInputFieldSchema).readonly(),
+      askKey: z.string().optional(),
+    }),
+    z.object({
+      kind: z.literal("loop_breaker"),
+      summary: z.string(),
+      edge: z.string(),
+      loopCount: z.number().int(),
+      maxLoops: z.number().int(),
+      targetNodeId: z.string(),
+      originalFeedback: z.string().optional(),
+    }),
+  ])
+  .openapi("PipelineHumanWait");
 
 const pipelineActionContextSchema = z.object({
   summary: z.string().optional(),
@@ -148,6 +176,8 @@ const pipelineActionContextSchema = z.object({
   reason: z.string().optional(),
   feedback: z.string().optional(),
   question: z.string().optional(),
+  fields: z.array(pipelineInputFieldSchema).readonly().optional(),
+  values: z.record(z.string(), z.unknown()).optional(),
   humanNote: z.string().optional(),
 });
 
@@ -179,6 +209,7 @@ export const pipelineNodeRunRecordSchema = z
         turnId: z.string().optional(),
       })
       .optional(),
+    humanWait: pipelineHumanWaitSchema.optional(),
     outputSummary: z.string().optional(),
     finalAction: pipelineActionNameSchema.optional(),
     errorMessage: z.string().optional(),
@@ -449,7 +480,7 @@ export const approvePipelineRunRoute = createRoute({
   method: "post",
   path: "/pipeline-runs/{runId}/approve",
   tags: ["Pipelines"],
-  summary: "Approve a pipeline run waiting for human confirmation",
+  summary: "Approve a pipeline run waiting at a gate_approval checkpoint",
   request: {
     params: runIdParamSchema,
     body: jsonBody(
@@ -457,6 +488,28 @@ export const approvePipelineRunRoute = createRoute({
         humanNote: z.string().optional(),
         data: z.record(z.string(), z.unknown()).optional(),
         metadata: z.record(z.string(), z.unknown()).optional(),
+        actorId: z.string().optional(),
+      }),
+    ),
+  },
+  responses: {
+    200: jsonContent(z.object({ run: pipelineRunRecordSchema }), "Updated pipeline run"),
+    400: badRequestResponse,
+    404: notFoundResponse,
+    409: conflictResponse,
+  },
+});
+
+export const respondPipelineRunRoute = createRoute({
+  method: "post",
+  path: "/pipeline-runs/{runId}/respond",
+  tags: ["Pipelines"],
+  summary: "Submit structured input for a needs_input wait or guidance for an agent loop_breaker",
+  request: {
+    params: runIdParamSchema,
+    body: jsonBody(
+      z.object({
+        values: z.record(z.string(), z.unknown()),
         actorId: z.string().optional(),
       }),
     ),

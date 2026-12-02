@@ -343,6 +343,7 @@ export class PipelineEngine {
         updatedAt: now,
       },
       firstNode: nodes[0]!,
+      firstNodeHumanFields: firstNodeCfg?.humanFields,
       nodeRunId: `pnr_${randomUUID()}`,
     });
 
@@ -518,6 +519,22 @@ export class PipelineEngine {
     });
   }
 
+  async respondToRun(
+    runId: string,
+    params: {
+      readonly values: Record<string, unknown>;
+      readonly actorId?: string | undefined;
+    },
+  ): Promise<PipelineRunRecord> {
+    return this.transition(runId, {
+      command: {
+        kind: "respond",
+        values: params.values,
+        actorId: params.actorId,
+      },
+    });
+  }
+
   async rejectRun(
     runId: string,
     params: {
@@ -674,6 +691,7 @@ export class PipelineEngine {
         newRecordId: `pact_${randomUUID()}`,
         newNodeRunId: `pnr_${randomUUID()}`,
         resolveNodeData,
+        humanFieldsFor: (nodeId) => def?.nodes.find((n) => n.id === nodeId)?.humanFields,
       });
       if (!transition) return state.run;
 
@@ -800,6 +818,9 @@ export class PipelineEngine {
             break;
           case "send_reminder":
             await this.sendReminder(state, effect.sessionId);
+            break;
+          case "send_user_response":
+            await this.sendUserResponse(state.nodeRun, effect.sessionId, effect.message);
             break;
           case "stop_node":
             this.tsExecutions.get(effect.nodeRunId)?.abort(new Error("pipeline run ended"));
@@ -941,6 +962,22 @@ export class PipelineEngine {
     }
   }
 
+  private async sendUserResponse(
+    nodeRun: PipelineNodeRunRecord,
+    sessionId: string,
+    message: string,
+  ): Promise<void> {
+    try {
+      await this.startAgentTurn(nodeRun, sessionId, message);
+    } catch (error) {
+      await this.transitionQuietly(nodeRun, {
+        kind: "fail",
+        actorType: "system",
+        reason: `Failed to deliver human response to agent session: ${(error as Error).message}`,
+      });
+    }
+  }
+
   /** Records the turn as the engine's own before queueing it, so it cannot finish unrecognized. */
   private async startAgentTurn(
     nodeRun: PipelineNodeRunRecord,
@@ -994,6 +1031,16 @@ export class PipelineEngine {
             kind: "suspend",
             nextPollAt: this.nextPollAt(outcome.intervalMs),
             summary: outcome.summary,
+            stepState: outcome.stepState,
+          });
+          break;
+        case "ask":
+          await this.transitionQuietly(state.nodeRun, {
+            kind: "ask",
+            askKey: outcome.askKey,
+            summary: outcome.summary,
+            question: outcome.question,
+            fields: outcome.fields,
             stepState: outcome.stepState,
           });
           break;

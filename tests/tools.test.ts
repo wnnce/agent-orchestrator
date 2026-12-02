@@ -206,7 +206,7 @@ describe("which tools a session is offered", () => {
       "pipeline_list_history",
       "pipeline_next",
       "pipeline_prev",
-      "pipeline_request_confirmation",
+      "pipeline_request_input",
       "send_notification",
     ]);
   });

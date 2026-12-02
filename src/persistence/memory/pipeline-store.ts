@@ -421,10 +421,11 @@ function applyNodeRunPatch(
   existing: PipelineNodeRunRecord,
   patch: PipelineNodeRunPatch,
 ): PipelineNodeRunRecord {
-  const { clearNextPollAt, clearPendingDecision, ...fields } = patch;
+  const { clearNextPollAt, clearPendingDecision, clearHumanWait, ...fields } = patch;
   const next: PipelineNodeRunRecord = { ...existing, ...copy(fields), updatedAt: now() };
   if (clearNextPollAt) delete (next as { nextPollAt?: string }).nextPollAt;
   if (clearPendingDecision) delete (next as { pendingDecision?: unknown }).pendingDecision;
+  if (clearHumanWait) delete (next as { humanWait?: unknown }).humanWait;
   return next;
 }
 

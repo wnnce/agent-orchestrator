@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pipelineInputFieldsSchema } from "../../pipeline/input-fields.ts";
 import { PIPELINE_ACTION_NAMES, type PipelineInputSchema } from "../../pipeline/types.ts";
 import { defineTool, type PipelineOwner, type ToolContext, type ToolSite } from "../types.ts";
 
@@ -67,13 +68,16 @@ const pipelinePrevParams = z.object({
   metadata: metadataSchema,
 });
 
-const pipelineRequestConfirmationParams = z.object({
+const pipelineRequestInputParams = z.object({
   summary: nonEmptyText.describe("Current progress or proposal summary"),
-  question: nonEmptyText.describe("Specific question or decision needed from a human"),
-  options: z.array(nonEmptyText).optional().describe("Optional suggested choices for the human"),
-  content: z.string().optional().describe("Optional full Markdown deliverable so far"),
+  question: nonEmptyText.describe("Specific question or input needed from a human"),
+  fields: pipelineInputFieldsSchema
+    .optional()
+    .describe(
+      "Optional structured form fields (select, multi_select, text, textarea, number with min/max, boolean) rendered to the human; defaults to a single free-text reply field",
+    ),
+  content: z.string().optional().describe("Optional full Markdown context or deliverable so far"),
   artifacts: z.array(nonEmptyText).optional().describe("Optional list of file paths"),
-  data: z.record(z.string(), z.unknown()).optional().describe("Optional structured data"),
   metadata: metadataSchema,
 });
 
@@ -147,20 +151,19 @@ export const pipelinePrevTool = defineTool({
     }),
 });
 
-export const pipelineRequestConfirmationTool = defineTool({
-  name: "pipeline_request_confirmation",
+export const pipelineRequestInputTool = defineTool({
+  name: "pipeline_request_input",
   description:
-    "Pause this agent node in waiting_confirmation and ask a human to review, answer a question, or approve before proceeding.",
-  input: pipelineRequestConfirmationParams,
+    "Pause this agent node to request structured input or clarification from a human (rendered as a dynamic form in Studio). Their submitted JSON values are sent back as a user message so you can continue and finish the node.",
+  input: pipelineRequestInputParams,
   when: runsPipelineNode,
   run: (input, ctx) =>
-    pipelineOwner(ctx).decide("pipeline_request_confirmation", {
+    pipelineOwner(ctx).decide("pipeline_request_input", {
       summary: input.summary,
       question: input.question,
-      options: input.options,
+      fields: input.fields,
       content: input.content,
       artifacts: input.artifacts,
-      data: input.data,
       metadata: input.metadata,
     }),
 });
@@ -244,7 +247,7 @@ export const pipelineGetHistoryDetailTool = defineTool({
 export const pipelineNodeTools = [
   pipelineNextTool,
   pipelinePrevTool,
-  pipelineRequestConfirmationTool,
+  pipelineRequestInputTool,
   pipelineFailTool,
   pipelineFinishTool,
   pipelineGetContextTool,

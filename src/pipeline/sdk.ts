@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { PipelineValidationError } from "./errors.ts";
+import {
+  buildFieldsFromMap,
+  resolveInputFields,
+  type FieldBuilderMap,
+  type PipelineInputField,
+} from "./input-fields.ts";
 import type {
   CleanupContext,
   InferNodeData,
@@ -64,6 +70,7 @@ export interface CodeNodeSpec extends CommonNodeSpec {
 export interface HumanNodeSpec extends CommonNodeSpec {
   readonly executor: "human";
   readonly input?: PipelineInputSchema | undefined;
+  readonly fields?: readonly PipelineInputField[] | undefined;
 }
 
 export type PipelineNodeSpec = AgentNodeSpec | CodeNodeSpec | HumanNodeSpec;
@@ -229,16 +236,24 @@ function createHumanNode<TInput extends PipelineInputSchema | undefined = undefi
   readonly name: string;
   readonly description?: string | undefined;
   readonly input?: TInput;
+  readonly fields?: FieldBuilderMap | readonly PipelineInputField[] | undefined;
   readonly allowPrev?: boolean | undefined;
   readonly prevTargets?: readonly string[] | undefined;
   readonly maxLoops?: number | undefined;
 }): HumanNodeSpec {
+  const fields =
+    config.fields === undefined
+      ? undefined
+      : Array.isArray(config.fields)
+        ? resolveInputFields(config.fields)
+        : buildFieldsFromMap(config.fields as FieldBuilderMap);
   return {
     executor: "human",
     id: config.id,
     name: config.name,
     ...(config.description !== undefined ? { description: config.description } : {}),
     ...(config.input !== undefined ? { input: config.input } : {}),
+    ...(fields !== undefined ? { fields } : {}),
     ...(config.allowPrev !== undefined ? { allowPrev: config.allowPrev } : {}),
     ...(config.prevTargets !== undefined ? { prevTargets: config.prevTargets } : {}),
     ...(config.maxLoops !== undefined ? { maxLoops: config.maxLoops } : {}),

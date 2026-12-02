@@ -2,6 +2,20 @@ export { z } from "zod";
 export * from "./types.ts";
 export * from "./errors.ts";
 export {
+  DEFAULT_REPLY_FIELDS,
+  buildFieldsFromMap,
+  field,
+  formatHumanResponseMessage,
+  pipelineInputFieldSchema,
+  pipelineInputFieldsSchema,
+  resolveInputFields,
+  validateFieldValues,
+  type FieldBuilder,
+  type FieldBuilderMap,
+  type InferFieldValues,
+  type PipelineInputField,
+} from "./input-fields.ts";
+export {
   defineCleanup,
   defineHandler,
   definePipeline,

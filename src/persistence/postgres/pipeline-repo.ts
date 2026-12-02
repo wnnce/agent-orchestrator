@@ -623,6 +623,7 @@ async function insertNodeRun(db: DrizzleExecutor, nodeRun: NewPipelineNodeRun): 
     agentTurnId: nodeRun.agentTurnId ?? null,
     reminderSent: nodeRun.reminderSent,
     pendingDecision: nodeRun.pendingDecision ?? null,
+    humanWait: nodeRun.humanWait ?? null,
     startedAt: nodeRun.startedAt ? new Date(nodeRun.startedAt) : null,
     finishedAt: nodeRun.finishedAt ? new Date(nodeRun.finishedAt) : null,
     durationMs: nodeRun.durationMs ?? null,
@@ -657,6 +658,11 @@ async function updateNodeRun(
         ? { pendingDecision: null }
         : patch.pendingDecision !== undefined
           ? { pendingDecision: patch.pendingDecision }
+          : {}),
+      ...(patch.clearHumanWait
+        ? { humanWait: null }
+        : patch.humanWait !== undefined
+          ? { humanWait: patch.humanWait }
           : {}),
       ...(patch.startedAt !== undefined ? { startedAt: new Date(patch.startedAt) } : {}),
       ...(patch.finishedAt !== undefined ? { finishedAt: new Date(patch.finishedAt) } : {}),
@@ -734,6 +740,7 @@ function toNodeRun(row: PipelineNodeRunRow): PipelineNodeRunRecord {
     ...(row.agentTurnId !== null ? { agentTurnId: row.agentTurnId } : {}),
     reminderSent: row.reminderSent,
     ...(row.pendingDecision !== null ? { pendingDecision: row.pendingDecision } : {}),
+    ...(row.humanWait !== null ? { humanWait: row.humanWait } : {}),
     ...(row.startedAt !== null ? { startedAt: row.startedAt.toISOString() } : {}),
     ...(row.finishedAt !== null ? { finishedAt: row.finishedAt.toISOString() } : {}),
     ...(row.durationMs !== null ? { durationMs: row.durationMs } : {}),

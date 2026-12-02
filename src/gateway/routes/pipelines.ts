@@ -13,6 +13,7 @@ import {
   listProjectPipelinesRoute,
   pipelineEventsStreamRoute,
   rejectPipelineRunRoute,
+  respondPipelineRunRoute,
   retryPipelineCleanupsRoute,
   retryPipelineRunRoute,
   signalPipelineRunRoute,
@@ -123,6 +124,13 @@ export function createPipelinesRouter(deps: PipelinesRouteDeps): OpenAPIHono {
     const { runId } = c.req.valid("param");
     const runtime = await deps.projects.runtimeForPipelineRun(runId);
     const run = await runtime.pipelines.approveRun(runId, c.req.valid("json"));
+    return c.json({ run }, 200);
+  });
+
+  router.openapi(respondPipelineRunRoute, async (c) => {
+    const { runId } = c.req.valid("param");
+    const runtime = await deps.projects.runtimeForPipelineRun(runId);
+    const run = await runtime.pipelines.respondToRun(runId, c.req.valid("json"));
     return c.json({ run }, 200);
   });
 

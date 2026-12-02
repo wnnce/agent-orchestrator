@@ -3,9 +3,18 @@ import type { PipelineOrigin } from "../domain/origin.ts";
 import type { Logger } from "../observability/logger.ts";
 import type { PipelineStore } from "../persistence/types.ts";
 import { buildGlobalContext, getHistoryDetail, listHistory, nodePromptScopes } from "./context.ts";
+import {
+  buildFieldsFromMap,
+  resolveInputFields,
+  validateFieldValues,
+  type FieldBuilderMap,
+  type PipelineInputField,
+} from "./input-fields.ts";
 import { PipelineNodeLogBuffer } from "./log-buffer.ts";
 import { validateCleanupData } from "./sdk.ts";
 import type {
+  NodeContext,
+  PipelineAskStateEntry,
   PipelineCleanupSpec,
   PipelineNodeConfig,
   PipelineNodeRunRecord,
@@ -15,7 +24,6 @@ import type {
   PipelineStepCacheEntry,
   PipelineStepState,
   PipelineTsResult,
-  NodeContext,
   PipelineWaitStateEntry,
   PipelineWaitUntilOptions,
 } from "./types.ts";
@@ -27,6 +35,14 @@ export type TsNodeOutcome =
       readonly kind: "suspend";
       readonly intervalMs: number;
       readonly summary?: string | undefined;
+      readonly stepState: PipelineStepState;
+    }
+  | {
+      readonly kind: "ask";
+      readonly askKey: string;
+      readonly summary: string;
+      readonly question: string;
+      readonly fields: readonly PipelineInputField[];
       readonly stepState: PipelineStepState;
     }
   | { readonly kind: "failed"; readonly reason: string }
@@ -55,6 +71,18 @@ class SuspendSignal extends Error {
   ) {
     super("pipeline ts node suspended");
     this.name = "SuspendSignal";
+  }
+}
+
+class AskSignal extends Error {
+  constructor(
+    readonly askKey: string,
+    readonly summary: string,
+    readonly question: string,
+    readonly fields: readonly PipelineInputField[],
+  ) {
+    super("pipeline ts node awaiting human input");
+    this.name = "AskSignal";
   }
 }
 
@@ -105,8 +133,9 @@ export async function runTsNode(execution: TsNodeExecution): Promise<TsNodeOutco
 
   const steps: Record<string, PipelineStepCacheEntry> = { ...nodeRun.stepState.steps };
   const waits: Record<string, PipelineWaitStateEntry> = { ...nodeRun.stepState.waits };
+  const asks: Record<string, PipelineAskStateEntry> = { ...nodeRun.stepState.asks };
   const saveStepState = () =>
-    store.updateNodeRunProgress(nodeRun.nodeRunId, { stepState: { steps, waits } });
+    store.updateNodeRunProgress(nodeRun.nodeRunId, { stepState: { steps, waits, asks } });
   const throwIfAborted = () => {
     if (controller.signal.aborted) throw new Error("pipeline node aborted");
   };
@@ -185,6 +214,38 @@ export async function runTsNode(execution: TsNodeExecution): Promise<TsNodeOutco
       return result;
     },
 
+    ask: (async (
+      key: string,
+      spec: {
+        readonly summary?: string | undefined;
+        readonly question: string;
+        readonly fields?: FieldBuilderMap | readonly PipelineInputField[] | undefined;
+      },
+    ): Promise<Record<string, unknown>> => {
+      throwIfAborted();
+      const askKey = key.trim();
+      if (!askKey) throw new Error("ctx.ask: key must be a non-empty string");
+      const question = spec.question.trim();
+      if (!question) throw new Error(`ctx.ask("${askKey}"): question must be a non-empty string`);
+      const fields =
+        spec.fields === undefined
+          ? resolveInputFields(undefined)
+          : Array.isArray(spec.fields)
+            ? resolveInputFields(spec.fields)
+            : buildFieldsFromMap(spec.fields as FieldBuilderMap);
+
+      const existing = asks[askKey];
+      if (existing?.status === "answered" && existing.values !== undefined) {
+        return validateFieldValues(fields, existing.values);
+      }
+
+      const startedAt = existing?.startedAt ?? new Date().toISOString();
+      asks[askKey] = { status: "waiting", startedAt };
+      await saveStepState();
+      const summary = spec.summary?.trim() || question;
+      throw new AskSignal(askKey, summary, question, fields);
+    }) as NodeContext["ask"],
+
     defer: async (cleanup, cleanupData, options) => {
       throwIfAborted();
       const name = Object.entries(execution.cleanups).find(([, spec]) => spec === cleanup)?.[0];
@@ -224,15 +285,28 @@ export async function runTsNode(execution: TsNodeExecution): Promise<TsNodeOutco
     }
     outcome = { kind: "result", result: validateTsResult(node.id, await handler(ctx)) };
   } catch (error) {
-    outcome =
-      error instanceof SuspendSignal
-        ? {
-            kind: "suspend",
-            intervalMs: error.intervalMs,
-            ...(error.summary !== undefined ? { summary: error.summary } : {}),
-            stepState: { steps, waits },
-          }
-        : { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
+    if (error instanceof SuspendSignal) {
+      outcome = {
+        kind: "suspend",
+        intervalMs: error.intervalMs,
+        ...(error.summary !== undefined ? { summary: error.summary } : {}),
+        stepState: { steps, waits, asks },
+      };
+    } else if (error instanceof AskSignal) {
+      outcome = {
+        kind: "ask",
+        askKey: error.askKey,
+        summary: error.summary,
+        question: error.question,
+        fields: error.fields,
+        stepState: { steps, waits, asks },
+      };
+    } else {
+      outcome = {
+        kind: "failed",
+        reason: error instanceof Error ? error.message : String(error),
+      };
+    }
   } finally {
     if (timer) clearTimeout(timer);
     execution.signal.removeEventListener("abort", forwardAbort);
@@ -261,7 +335,6 @@ function validateTsResult(nodeId: string, result: unknown): PipelineTsResult {
   const required: Record<string, readonly string[]> = {
     next: ["summary", "content"],
     prev: ["reason", "feedback"],
-    request_confirmation: ["summary", "question"],
     fail: ["reason"],
     finish: ["summary"],
   };

@@ -17,6 +17,7 @@ import {
   definePipeline,
   defineHandler,
   defineCleanup,
+  field,
   node,
   z,
 } from "../../../src/pipeline/index.ts";
@@ -27,8 +28,9 @@ import {
 | `definePipeline(config)`         | Declares a pipeline blueprint (`id`, `name`, `description`, `enabled`, `nodes`). Other fields are rejected. Pipelines send no notifications themselves; react to their runs with a [listener](listeners.md). |
 | `defineHandler({ input?, run })` | Declares a reusable, strongly-typed external handler for `node.code`.                                                                                                                                        |
 | `node.agent(config)`             | AI Agent stage backed by a dedicated session and prompt template.                                                                                                                                            |
-| `node.code(config)`              | Deterministic TypeScript stage supporting durable `ctx.step` and zero-token `ctx.waitUntil`.                                                                                                                 |
-| `node.human(config)`             | Human review/approval gate (`waiting_confirmation`).                                                                                                                                                         |
+| `node.code(config)`              | Deterministic TypeScript stage supporting durable `ctx.step`, zero-token `ctx.waitUntil`, and structured `ctx.ask`.                                                                                          |
+| `node.human(config)`             | Human review/approval gate (`waiting_confirmation` / `gate_approval`), with optional structured `fields`.                                                                                                    |
+| `field.*`                        | Typed field builders (`text`, `textarea`, `number`, `boolean`, `select`, `multiSelect`) for `ctx.ask` and `node.human({ fields })`.                                                                          |
 | `defineCleanup(spec)`            | Declares a cleanup a run executes once its flow ends; code nodes register it with `ctx.defer` (see §11).                                                                                                     |
 
 ## 2. Node Data Contract (`data`) vs Free-Form `metadata`
@@ -40,7 +42,7 @@ Pipelines enforce an explicit, zero-workaround separation between **typed stage 
   - If a node does **not** declare `input`, its runtime `data` is unconditionally `{}` (and TypeScript infers `ctx.data` as `Readonly<Record<string, never>>`).
   - If a node **does** declare `input`, the engine validates incoming `data` with Zod before entering the node (applying any `.default(...)` values) and rejects malformed payloads with field-level errors.
 - **`metadata` is always free-form**:
-  - Any `startRun`, `pipeline_next`, `pipeline_prev`, `pipeline_request_confirmation`, `pipeline_fail`, `pipeline_finish`, `approveRun`, `rejectRun`, or `node.code` return value can attach arbitrary JSON in `metadata?: Record<string, unknown>`.
+  - Any `startRun`, `pipeline_next`, `pipeline_prev`, `pipeline_request_input`, `pipeline_fail`, `pipeline_finish`, `approveRun`, `rejectRun`, or `node.code` return value can attach arbitrary JSON in `metadata?: Record<string, unknown>`.
   - `metadata` is never restricted by node schemas and merges run-level metadata with upstream handoff metadata (`{ ...run.metadata, ...upstream.metadata }`).
 
 ## 3. Native Dynamic `pipeline_next` Tool Schema
@@ -158,13 +160,39 @@ node.code({
 | `ctx.data`, `ctx.metadata`, `ctx.rework`                                             | The node's typed input, free-form metadata, and the rejection that caused this attempt                                |
 | `ctx.run` (`id`, `pipelineId`, `branchName`), `ctx.node` (`id`, `runId`, `attempt`)  | Where the handler runs                                                                                                |
 | `ctx.workspace`                                                                      | The run's Git worktree                                                                                                |
-| `ctx.step(key, fn)`, `ctx.waitUntil(key, options, check)`                            | Durable steps and zero-token waits                                                                                    |
+| `ctx.step(key, fn)`, `ctx.waitUntil(key, options, check)`, `ctx.ask(key, spec)`      | Durable steps, zero-token waits, and structured human input requests (§5.1)                                           |
 | `ctx.defer(cleanup, data, { key? })`, `ctx.undefer(key)`                             | Register or withdraw a cleanup that runs once the run ends (§11)                                                      |
 | `ctx.history.context()`, `ctx.history.list(filter)`, `ctx.history.get(query)`        | Read the run's overview and recorded actions                                                                          |
 | `ctx.project` (`id`, `dir`, `env`, `vars`), `ctx.logger`, `ctx.signal`               | Project configuration, a logger whose lines are kept with the node run, cancellation                                  |
 | `ctx.notify`, `ctx.artifacts.create`, `ctx.mcp.call` / `ctx.mcp.list`                | Notifications, artifacts and MCP tools, attributed to this node run                                                   |
 | `ctx.sessions.start`, `ctx.pipelines.start` / `find` / `get` / `listRuns` / `signal` | Start agent sessions and other pipeline runs (created by `pipeline:<runId>`), and read the project's runs             |
 | `ctx.render(template, extra?)`                                                       | Render a template with the same variables as agent prompts (`project`, `vars`, `now`, `data`, `metadata`, `pipeline`) |
+
+### 5.1 Structured Human Input (`ctx.ask` & `pipeline_request_input`)
+
+When a node pauses in `waiting_confirmation`, `nodeRun.humanWait` records one of three explicit wait kinds:
+
+- **`gate_approval`** (`gate: "manual"` on `pipeline_next`, or `node.human`): human can **Approve** (`POST /pipeline-runs/:runId/approve`) or **Reject**.
+- **`needs_input`** (Agent `pipeline_request_input`, TS `ctx.ask`, interrupted turn, or fallback): human submits the declared form via **`POST /pipeline-runs/:runId/respond`** (`approve` returns `409 Conflict`).
+  - For an **Agent node**, the validated JSON payload is sent back as a user message so the agent resumes and calls `pipeline_next({ data })`, `pipeline_prev`, or `pipeline_finish`.
+  - For a **TS node**, `await ctx.ask(key, spec)` suspends the handler, persists the answer in `stepState.asks[key]`, and replays the handler returning the typed values object directly:
+
+```ts
+const { title, priority, target } = await ctx.ask("release-info", {
+  question: "Provide release title, priority, and target environment",
+  fields: {
+    title: field.text("Release Title", { placeholder: "v1.2.0" }),
+    priority: field.number("Priority", { min: 1, max: 5, integer: true, defaultValue: 3 }),
+    target: field.select("Environment", ["staging", "production"]),
+  },
+});
+```
+
+Supported field primitives (shared by `field.*` and Agent `pipeline_request_input`): `select` (optional `allowOther`), `multi_select`, `text`, `textarea`, `number` (optional `min`, `max`, `integer`), and `boolean`.
+
+- **`loop_breaker`** (`system_loop_breaker` when `maxLoops` is reached): human can **Reject** to override the limit and route back (editing feedback), or on Agent nodes **Respond** with guidance so the agent re-evaluates (`approve` returns `409 Conflict`).
+
+`node.human` also accepts optional `fields` (using `field.*` or raw `PipelineInputField[]`); when declared, the Approve dialog renders them and merges validated values into downstream `data`.
 
 ## 6. Rework (`pipeline_prev` / `rejectRun`) Data Inheritance
 
@@ -254,13 +282,13 @@ Four built-in tools are offered to conversation and task sessions (and intention
 
 A node has five exits:
 
-| Action                 | Meaning                                                              |
-| ---------------------- | -------------------------------------------------------------------- |
-| `next`                 | Hand over to the next node; on the last node it completes the run    |
-| `prev`                 | Send the work back upstream for rework                               |
-| `request_confirmation` | Pause and ask a person                                               |
-| `fail`                 | Stop on an error; a person can retry the node                        |
-| `finish`               | End the whole run here: it has reached its conclusion, nothing to do |
+| Action          | Meaning                                                                             |
+| --------------- | ----------------------------------------------------------------------------------- |
+| `next`          | Hand over to the next node; on the last node it completes the run                   |
+| `prev`          | Send the work back upstream for rework                                              |
+| `request_input` | (Agent tool `pipeline_request_input`) Pause and request structured input from human |
+| `fail`          | Stop on an error; a person can retry the node                                       |
+| `finish`        | End the whole run here: it has reached its conclusion, nothing to do                |
 
 `finish` skips the remaining nodes and ignores a manual gate (there is nothing downstream for it to protect):
 

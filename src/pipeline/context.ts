@@ -313,7 +313,7 @@ function completionSection(
           "- `pipeline_finish({ summary, reason, content?, metadata? })` to end the whole run now, when it has reached its conclusion here and there is no point in going on.",
         ]
       : []),
-    "- `pipeline_request_confirmation({ summary, question, options?, content?, metadata? })` to pause and ask a human.",
+    "- `pipeline_request_input({ summary, question, fields?, content?, metadata? })` to pause and ask a human for structured input (rendered as a form in Studio; submitted values return to you as a JSON user message).",
     "- `pipeline_fail({ reason, summary?, metadata? })` if blocked by an unrecoverable error.",
   ].join("\n");
 }
@@ -324,7 +324,7 @@ export function missingActionReminder(node: PipelineNodeSnapshot): string {
     "pipeline_next",
     ...(node.allowPrev ? ["pipeline_prev"] : []),
     ...(node.allowFinish ? ["pipeline_finish"] : []),
-    "pipeline_request_confirmation",
+    "pipeline_request_input",
     "pipeline_fail",
   ].map((name) => `\`${name}\``);
   return [

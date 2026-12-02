@@ -658,7 +658,7 @@ export default definePipeline({
       gate: "auto",
       allowPrev: true,
       prevTargets: ["implement"],
-      maxLoops: 1,
+      maxLoops: 2,
     }),
     node.human({ id: "release_gate", name: "Release Gate", allowPrev: true, prevTargets: ["implement"] }),
     node.code({ id: "ci", name: "CI Check", handler: ciHandler }),
@@ -745,6 +745,16 @@ export default definePipeline({
       });
     });
 
+    // Turn 7 (review attempt #2 resumed by human guidance after loop breaker): advances to release_gate
+    env.runtime.enqueueTurnHandler(async ({ input, callAction }) => {
+      expect(input).toContain("Loop Breaker");
+      expect(input).toContain("Minor nitpicks are fine");
+      await callAction("pipeline_next", {
+        summary: "Review approved after human guidance",
+        content: "Advancing to release gate",
+      });
+    });
+
     try {
       const started = await env.projectRuntime.pipelines.startRun({
         pipelineId: "delivery",
@@ -815,8 +825,12 @@ export default definePipeline({
         expect(wsPath).toBe(atDesign.workspacePath!);
       }
 
-      // 4. Human overrides circuit breaker by approving review -> lands on human release_gate
-      await env.projectRuntime.pipelines.approveRun(runId);
+      // 4. Loop breaker forbids approveRun; human guides review agent via respondToRun -> lands on release_gate
+      await expect(env.projectRuntime.pipelines.approveRun(runId)).rejects.toThrow("loop_breaker");
+      await env.projectRuntime.pipelines.respondToRun(runId, {
+        values: { reply: "Minor nitpicks are fine, please advance." },
+        actorId: "reviewer",
+      });
       const atHumanGate = await waitFor(async () => {
         const r = await env.store.pipelines.getRun(runId);
         return r?.currentNodeId === "release_gate" && r.status === "waiting_confirmation"
@@ -1875,6 +1889,174 @@ export default definePipeline({
       await env.projectRuntime.stop();
     }
   });
+
+  it("supports Agent pipeline_request_input -> respondToRun -> pipeline_next({ data }) and TS ctx.ask durable replay", async () => {
+    const stepFile = path.join(await makeTempDir("ao-ask-state-"), "state.json");
+    await writeFile(stepFile, JSON.stringify({ stepCount: 0 }), "utf8");
+
+    const tsHandlerCode = `
+import { readFile, writeFile } from "node:fs/promises";
+import { defineHandler, field, z } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+
+export const releaseHandler = defineHandler({
+  input: z.object({
+    targetEnv: z.enum(["staging", "prod"]),
+    replicas: z.number().int().min(1).max(10),
+  }),
+  async run(ctx) {
+    const prep = await ctx.step("prep", async () => {
+      const raw = JSON.parse(await readFile(${JSON.stringify(stepFile)}, "utf8"));
+      raw.stepCount += 1;
+      await writeFile(${JSON.stringify(stepFile)}, JSON.stringify(raw), "utf8");
+      return { env: ctx.data.targetEnv, replicas: ctx.data.replicas };
+    });
+
+    const first = await ctx.ask("release_note", {
+      summary: "Need release metadata",
+      question: "Enter release title and retry budget",
+      fields: {
+        title: field.text("Release Title"),
+        retries: field.number("Retries", { min: 0, max: 5, integer: true, defaultValue: 2 }),
+      },
+    });
+
+    const second = await ctx.ask("confirm_notify", {
+      question: "Select notification channels",
+      fields: {
+        channels: field.multiSelect("Channels", ["slack", "email"]),
+        dryRun: field.boolean("Dry Run", { defaultValue: false }),
+      },
+    });
+
+    return {
+      action: "next",
+      summary: \`Deployed \${first.title} to \${prep.env} x\${prep.replicas} (retries=\${first.retries})\`,
+      content: JSON.stringify({ prep, first, second }),
+      metadata: { prep, first, second },
+    };
+  },
+});
+`;
+
+    const pipelineCode = `
+import { definePipeline, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+import { releaseHandler } from "./handlers/ci.ts";
+
+export default definePipeline({
+  id: "ask-flow",
+  name: "Ask Flow",
+  nodes: [
+    node.agent({ id: "triage", name: "Triage", prompt: "Ask user before advancing." }),
+    node.code({ id: "release", name: "Release", handler: releaseHandler }),
+  ],
+});
+`;
+
+    const env = await createTestProjectRuntime({ pipelineCode, tsHandlerCode });
+
+    // Turn 1 (triage): agent calls pipeline_request_input with structured fields
+    env.runtime.enqueueTurnHandler(async ({ callAction }) => {
+      const res = await callAction("pipeline_request_input", {
+        summary: "Need target environment and replica count",
+        question: "Where should we deploy and with how many replicas?",
+        fields: [
+          { name: "targetEnv", label: "Target Env", type: "select", options: ["staging", "prod"] },
+          { name: "replicas", label: "Replicas", type: "number", min: 1, max: 10, integer: true },
+        ],
+      });
+      expect(res.ok).toBe(true);
+    });
+
+    // Turn 2 (triage resumed via respondToRun): agent reads JSON response and calls pipeline_next({ data })
+    env.runtime.enqueueTurnHandler(async ({ input, callAction }) => {
+      expect(input).toContain("[Human Response]");
+      expect(input).toContain('"targetEnv": "prod"');
+      expect(input).toContain('"replicas": 4');
+      const res = await callAction("pipeline_next", {
+        summary: "Ready to deploy to prod x4",
+        content: "User confirmed prod deployment with 4 replicas.",
+        data: { targetEnv: "prod", replicas: 4 },
+      });
+      expect(res.ok).toBe(true);
+    });
+
+    try {
+      const { run } = await env.projectRuntime.pipelines.startRun({
+        pipelineId: "ask-flow",
+        title: "Deploy v3",
+      });
+      const runId = run.runId;
+
+      // 1. Agent pauses in needs_input
+      await waitFor(async () => {
+        const detail = await env.projectRuntime.pipelines.getRunDetail(runId);
+        const nr = detail.nodeRuns.find((n) => n.nodeRunId === detail.run.activeNodeRunId);
+        return detail.run.status === "waiting_confirmation" && nr?.humanWait?.kind === "needs_input"
+          ? nr
+          : undefined;
+      });
+
+      // Approve MUST fail on needs_input (prevents missing downstream input crash!)
+      await expect(env.projectRuntime.pipelines.approveRun(runId)).rejects.toThrow("needs_input");
+
+      // Out-of-range number MUST fail validation
+      await expect(
+        env.projectRuntime.pipelines.respondToRun(runId, {
+          values: { targetEnv: "prod", replicas: 99 },
+        }),
+      ).rejects.toThrow("<= 10");
+
+      // Valid response resumes Agent -> Agent calls pipeline_next({ data }) -> TS node runs first ctx.ask
+      await env.projectRuntime.pipelines.respondToRun(runId, {
+        values: { targetEnv: "prod", replicas: 4 },
+        actorId: "alice",
+      });
+
+      // 2. TS node suspends at first ctx.ask ("release_note")
+      await waitFor(async () => {
+        const detail = await env.projectRuntime.pipelines.getRunDetail(runId);
+        const nr = detail.nodeRuns.find((n) => n.nodeRunId === detail.run.activeNodeRunId);
+        return nr?.nodeId === "release" &&
+          nr.humanWait?.kind === "needs_input" &&
+          nr.humanWait.askKey === "release_note"
+          ? nr
+          : undefined;
+      });
+
+      await env.projectRuntime.pipelines.respondToRun(runId, {
+        values: { title: "v3.0.0" },
+        actorId: "alice",
+      });
+
+      // 3. TS node replays (prep step cached!), reaches second ctx.ask ("confirm_notify")
+      const secondAsk = await waitFor(async () => {
+        const detail = await env.projectRuntime.pipelines.getRunDetail(runId);
+        const nr = detail.nodeRuns.find((n) => n.nodeRunId === detail.run.activeNodeRunId);
+        return nr?.nodeId === "release" &&
+          nr.humanWait?.kind === "needs_input" &&
+          nr.humanWait.askKey === "confirm_notify"
+          ? nr
+          : undefined;
+      });
+      expect(secondAsk.stepState.asks?.release_note?.status).toBe("answered");
+
+      await env.projectRuntime.pipelines.respondToRun(runId, {
+        values: { channels: ["slack", "email"], dryRun: false },
+        actorId: "bob",
+      });
+
+      // 4. Pipeline completes; durable ctx.step("prep") executed exactly once across both asks!
+      const completed = await waitFor(async () => {
+        const r = await env.store.pipelines.getRun(runId);
+        return r?.status === "completed" ? r : undefined;
+      });
+      expect(completed.outcome?.summary).toBe("Deployed v3.0.0 to prod x4 (retries=2)");
+      const stateJson = JSON.parse(await Bun.file(stepFile).text()) as { stepCount: number };
+      expect(stateJson.stepCount).toBe(1);
+    } finally {
+      await env.projectRuntime.stop();
+    }
+  });
 });
 
 describe("Gateway /api/v1 Pipeline REST & SSE Endpoints", () => {
@@ -2105,6 +2287,174 @@ export default definePipeline({
       );
       const paged = (await pagedRes.json()) as { actions: Array<{ sequence: number }> };
       expect(paged.actions.map((a) => a.sequence)).toEqual([3, 4, 5]);
+    } finally {
+      await projectManager.stop();
+    }
+  });
+
+  it("handles POST /api/v1/pipeline-runs/:runId/respond for TS ctx.ask and enforces 400/409 guards", async () => {
+    const rootDir = await makeTempDir("ao-pipe-respond-api-");
+    const repoDir = await createTempGitRepo(rootDir);
+    const projectDir = path.join(rootDir, "project");
+    await mkdir(path.join(projectDir, "pipelines"), { recursive: true });
+    await writeFile(
+      path.join(projectDir, "pipelines", "interactive.ts"),
+      `import { definePipeline, field, node } from ${JSON.stringify(PIPELINE_SDK_PATH)};
+export default definePipeline({
+  id: "interactive",
+  name: "Interactive",
+  nodes: [
+    node.code({
+      id: "collect",
+      name: "Collect",
+      async run(ctx) {
+        const { title, score } = await ctx.ask("info", {
+          question: "Provide title and score",
+          fields: {
+            title: field.text("Title"),
+            score: field.number("Score", { min: 1, max: 100, integer: true }),
+          },
+        });
+        return { action: "next", summary: \`\${title}:\${score}\`, content: "ok" };
+      },
+    }),
+    node.human({
+      id: "approve",
+      name: "Approve",
+      fields: {
+        env: field.select("Env", ["staging", "prod"]),
+      },
+    }),
+  ],
+});
+`,
+      "utf8",
+    );
+
+    const project: ProjectConfig = {
+      id: "api-resp",
+      displayName: "API Respond",
+      description: "API Respond",
+      routing: {
+        projectId: "api-resp",
+        displayName: "API Respond",
+        summary: "API Respond",
+        keywords: [],
+      },
+      projectDir,
+      repository: { url: repoDir, baseBranch: "main" },
+      runtime: { type: "fake" },
+    };
+    const config: AppConfig = {
+      port: 7070,
+      host: "127.0.0.1",
+      dataDir: path.join(rootDir, "data"),
+      artifactDir: path.join(rootDir, "artifacts"),
+      projectConfigPath: projectDir,
+      allowUnauthenticated: true,
+      routerModel: "gpt-4o",
+      routerBaseUrl: "http://localhost:8317/v1",
+      logLevel: "error",
+      feishu: { enabled: false },
+    };
+
+    const store = new MemoryStore();
+    const logger = new Logger({ level: "error" });
+    const projectManager = new ProjectManager([project], store, config, logger);
+    await projectManager.start();
+    const gateway = createGateway(config, store, projectManager, logger);
+
+    try {
+      const startRes = await gateway.handle(
+        new Request("http://localhost/api/v1/projects/api-resp/pipelines/interactive/runs", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: "Interactive Run" }),
+        }),
+      );
+      expect(startRes.status).toBe(201);
+      const { run } = (await startRes.json()) as { run: { runId: string } };
+      const runId = run.runId;
+
+      await waitFor(async () => {
+        const r = await store.pipelines.getRun(runId);
+        return r?.status === "waiting_confirmation" && r.currentNodeId === "collect"
+          ? r
+          : undefined;
+      });
+
+      // Approve rejected on needs_input (409)
+      const approveOnAsk = await gateway.handle(
+        new Request(`http://localhost/api/v1/pipeline-runs/${runId}/approve`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({}),
+        }),
+      );
+      expect(approveOnAsk.status).toBe(409);
+
+      // Invalid score rejected with 400
+      const invalidResp = await gateway.handle(
+        new Request(`http://localhost/api/v1/pipeline-runs/${runId}/respond`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ values: { title: "Demo", score: 150 } }),
+        }),
+      );
+      expect(invalidResp.status).toBe(400);
+
+      // Valid respond resumes TS node -> advances to human gate
+      const validResp = await gateway.handle(
+        new Request(`http://localhost/api/v1/pipeline-runs/${runId}/respond`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ values: { title: "Demo", score: 95 }, actorId: "alice" }),
+        }),
+      );
+      expect(validResp.status).toBe(200);
+
+      await waitFor(async () => {
+        const r = await store.pipelines.getRun(runId);
+        return r?.status === "waiting_confirmation" && r.currentNodeId === "approve"
+          ? r
+          : undefined;
+      });
+
+      // Respond rejected on gate_approval (409)
+      const respondOnGate = await gateway.handle(
+        new Request(`http://localhost/api/v1/pipeline-runs/${runId}/respond`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ values: { env: "prod" } }),
+        }),
+      );
+      expect(respondOnGate.status).toBe(409);
+
+      // Missing required human.fields on approve rejected with 400
+      const missingFieldApprove = await gateway.handle(
+        new Request(`http://localhost/api/v1/pipeline-runs/${runId}/approve`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({}),
+        }),
+      );
+      expect(missingFieldApprove.status).toBe(400);
+
+      // Valid approve with declared field completes run
+      const okApprove = await gateway.handle(
+        new Request(`http://localhost/api/v1/pipeline-runs/${runId}/approve`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ data: { env: "prod" }, actorId: "alice" }),
+        }),
+      );
+      expect(okApprove.status).toBe(200);
+
+      const completed = await waitFor(async () => {
+        const r = await store.pipelines.getRun(runId);
+        return r?.status === "completed" ? r : undefined;
+      });
+      expect(completed.outcome?.kind).toBe("completed");
     } finally {
       await projectManager.stop();
     }

@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { ProjectContext } from "../context/types.ts";
 import type { PipelineCleanupOrigin, PipelineOrigin } from "../domain/origin.ts";
 import type { ReasoningEffort, TaskExecutionLogLevel } from "../domain/types.ts";
+import type { FieldBuilderMap, InferFieldValues, PipelineInputField } from "./input-fields.ts";
 
 export type PipelineInputSchema = z.ZodObject<z.ZodRawShape>;
 
@@ -47,10 +48,11 @@ export type PipelineWorkspaceStatus = "none" | "active" | "cleaned";
 export const PIPELINE_ACTION_NAMES = [
   "pipeline_next",
   "pipeline_prev",
-  "pipeline_request_confirmation",
+  "pipeline_request_input",
   "pipeline_fail",
   "pipeline_finish",
   "human_approve",
+  "human_respond",
   "human_reject",
   "human_retry",
   "human_finish",
@@ -60,6 +62,35 @@ export const PIPELINE_ACTION_NAMES = [
   "system_settled",
 ] as const;
 export type PipelineActionName = (typeof PIPELINE_ACTION_NAMES)[number];
+
+export const PIPELINE_HUMAN_WAIT_KINDS = ["gate_approval", "needs_input", "loop_breaker"] as const;
+export type PipelineHumanWaitKind = (typeof PIPELINE_HUMAN_WAIT_KINDS)[number];
+
+/** Why a node is parked in `waiting_confirmation`, and what a human can do next. */
+export type PipelineHumanWait =
+  | {
+      readonly kind: "gate_approval";
+      readonly summary: string;
+      /** Optional form fields declared on a `node.human` checkpoint. */
+      readonly fields?: readonly PipelineInputField[] | undefined;
+    }
+  | {
+      readonly kind: "needs_input";
+      readonly summary: string;
+      readonly question: string;
+      readonly fields: readonly PipelineInputField[];
+      /** Set when suspended by a TS node's `ctx.ask(key, ...)`. */
+      readonly askKey?: string | undefined;
+    }
+  | {
+      readonly kind: "loop_breaker";
+      readonly summary: string;
+      readonly edge: string;
+      readonly loopCount: number;
+      readonly maxLoops: number;
+      readonly targetNodeId: string;
+      readonly originalFeedback?: string | undefined;
+    };
 
 export const PIPELINE_OUTCOME_KINDS = ["completed", "finished", "cancelled"] as const;
 export type PipelineOutcomeKind = (typeof PIPELINE_OUTCOME_KINDS)[number];
@@ -101,6 +132,8 @@ export interface PipelineNodeConfig {
   readonly inputSchema?: PipelineInputSchema | undefined;
   /** Standard JSON Schema representation of `inputSchema` (included in topology snapshots). */
   readonly inputJsonSchema?: Record<string, unknown> | undefined;
+  /** Optional form fields declared on a `node.human` node, validated on approval. */
+  readonly humanFields?: readonly PipelineInputField[] | undefined;
   readonly runtime?: PipelineNodeRuntimeConfig | undefined;
   readonly concurrency: number;
   readonly gate: PipelineNodeGate;
@@ -210,16 +243,25 @@ export interface PipelineStepCacheEntry {
   readonly value?: unknown;
 }
 
+export interface PipelineAskStateEntry {
+  readonly status: "waiting" | "answered";
+  readonly startedAt: string;
+  readonly answeredAt?: string | undefined;
+  readonly actorId?: string | undefined;
+  readonly values?: Record<string, unknown> | undefined;
+}
+
 export interface PipelineStepState {
   readonly steps?: Record<string, PipelineStepCacheEntry> | undefined;
   readonly waits?: Record<string, PipelineWaitStateEntry> | undefined;
+  readonly asks?: Record<string, PipelineAskStateEntry> | undefined;
 }
 
 /** The flow actions a node takes: an agent through its tools, a code node through its result. */
 export type PipelineFlowActionName =
   | "pipeline_next"
   | "pipeline_prev"
-  | "pipeline_request_confirmation"
+  | "pipeline_request_input"
   | "pipeline_fail"
   | "pipeline_finish";
 
@@ -259,6 +301,8 @@ export interface PipelineNodeRunRecord {
   readonly reminderSent: boolean;
   /** The flow action registered during the current turn, applied when the turn finishes. */
   readonly pendingDecision?: PipelineAgentDecision | undefined;
+  /** Structured wait reason while the node is parked in `waiting_confirmation`. */
+  readonly humanWait?: PipelineHumanWait | undefined;
   readonly startedAt?: string | undefined;
   readonly finishedAt?: string | undefined;
   readonly durationMs?: number | undefined;
@@ -272,7 +316,8 @@ export interface PipelineActionContextPayload {
   readonly reason?: string | undefined;
   readonly feedback?: string | undefined;
   readonly question?: string | undefined;
-  readonly options?: readonly string[] | undefined;
+  readonly fields?: readonly PipelineInputField[] | undefined;
+  readonly values?: Record<string, unknown> | undefined;
   readonly targetNodeId?: string | undefined;
   readonly artifacts?: readonly string[] | undefined;
   /** Structured strong-typed handoff data for the target node's declared `input` schema. */
@@ -384,6 +429,7 @@ export type PipelineNodeRunPatch = Partial<
     | "agentTurnId"
     | "reminderSent"
     | "pendingDecision"
+    | "humanWait"
     | "startedAt"
     | "finishedAt"
     | "durationMs"
@@ -391,6 +437,7 @@ export type PipelineNodeRunPatch = Partial<
 > & {
   readonly clearNextPollAt?: boolean | undefined;
   readonly clearPendingDecision?: boolean | undefined;
+  readonly clearHumanWait?: boolean | undefined;
 };
 
 export type NewPipelineNodeRun = Omit<PipelineNodeRunRecord, "id" | "attempt" | "sequence">;
@@ -502,16 +549,6 @@ export type PipelineTsResult =
       readonly metadata?: Record<string, unknown> | undefined;
     }
   | {
-      readonly action: "request_confirmation";
-      readonly summary: string;
-      readonly question: string;
-      readonly options?: readonly string[] | undefined;
-      readonly content?: string | undefined;
-      readonly artifacts?: readonly string[] | undefined;
-      readonly data?: Record<string, unknown> | undefined;
-      readonly metadata?: Record<string, unknown> | undefined;
-    }
-  | {
       readonly action: "fail";
       readonly reason: string;
       readonly summary?: string | undefined;
@@ -565,6 +602,27 @@ export interface NodeContext<TData = Readonly<Record<string, unknown>>> extends 
     options: PipelineWaitUntilOptions,
     check: () => Promise<T | false> | T | false,
   ): Promise<T>;
+
+  /**
+   * Durable human input request: returns cached validated values once answered; otherwise suspends
+   * the node in `waiting_confirmation` (`needs_input`) and renders the declared fields in Studio.
+   */
+  ask<TFields extends FieldBuilderMap>(
+    key: string,
+    spec: {
+      readonly summary?: string | undefined;
+      readonly question: string;
+      readonly fields: TFields;
+    },
+  ): Promise<InferFieldValues<TFields>>;
+  ask(
+    key: string,
+    spec: {
+      readonly summary?: string | undefined;
+      readonly question: string;
+      readonly fields?: readonly PipelineInputField[] | undefined;
+    },
+  ): Promise<Record<string, unknown>>;
 
   /**
    * Registers a cleanup to run once the flow ends (completed, finished or cancelled), last
