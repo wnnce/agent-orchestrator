@@ -1,0 +1,74 @@
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  ::selection {
+    background-color: var(--color-accent-soft);
+  }
+
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Inputs stay at 16px on phones so iOS does not zoom in on focus. */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, var(--text-body));
+  }
+  @media (width >= 64rem) {
+    input,
+    textarea,
+    select {
+      font-size: var(--text-body);
+    }
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--slate-7) transparent;
+  }
+}
+
+/* Skips layout and paint of long lists' rows that are off screen. */
+@utility offscreen-skip {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Actions that appear on hover with a mouse and stay visible on touch screens. */
+@utility hover-reveal {
+  @media (hover: hover) {
+    opacity: 0;
+    :where(.group):hover &,
+    :where(.group):focus-within & {
+      opacity: 1;
+    }
+  }
+}

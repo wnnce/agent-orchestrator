@@ -1,0 +1,57 @@
+/* Syntax highlighting (@speed-highlight/core) and Mermaid diagram overrides. */
+:root {
+  --code-comment: var(--slate-10);
+  --code-keyword: #cf222e;
+  --code-number: #b35900;
+  --code-string: #0a3069;
+  --code-type: #0550ae;
+  --code-function: #8250df;
+}
+.dark {
+  --code-comment: var(--slate-10);
+  --code-keyword: #ff7b72;
+  --code-number: #ffa657;
+  --code-string: #a5d6ff;
+  --code-type: #79c0ff;
+  --code-function: #d2a8ff;
+}
+
+.shj-numbers {
+  display: none;
+}
+.shj-syn-cmnt {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.shj-syn-kwd,
+.shj-syn-err,
+.shj-syn-deleted {
+  color: var(--code-keyword);
+}
+.shj-syn-num,
+.shj-syn-class {
+  color: var(--code-number);
+}
+.shj-syn-str,
+.shj-syn-insert {
+  color: var(--code-string);
+}
+.shj-syn-bool,
+.shj-syn-type,
+.shj-syn-oper,
+.shj-syn-var {
+  color: var(--code-type);
+}
+.shj-syn-func,
+.shj-syn-section {
+  color: var(--code-function);
+}
+
+.mermaid-diagram svg {
+  --_text: var(--color-fg) !important;
+  --_text-sec: var(--color-fg) !important;
+  --_text-muted: var(--color-fg-muted) !important;
+}
+.mermaid-diagram svg text {
+  font-family: var(--font-sans) !important;
+}
