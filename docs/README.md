@@ -22,27 +22,54 @@
 - **按需裁剪章节**：不适用的模板章节直接删掉，不留空段。
 - **避免重复维护**：运行机制写在 `architecture/`，字段契约写在 `references/`，操作步骤写在 `guides/`，彼此用链接关联。
 - **区分现状与规划**：已实现行为、已知限制和后续计划分开说明。
+- **不暴露私有项目信息**：所有对外可见文档中的示例统一使用 `example` 或虚拟占位名（如 `my-app`），禁止引用本地被 `.gitignore` 忽略的私有 `projects/<id>/` 项目名称、仓库地址、业务字段、内部模型或环境信息。
+
+## 入门
+
+| 文档 | 说明 |
+| --- | --- |
+| [系统概览](overview.md) | 项目定位、核心能力、整体架构图与模块导航 |
+| [快速开始](guides/getting-started.md) | 本地运行、Docker 部署、数据库初始化与首次验证 |
+| [运行时与项目配置](references/runtime-setup.md) | Codex / Claude Code / Pi / ACP 原生配置与凭据边界 |
 
 ## 架构与模块逻辑（`architecture/`）
 
-索引与模块规划见 [architecture/README.md](architecture/README.md)。
+完整索引见 [architecture/README.md](architecture/README.md)：
+
+| 文档 | 覆盖源码 | 说明 |
+| --- | --- | --- |
+| [Pipeline](architecture/pipeline.md) | `src/pipeline/` | 纯状态机、三类节点、`humanWait` 人工停靠、收尾清理与重启恢复 |
+| [Session 与 Agent Runtime](architecture/session-and-runtime.md) | `src/session/`, `src/runtime/` | 会话生命周期、单会话队列、实时流回放、运行时适配与延迟唤醒 |
+| [Project、Context、模块加载与工具系统](architecture/project-and-context.md) | `src/project/`, `src/context/`, `src/modules/`, `src/tools/` | `ProjectRuntime`、`Origin` 与 `ProjectContext`、快照热重载与工具审计 |
+| [Tasks、Hooks、EventBus 与 Listeners](architecture/tasks-hooks-listeners.md) | `src/task/`, `src/hooks/`, `src/events/`, `src/listeners/` | 定时任务调度、HTTP Hook、领域事件总线与监听器隔离 |
+| [Workspace 与持久化层](architecture/workspace-and-persistence.md) | `src/workspace/`, `src/persistence/` | Git worktree 隔离、`_global_` 只读空间、双 Store 与 Drizzle 迁移 |
+| [Gateway、应用服务、聊天通道与通知](architecture/gateway-and-channels.md) | `src/gateway/`, `src/app/`, `src/router/`, `src/channels/`, `src/notifications/` | HTTP/OpenAPI、入站编排、项目路由、飞书/企微长连接与 Outbox 通知 |
 
 ## 使用与开发指南（`guides/`）
 
-索引与指南列表见 [guides/README.md](guides/README.md)。
+完整索引见 [guides/README.md](guides/README.md)：
+
+| 文档 | 适用对象 | 说明 |
+| --- | --- | --- |
+| [快速开始](guides/getting-started.md) | 新用户 / 开发者 | 本地运行、Docker 部署与首次验证 |
+| [编写托管项目](guides/authoring-projects.md) | 项目作者 | 从零配置 `projects/<id>/` 与各类扩展（tasks / pipelines / tools / hooks / listeners / skills） |
+| [运维、升级与排障](guides/operations.md) | 运维 | 安全停服升级、数据库迁移、热重载、日志与 OTel 排查 |
 
 ## 参考文档（`references/`）
 
 | 文档 | 说明 |
 | --- | --- |
+| [服务配置与项目配置参考](references/config-and-project-yaml.md) | `config.yaml` 与 `project.yaml` 全字段、环境变量插值与 MCP 配置 |
+| [ProjectContext 与 Agent 工具参考](references/project-context-and-tools.md) | `Origin`、`ProjectContext` 能力、`defineTool` 与 18 个内置工具清单 |
 | [TypeScript Pipeline SDK](references/pipeline-sdk.md) | `definePipeline`、`node.*`、`NodeContext`、人工停靠与表单字段定义 |
+| [Tasks 与 Hooks SDK 参考](references/tasks-and-hooks-sdk.md) | Markdown / TS 定时任务与 HTTP Hook 接口契约 |
 | [Listeners](references/listeners.md) | EventBus 事件、`defineListener` 与内置通知预设 |
-| [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines / tools）热重载 API 与加载规则 |
+| [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines）热重载 API 与加载规则 |
 | [运行时与项目配置](references/runtime-setup.md) | Codex / Claude Code / Pi / ACP 原生配置与项目级覆写边界 |
 
 ## 设计与决策（`designs/`）
 
-- 设计提案索引：[designs/README.md](designs/README.md)
+- 设计提案索引（`01`–`21`）：[designs/README.md](designs/README.md)
 - 架构决策记录（ADR）索引：[designs/adrs/README.md](designs/adrs/README.md)
 
 ## 模板（`templates/`）

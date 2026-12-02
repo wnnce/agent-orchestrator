@@ -259,6 +259,9 @@ contracts, and use `.agents/skills/orchestrator-docs/SKILL.md` with the template
   renaming a document.
 - Write documentation in clear, human-readable Chinese as local files in the repository, not in
   external document services.
+- Never expose information about local gitignored `projects/<id>/` projects (project names, repo
+  URLs, internal pipelines/tasks, or business details) in tracked documentation; use
+  `projects/example` or generic placeholders instead.
 - Leave a new or substantially rewritten design document uncommitted until the user has reviewed it
   and asked for it to be committed.
 

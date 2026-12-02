@@ -1,0 +1,125 @@
+# Gateway、应用服务、聊天通道与通知
+
+| 字段 | 值 |
+| --- | --- |
+| **状态** | `Stable` |
+| **对应源码** | `src/gateway/`, `src/app/`, `src/router/`, `src/channels/`, `src/notifications/` |
+| **最后更新** | `2026-12-02`（`Base Commit: 31dcfdd`） |
+| **相关文档** | [配置参考](../references/config-and-project-yaml.md) · [快速开始](../guides/getting-started.md) |
+
+这一层承接所有外部流量与对外输出：`Gateway` 提供 HTTP / OpenAPI / SSE API 并托管 Web Studio 静态产物，`src/app/` 沉淀多入口共用的用例编排，`ProjectRouter` 负责在未指定项目时为新会话选出归属项目，`src/channels/` 提供飞书和企业微信双向流式对话，而 `src/notifications/` 独立负责任务、流水线和监听器的单向消息通知。
+
+## 1. 职责与边界
+
+- **负责**：
+  - `src/gateway/`：HTTP 接入、OpenAPI 契约（`@hono/zod-openapi`）、Bearer 鉴权、请求日志、HTTP 链路追踪、错误码映射，以及直接从磁盘托管 `web/dist`。
+  - `src/app/`：`SessionService`（建会话路由、标题生成、任务会话只读守卫）与 `InboundService` + `MemoryInbox`（聊天入站去重、队列限流、控制命令 `/cancel` `/close`、回合投递）。
+  - `src/router/`：四级责任链为新会话匹配目标项目。
+  - `src/channels/`：飞书、企业微信长连接双向对话，含流式卡片 / Markdown 节流渲染。
+  - `src/notifications/`：面向 `ctx.notify` 的单向出站通知注册表与 Outbox 异步派发队列。
+- **不负责**：HTTP 路由里不写业务分支和组合逻辑（每条路由只调一个 service / runtime 部件 / store 方法并映射响应）；双向聊天通道与单向通知互不复用，避免把交互状态机混进简单推送里。
+- **依赖方向**：`Gateway` / `Channels` → `App Services` / `ProjectManager` → 各 `ProjectRuntime` 部件。
+
+## 2. 核心概念与状态
+
+| 概念 | 说明 | 存储位置 | 维护方 |
+| --- | --- | --- | --- |
+| `Gateway` | 基于 Hono + `Bun.serve({ idleTimeout: 0 })` 的 HTTP 服务，保持 SSE 长连接不断开 | 进程内 | `src/gateway/server.ts` |
+| `MemoryInbox` | 入站聊天缓冲队列（活跃上限 256、历史记录保留 4096），按会话串行、支持控制命令插队 | 进程内存 | `src/app/inbox.ts` |
+| `inbound_messages` | 跨重启的入站 `messageId` 去重表，靠数据库唯一约束原子占位 | `inbound_messages` 表 | `InboundService` |
+| `RoutingPipeline` | 4 级项目路由链：粘性会话 → 关键词打分 → LLM 决策 → `_global_` 兜底 | 无状态 | `src/router/` |
+| `NotificationOutbox` | 每项目独立的单向通知异步队列（并发 5，即时派发，无重试） | 内存队列 + `notification_deliveries` 表 | `src/notifications/outbox.ts` |
+
+## 3. 运行流程
+
+### 3.1 HTTP 请求管道与鉴权分层
+
+`Gateway` 按以下顺序挂载中间件和路由：
+
+1. **追踪与日志**：`/api/v1/*` 和 `/hooks/*` 经过 `httpTracing()`（解析 W3C `traceparent`，创建 `SERVER` span，响应头返回 `x-trace-id`）；全局路由生成或透传 `x-request-id`。
+2. **免鉴权根路由**：
+   - `GET /healthz`（`{"status":"ok"}`）、`GET /readyz`（`{"status":"ready"}`）
+   - `GET /openapi.json`（OpenAPI 3.1 规范）、`GET /docs`（Scalar 交互式接口文档）
+   - `ALL /hooks/:projectId/:hookId`（各项目 Hook 自行验签）
+3. **`/api/v1` 鉴权分层**：
+   - `GET /api/v1/runtimes` 与 `GET /api/v1/runtimes/{runtimeType}/models` 在鉴权中间件之前注册，便于前端初始化。
+   - 其余 `/api/v1/*` 仅当 `auth.allowUnauthenticated === false` **且** 配置了 `auth.token` 时校验 `Authorization: Bearer <token>`（注意：`allowUnauthenticated` 默认为 `true`）。
+4. **Web Studio 静态托管（`mountWebUi`）**：当 `server.webDir` 下存在 `index.html` 时挂载；跳过 `/api` 与 `/hooks`，直接从磁盘读取静态文件，无扩展名路径回退返回 `index.html` 支持 SPA 前端路由（重新构建 `web/dist` 后无需重启后端）。
+
+### 3.2 新会话项目路由（`ProjectRouter`）
+
+```mermaid
+flowchart LR
+  Q["用户消息（未指定 projectId）"] --> T1{"1. 已有非归档会话？"}
+  T1 -->|"是"| R1["锁定原项目（confidence 1.0）"]
+  T1 -->|"否"| T2{"2. 关键词匹配最高分唯一？"}
+  T2 -->|"是"| R2["命中该项目（0.6~0.95）"]
+  T2 -->|"否 / 平局"| T3{"3. 配置了 router.apiKey？"}
+  T3 -->|"是且置信达标"| R3["LLM 判定目标项目"]
+  T3 -->|"否 / 未达标"| T4["4. 兜底到只读 _global_（0.5）"]
+```
+
+- **Tier 2 关键词匹配**：对项目 `id`、`displayName`、`routing.keywords` 及分词后的描述做大小写不敏感子串计分，必须唯一最高分才命中，平局继续向下走。
+- **Tier 3 LLM 路由**：配置 `router.apiKey` 时调用 Jev System One 接口判定目标项目与是否明确指向具体项目（要求 `confidence >= 0.65` 且 `isSpecificProb >= 0.4`）。
+- **Tier 4 全局兜底**：`SessionService` 默认开启 `enableGlobalFallback: true`，兜底进入只读 `_global_` 工作区。
+
+### 3.3 双向聊天通道（Feishu / WeCom）与入站编排
+
+```mermaid
+sequenceDiagram
+  participant IM as 飞书 / 企业微信（WebSocket）
+  participant Inbox as MemoryInbox
+  participant Inb as InboundService
+  participant Sess as SessionService
+  participant Stream as SessionStream
+
+  IM->>Inbox: accept(envelope)
+  Note over Inbox: 内存去重 + 同会话串行（/cancel /close 插队）
+  Inbox->>Inb: dispatch(envelope)
+  Inb->>Inb: Store.claimInboundMessage(messageId) 原子占位
+  alt /cancel 或 /close
+    Inb->>Sess: interrupt 或 close
+    Inb-->>IM: afterCommand 确认消息
+  else 普通消息
+    Inb->>Sess: 无活跃会话时新建并绑定外部会话 ID
+    Inb->>IM: beforeTurn() 订阅 SessionStream 开始流式卡片
+    Inb->>Sess: submitTurn()（失败时回滚 beforeTurn 并释放去重占位）
+    Stream-->>IM: 节流更新卡片 / 流式 Markdown
+  end
+```
+
+- **飞书（`src/channels/feishu/`）**：通过 `@larksuiteoapi/node-sdk` 的 `WSClient` 建立持久长连接接收 `im.message.receive_v1`（无需公网回调 URL），忽略机器人消息、剥离 `@_user_N` 提及、以 `root_id ?? parent_id` 作为线程 ID；出站由 `FeishuSessionStreamer` 按默认 600ms 节流刷新交互卡片。
+- **企业微信（`src/channels/wecom/`）**：通过 `@wecom/aibot-node-sdk` 建立 WebSocket 长连接，支持群聊（`chatid`）与单聊（`from.userid`），剥离前导 `@Bot`；出站由 `WeComSessionStreamer` 按默认 250ms 节流调用 `replyStream` 流式更新 Markdown。
+- **控制命令优先**：`/cancel [turnId]` 和 `/close` 不受入站队列上限拦截，且直接排在当前正在处理的单条消息之后（`/close` 还会取消该会话队列里尚未开始的积压消息）。
+
+### 3.4 单向出站通知（`src/notifications/`）
+
+- **配置合并**：`config.yaml` 中的全局 `notifications` 与 `project.yaml` 中的项目级 `notifications` 按 `name`（不区分大小写）合并，项目级同名条目覆盖全局配置。
+- **支持的通道**：
+  - `log`：输出结构化日志。
+  - `webhook`：`POST` JSON 到 `url`（可选 `Authorization: Bearer <secret>`）。
+  - `feishu`：飞书自定义群机器人 Webhook（可选 HMAC-SHA256 `secret`），带 `markdown` 时自动渲染分级配色卡片。
+  - `wecom`：企微群机器人 Webhook，带 `markdown` 时使用 `markdown_v2`（自动截断到 4000 UTF-8 字节以内）。
+  - `telegram`：Telegram Bot API（Markdown 转 HTML，遇 HTTP 400 解析错误自动降级纯文本，上限 4000 字符）。
+- **投递与审计**：`NotificationOutbox` 按 `target`（`"all"`、平台类型或配置名，跳过 `enabled: false`）并发投递，汇总为 `sent` / `partial` / `failed` 并写入 `notification_deliveries` 表。
+
+## 4. 关键约束
+
+1. **薄路由原则**：`src/gateway/routes/` 只负责参数验证、调用单个下游方法与响应映射，不放业务编排，保证所有业务规则都可以脱离 Hono 单独测试。
+2. **双层入站去重且可失败重试**：`MemoryInbox` 做进程内去重，`Store.claimInboundMessage` 做跨重启去重；一旦投递回合前失败，立即释放去重占位，允许平台重推成功。
+3. **双向通道与单向通知解耦**：`channels/` 维护长连接、线程绑定和流式渲染；`notifications/` 只管一次性消息推送与审计记录。
+4. **错误统一通过 `AppError` 映射**：底层抛出 `src/domain/errors.ts` 子类，`Gateway` 统一转成标准 HTTP 状态码与 `{ error, message }`。
+
+## 5. 并发、失败与恢复
+
+- **SSE 与 Tracing**：`httpTracing()` 在响应头返回时即结束 HTTP span，避免长连接 SSE 永久挂起 OTel span。
+- **标题异步生成**：`SessionService` 在未指定标题时后台触发 `SessionTitleGenerator`（配置 `titles.apiKey` 时调 OpenAI 兼容接口，否则截取首行前 24 字符），生成失败静默降级，不阻塞首回合执行。
+- **停服顺序保障回复送达**：`src/main.ts` 关闭时先停 HTTP 监听、再停 `inbound.stop()` 排空在途入站消息，然后才关闭 `channels`（确保正在处理的回复仍能发回飞书/企微），最后停止 `ProjectManager` 并排空各项目的 `NotificationOutbox`。
+
+## 6. 已知限制与历史资料
+
+- **已知限制**：
+  - `NotificationOutbox` 为内存队列且失败后不自动重试，进程异常崩溃时未发出的队列消息不会恢复（已发出的均有 `notification_deliveries` 审计记录）。
+  - 飞书渠道仅支持 WebSocket 长连接模式，没有内置 HTTP Webhook 回调入口。
+  - `auth.allowUnauthenticated` 默认为 `true`，部署到公网前需显式设为 `false` 并配置 `auth.token`。
+- **相关设计**：[Design 12](../designs/12-web-routing-standardization/README.md) · [Design 14](../designs/14-opentelemetry-tracing/README.md) · [Design 17](../designs/17-gateway-application-services/README.md)

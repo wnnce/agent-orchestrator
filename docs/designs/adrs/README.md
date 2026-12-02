@@ -21,6 +21,9 @@
 
 | 编号 | 决策主题 | 状态 | 日期 |
 | --- | --- | --- | --- |
-| *(待补充)* | — | — | — |
+| ADR-0001 | [核心引擎内部协调使用显式回调而非 EventBus](ADR-0001-explicit-callbacks-over-internal-event-bus.md) | Accepted | 2026-12-02 |
+| ADR-0002 | [运行时读取原生配置，项目级仅覆写最小字段集](ADR-0002-native-runtime-config-boundary.md) | Accepted | 2026-12-02 |
+| ADR-0003 | [用显式 Origin 与对象展开式 ProjectContext 统一项目能力归属](ADR-0003-explicit-origin-and-project-context.md) | Accepted | 2026-12-02 |
+| ADR-0004 | [Pipeline 人工停靠采用 `approval` / `input` 二分模型与 6 种固定字段 Schema](ADR-0004-pipeline-human-wait-model.md) | Accepted | 2026-12-02 |
 
 返回 [设计与决策](../README.md) · [文档首页](../../README.md)。
