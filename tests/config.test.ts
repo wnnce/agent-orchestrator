@@ -119,7 +119,7 @@ channels:
     enabled: true
     botToken: "  123:test  "
     allowedUserIds: [4321, "00042"]
-    allowedChatIds: ["-00047"]
+    allowedChatIds: [" 00047 ", 9007199254740991, "9007199254740991"]
     apiBaseUrl: https://telegram.example.com/proxy/
 `,
     );
@@ -127,9 +127,19 @@ channels:
       enabled: true,
       botToken: "123:test",
       allowedUserIds: ["4321", "42"],
-      allowedChatIds: ["-47"],
+      allowedChatIds: ["47", "9007199254740991", "9007199254740991"],
       apiBaseUrl: "https://telegram.example.com/proxy/",
     });
+  });
+
+  describe.each(["allowedChatIds", "allowedUserIds"])("Telegram %s", (field) => {
+    test.each(["-47", '"-47"', "0", '"000"', "9007199254740992", '"9007199254740992"'])(
+      "rejects IDs outside the positive safe integer range: %s",
+      async (id) => {
+        await writeFile(file, `channels: { telegram: { ${field}: [${id}] } }`);
+        await expect(loadConfig(file)).rejects.toThrow(`channels.telegram.${field}`);
+      },
+    );
   });
 
   test("ignores service environment variables and a neighboring .env file", async () => {
@@ -181,10 +191,6 @@ channels:
     [
       "channels: { telegram: { enabled: true, botToken: '123:test' } }",
       "channels.telegram.allowedUserIds",
-    ],
-    [
-      "channels: { telegram: { allowedChatIds: [9007199254740992] } }",
-      "channels.telegram.allowedChatIds",
     ],
     ["unknownOption: true", "Unrecognized key"],
     ["codexBinary: /opt/external/codex", "Unrecognized key"],

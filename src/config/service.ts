@@ -89,14 +89,9 @@ export const wecomConfigSchema = z
   });
 
 const telegramId = z
-  .union([
-    z
-      .string()
-      .trim()
-      .regex(/^-?\d+$/),
-    z.number().int(),
-  ])
-  .transform((id) => BigInt(id).toString());
+  .union([z.string().trim().regex(/^\d+$/).transform(Number), z.number()])
+  .pipe(z.int().positive())
+  .transform(String);
 
 const telegramConfigSchema = z
   .strictObject({

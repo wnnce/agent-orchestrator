@@ -13,7 +13,7 @@ import { RuntimeRegistry } from "../src/runtime/registry.ts";
 import { FakeRuntime, type RuntimeContext } from "../src/runtime/runtime.ts";
 import { SessionManager } from "../src/session/manager.ts";
 import { MemorySessionStream } from "../src/session/stream.ts";
-import { FakeTelegram, telegramConfig, until, update } from "./helpers/telegram.ts";
+import { FakeTelegram, ok, telegramConfig, until, update } from "./helpers/telegram.ts";
 
 function harness(
   api: FakeTelegram,
@@ -264,10 +264,10 @@ class HeldAgent extends FakeRuntime {
   }
 }
 
-test("cancels only the addressed topic and sends one close notice for chat and Studio closes", async () => {
-  const root = await mkdtemp("/tmp/telegram-integration-");
+function integrationHarness(root: string) {
   const api = new FakeTelegram();
-  const { channel, store, sessionManager, sessionStream, logger } = harness(api);
+  const channelHarness = harness(api);
+  const { channel, store, sessionManager, sessionStream, logger } = channelHarness;
   const project: ProjectConfig = {
     id: "example",
     displayName: "Example",
@@ -294,6 +294,63 @@ test("cancels only the addressed topic and sends one close notice for chat and S
     registry,
   );
   const { inbound } = createAppServices({ config, projects, store, logger, channels: [channel] });
+  return { ...channelHarness, api, project, config, registry, agent, projects, inbound };
+}
+
+test("closes the same session while its cancellation receipt is still pending", async () => {
+  const root = await mkdtemp("/tmp/telegram-slow-receipt-");
+  const { api, channel, agent, projects, inbound, store, lines } = integrationHarness(root);
+  const response = Promise.withResolvers<Response>();
+  api.respond = ({ method, body }) =>
+    method === "sendMessage" && body.text === "Cancellation requested." ? response.promise : ok();
+
+  try {
+    await projects.start();
+    await channel.start((envelope) => inbound.accept(envelope));
+    await api.batch(0, update(1, "example question", 1));
+    await until(() => agent.starts.length === 1);
+    await api.batch(1, update(2, "/cancel", 1));
+    await until(() =>
+      api.calls("sendMessage").some(({ body }) => body.text === "Cancellation requested."),
+    );
+    await api.batch(2, update(3, "/close", 1));
+    await until(() => lines.some((line) => line.includes("session closed via /close command")));
+    expect(agent.interrupts).toEqual([agent.starts[0]!.id]);
+    expect(await store.findSessionByExternal("telegram", "42:34:12", "1")).toBeNull();
+    const sent = () => api.calls("sendMessage").map(({ body }) => body.text);
+    expect(sent()).not.toContain("Session closed.");
+
+    response.resolve(ok());
+    await until(() => sent().includes("Session closed."));
+    expect(sent()).toEqual([
+      "The turn was interrupted.",
+      "Cancellation requested.",
+      "Session closed.",
+    ]);
+  } finally {
+    response.resolve(ok());
+    await inbound.stop();
+    await channel.stop();
+    await projects.stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("cancels only the addressed topic and sends one close notice for chat and Studio closes", async () => {
+  const root = await mkdtemp("/tmp/telegram-integration-");
+  const {
+    api,
+    channel,
+    store,
+    sessionStream,
+    logger,
+    project,
+    config,
+    registry,
+    agent,
+    projects,
+    inbound,
+  } = integrationHarness(root);
   const accepted: string[] = [];
   const sent = () =>
     api.calls("sendMessage").map(({ body }) => [body.message_thread_id, body.text]);

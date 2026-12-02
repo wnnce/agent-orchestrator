@@ -185,7 +185,8 @@ export class TelegramChannel implements Channel {
       envelope.conversation.threadId,
     );
     if (!run || run.polling.signal.aborted || !target) return;
-    await this.deliver(
+    // The channel tracks delivery so Telegram retries cannot hold the inbound queue.
+    this.queueStatus(
       run,
       target.address,
       session ? "Cancellation requested." : "There is no open session.",
@@ -202,15 +203,15 @@ export class TelegramChannel implements Channel {
       route.externalConversationId,
       route.externalThreadId,
     );
-    if (target) void this.deliver(run, target.address, "Session closed.", closing);
+    if (target) this.queueStatus(run, target.address, "Session closed.", closing);
   }
 
-  private deliver(
+  private queueStatus(
     run: ChannelRun,
     address: TelegramAddress,
     text: string,
     after: Promise<void>[] = [],
-  ): Promise<void> {
+  ): void {
     const task = Promise.all(after)
       .then(() => this.outbound.send(address, text, run.delivery.signal))
       .catch((error) =>
@@ -220,7 +221,6 @@ export class TelegramChannel implements Channel {
         this.deliveries.delete(task);
       });
     this.deliveries.add(task);
-    return task;
   }
 
   private async receive(
