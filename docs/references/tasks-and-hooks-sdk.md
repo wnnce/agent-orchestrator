@@ -52,7 +52,7 @@ timezone: Asia/Shanghai
 上次状态：
 {{ state }}
 
-完成后用 `send_notification` 发出简报，并用 `update_task_state` 记录本次截止时间 `{{ now.iso }}`。
+完成后用 `send_notification` 发出变更汇总通知，并用 `update_task_state` 记录本次截止时间 `{{ now.iso }}`。
 ```
 
 ### 1.2 TypeScript 任务（`tasks/*.ts`）
