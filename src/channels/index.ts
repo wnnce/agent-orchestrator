@@ -3,6 +3,7 @@ import type { SessionStream } from "../session/stream.ts";
 import type { Logger } from "../observability/logger.ts";
 import type { SessionManager } from "../session/index.ts";
 import { FeishuChannel } from "./feishu/channel.ts";
+import { TelegramChannel } from "./telegram/channel.ts";
 import type { Channel } from "./types.ts";
 import { WeComChannel } from "./wecom/channel.ts";
 
@@ -40,6 +41,10 @@ export function createChannels(config: AppConfig, deps: ChannelDeps): Channel[] 
         deps,
       ),
     );
+  }
+  const telegram = config.channels?.telegram;
+  if (telegram?.enabled && telegram.botToken) {
+    channels.push(new TelegramChannel({ ...telegram, botToken: telegram.botToken }, deps));
   }
   return channels;
 }
