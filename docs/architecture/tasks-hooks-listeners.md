@@ -60,7 +60,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  SE["SessionEvents"] -->|"session.created / ended / turn.finished"| Bus["MemoryEventBus"]
+  SE["SessionEvents"] -->|"session.created / changed / ended / turn.finished"| Bus["MemoryEventBus"]
   PE["PipelineEngine"] -->|"pipeline.run.changed / node.finished / cleanup.failed"| Bus
   TE["TaskEngine"] -->|"task.execution.finished"| Bus
   Ctx["ctx.events.publish"] -->|"x.*"| Bus
@@ -70,7 +70,7 @@ flowchart LR
 ```
 
 - **两层过滤**：先由 `EventBus` 按 `where`（支持 `pipelineId`、`runId`、`nodeId`、`status`、`action`、`source`、`taskId`）快速过滤（事件不含对应字段或自定义 `x.*` 事件直接判为不匹配），再进入监听器的同步 `filter(event)` 断言。
-- **状态事件合并与限流**：`pipeline.run.changed` 属于状态事件（`STATE_EVENT_TYPES`），当同一 `subject` 在某个监听器队列中已有待处理事件时，新事件会原地覆盖旧事件而不增加积压；普通事件积压达到 `MAX_PENDING = 100` 时丢弃并累加 `stats.dropped`。
+- **状态事件合并与限流**：`session.changed` 和 `pipeline.run.changed` 属于状态事件（`STATE_EVENT_TYPES`），当同一 `subject` 在某个监听器队列中已有待处理事件时，新事件会原地覆盖旧事件而不增加积压；普通事件积压达到 `MAX_PENDING = 100` 时丢弃并累加 `stats.dropped`。
 - **防死循环（递归深度熔断）**：由监听器触发的新会话、新流水线或自定义 `x.*` 事件会自动携带 `cause: { listenerId, eventId, depth }`。每经过一层监听器 `depth + 1`，当事件到达时 `cause.depth >= 3`（`MAX_LISTENER_DEPTH`）即跳过并累加 `stats.skipped`。
 - **项目级与全局级监听器**：
   - 项目级（`projects/<id>/listeners/*.ts`）：只收本项目事件，使用本项目的 `ProjectContext`，支持热重载。

@@ -17,6 +17,7 @@ export function sessionView(route: SessionRoute): SessionView {
     sessionId: route.sessionId,
     ...(route.title ? { title: route.title } : {}),
     source: route.source ?? "api",
+    status: route.status,
     ...(route.owner ? { owner: route.owner } : {}),
     ...(route.runtime ? { runtime: route.runtime } : {}),
   };
@@ -25,7 +26,7 @@ export function sessionView(route: SessionRoute): SessionView {
 /**
  * Writes a session's event log. Events of one session are written one at a time and numbered in
  * order; transient events are published without being stored. The session's lifecycle events
- * (started, closed, archived, turn finished) are also published on the event bus, from here only.
+ * (started, suspended, resumed, renamed, closed, archived, turn finished) are also published on the event bus, from here only.
  */
 export class SessionEvents {
   private readonly writes = new Map<string, Promise<unknown>>();
@@ -112,6 +113,18 @@ export class SessionEvents {
         return undefined;
       case "session.started":
         return { ...base, type: "session.created", subject: sessionSubject, data: { session } };
+      case "session.suspended":
+      case "session.resumed":
+        return { ...base, type: "session.changed", subject: sessionSubject, data: { session } };
+      case "session.renamed": {
+        const title = typeof payload.title === "string" ? payload.title : session.title;
+        return {
+          ...base,
+          type: "session.changed",
+          subject: sessionSubject,
+          data: { session: { ...session, ...(title ? { title } : {}) } },
+        };
+      }
       case "session.closed":
         return {
           ...base,

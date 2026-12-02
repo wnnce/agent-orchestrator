@@ -61,6 +61,7 @@ export default defineListener({
 | Event                     | Subject        | `data`                                                                                                     |
 | ------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
 | `session.created`         | session        | `session`                                                                                                  |
+| `session.changed`         | session        | `session`. Published when the session is suspended, resumed or renamed                                     |
 | `session.ended`           | session        | `session`, `reason` (`closed` or `archived`), `detail?`                                                    |
 | `turn.finished`           | turn           | `session`, `turnId`, `status` (`completed`, `failed`, `interrupted`), `error?`, `outputPreview?`           |
 | `pipeline.run.changed`    | pipeline run   | `run`, `previousStatus?` (absent for a new run). Published on every transition, not only status changes    |
@@ -68,7 +69,7 @@ export default defineListener({
 | `pipeline.cleanup.failed` | pipeline run   | `run`, `key`, `cleanupName`, `attempts`, `error`. A cleanup of an ended run gave up after its last attempt |
 | `task.execution.finished` | task execution | `taskId`, `taskName`, `executionId`, `status` (`success`, `failed`), `durationMs`, `error?`, `sessionId?`  |
 
-`session` is `{ sessionId, title?, source, owner?, runtime? }`; `run` is
+`session` is `{ sessionId, title?, source, status, owner?, runtime? }`; `run` is
 `{ runId, pipelineId, pipelineName, title, status, currentNodeId, statusSummary?, externalKey?,
 externalUrl?, outcome?, createdBy, data, metadata }`; `outcome` (how the flow ended: `kind`
 `completed`, `finished` or `cancelled`, the node, who and why) is set from `settling` on. A run

@@ -408,9 +408,11 @@ export class SessionTurns {
       this.deps.agents.bind(entity, workspacePath),
     );
     active.trace.bindRuntime(runtime.type, context.project.runtime?.model);
+    const resumed = entity.status === "suspended";
     if (entity.status !== "closing") await entity.transitionTo("active");
     entity.touch();
     await entity.flush(store);
+    if (resumed) await events.emit(entity.toRoute(), "session.resumed", runtime.type, {});
     if (active.canceled || entity.status === "closing") {
       await this.finishTurn(sessionId, active, "interrupted");
       return;

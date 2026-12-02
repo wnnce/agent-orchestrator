@@ -322,6 +322,25 @@ describe("session execution and control", () => {
     ]);
   });
 
+  test("announces each change of a session's status or title with its whole view", async () => {
+    await runtime.sessions.rename(sessionId, "Renamed");
+    const now = Date.now();
+    const clock = spyOn(Date, "now").mockReturnValue(now + 1500);
+    try {
+      await runtime.sessions.sweepIdle();
+    } finally {
+      clock.mockRestore();
+    }
+    await runtime.turns.submit(sessionId, "wake up");
+    await agent.started(1);
+
+    expect(published.filter((e) => e.type === "session.changed")).toMatchObject([
+      { subject: { kind: "session", id: sessionId }, data: { session: { title: "Renamed" } } },
+      { data: { session: { sessionId, status: "suspended" } } },
+      { data: { session: { sessionId, status: "active" } } },
+    ]);
+  });
+
   test("announces why an archived session was archived", async () => {
     await runtime.sessions.archive(sessionId, "pipeline_node_completed");
     expect(published.filter((e) => e.type === "session.ended")).toMatchObject([

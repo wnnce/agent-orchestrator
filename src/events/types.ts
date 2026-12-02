@@ -1,4 +1,5 @@
 import type { Origin, SessionOwner } from "../domain/origin.ts";
+import type { SessionStatus } from "../domain/types.ts";
 import type {
   PipelineActionName,
   PipelineRunOutcome,
@@ -33,6 +34,7 @@ export interface SessionView {
   readonly title?: string | undefined;
   /** api, dispatch, pipeline, task, or the chat channel the session came from. */
   readonly source: string;
+  readonly status: SessionStatus;
   readonly owner?: SessionOwner | undefined;
   readonly runtime?: string | undefined;
 }
@@ -59,6 +61,8 @@ export type TurnStatus = "completed" | "failed" | "interrupted";
 /** What each event type carries. */
 export interface DomainEventData {
   "session.created": { readonly session: SessionView };
+  /** The session was suspended, resumed or renamed; carries its whole current view. */
+  "session.changed": { readonly session: SessionView };
   "session.ended": {
     readonly session: SessionView;
     readonly reason: "closed" | "archived";
@@ -122,6 +126,7 @@ type DataOf<T extends DomainEventType> = T extends BuiltinEventType ? DomainEven
 /** Every built-in event type. */
 export const DOMAIN_EVENT_TYPES = [
   "session.created",
+  "session.changed",
   "session.ended",
   "turn.finished",
   "pipeline.run.changed",
@@ -134,7 +139,10 @@ export const DOMAIN_EVENT_TYPES = [
  * Events that carry their subject's whole current state, so a newer one makes an older one of
  * the same subject redundant. Every other event stands on its own.
  */
-export const STATE_EVENT_TYPES: ReadonlySet<DomainEventType> = new Set(["pipeline.run.changed"]);
+export const STATE_EVENT_TYPES: ReadonlySet<DomainEventType> = new Set([
+  "session.changed",
+  "pipeline.run.changed",
+]);
 
 interface Envelope<T extends DomainEventType> {
   readonly id: string;

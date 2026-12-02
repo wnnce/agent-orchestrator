@@ -67,8 +67,10 @@ export type EventPublisher = Pick<EventBus, "publish">;
 function fieldOf(event: DomainEvent, key: EventWhereKey): string | undefined {
   switch (event.type) {
     case "session.created":
+    case "session.changed":
     case "session.ended":
-      return key === "source" ? event.data.session.source : undefined;
+      if (key === "source") return event.data.session.source;
+      return key === "status" ? event.data.session.status : undefined;
     case "turn.finished":
       if (key === "source") return event.data.session.source;
       return key === "status" ? event.data.status : undefined;

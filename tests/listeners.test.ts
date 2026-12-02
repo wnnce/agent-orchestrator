@@ -590,7 +590,7 @@ describe("listener presets", () => {
         projectId: "demo",
         subject: { kind: "turn", id: `turn_${status}` },
         data: {
-          session: { sessionId: "ses_1", source: "api" },
+          session: { sessionId: "ses_1", source: "api", status: "active" },
           turnId: `turn_${status}`,
           status,
           ...(status === "failed" ? { error: "Not logged in" } : {}),
