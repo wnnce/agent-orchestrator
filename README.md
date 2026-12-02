@@ -14,7 +14,7 @@
 
 Agent Orchestrator runs coding agents against your repositories as long-lived, isolated projects. Each project pairs a Git repository with an agent runtime, isolated worktrees, scheduled tasks, multi-stage pipelines, webhooks, and event listeners.
 
-You can work with agents from the bundled Web Studio, over HTTP and SSE, or directly from Feishu and WeCom chats.
+You can work with agents from the bundled Web Studio, over HTTP and SSE, or directly from Feishu, WeCom, and Telegram chats.
 
 ## Why Agent Orchestrator?
 
@@ -26,13 +26,13 @@ Agent Orchestrator treats these as runtime concerns:
 - **Runtime-agnostic execution** — run Codex, Claude Code, Pi, or ACP agents behind one session interface while keeping each tool's native login and configuration.
 - **Multi-stage pipelines** — combine agent steps, TypeScript code steps, and human approval or input steps with typed data contracts and post-run cleanup.
 - **Project-scoped automation** — keep cron tasks, custom agent tools, HTTP webhooks, event listeners, and skills alongside each project's configuration, with live reload for project modules.
-- **Two-way chat and outbound alerts** — talk to running sessions in Web Studio, Feishu, or WeCom, while sending one-way alerts to Feishu, WeCom, Telegram, or custom webhooks.
+- **Two-way chat and outbound alerts** — talk to running sessions in Web Studio, Feishu, WeCom, or Telegram, while sending one-way alerts to Feishu, WeCom, Telegram, or custom webhooks.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Clients["Web Studio / API / Feishu / WeCom"] --> Gateway["Gateway & Router"]
+  Clients["Web Studio / API / Feishu / WeCom / Telegram"] --> Gateway["Gateway & Router"]
   Webhooks["External Webhooks"] --> Gateway
 
   subgraph Project["Project Runtime"]
@@ -71,7 +71,7 @@ Run cron tasks in Markdown (delegated to an agent) or TypeScript (deterministic 
 
 ### Chat-driven coding sessions
 
-Mention the bot in Feishu or WeCom to start a session in the matching repository, follow live progress, steer or cancel an active turn, and keep the conversation pinned to its workspace.
+Mention the bot in Feishu or WeCom to start a session in the matching repository, follow live progress, steer or cancel an active turn, and keep the conversation pinned to its workspace. Telegram users can message an allowlisted bot in a private chat or topic, follow streaming replies, and use `/cancel` or `/close`. [Telegram configuration](docs/references/config-and-project-yaml.md#telegram-私聊)
 
 ### Webhook-triggered workflows
 
@@ -142,7 +142,7 @@ For Docker setup and production deployment, see [Getting Started](docs/guides/ge
 | Category | Supported |
 | --- | --- |
 | Coding agent runtimes | Codex, Claude Code, Pi, Antigravity (`agy` via ACP) |
-| Two-way chat channels | Feishu, WeCom (WebSocket) |
+| Two-way chat channels | Feishu and WeCom (WebSocket), Telegram (private chats) |
 | Outbound notifications | Feishu, WeCom, Telegram, Webhook, Log |
 | Storage | PostgreSQL, in-memory (dev/test) |
 | Observability | OpenTelemetry tracing (OTLP/HTTP), structured JSON logs |
@@ -172,7 +172,7 @@ src/
   tools/          Tool registry, audit, and built-in agent tools
   workspace/      Base repo sync and Git worktrees
   persistence/    Store interface, Drizzle schema, Postgres and memory stores
-  channels/       Feishu and WeCom chat channels
+  channels/       Feishu, WeCom, and Telegram chat channels
   notifications/  Outbound notification providers and outbox
 web/              Web Studio frontend
 projects/         Managed project definitions (example included)
