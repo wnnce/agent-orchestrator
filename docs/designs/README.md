@@ -43,5 +43,6 @@
 | 19 | [领域事件总线与 Listeners](19-event-bus-and-listeners/README.md) | Accepted | 2026-11-28 |
 | 20 | [Pipeline 的结束与收尾（finish 与 cleanups）](20-pipeline-finish-and-cleanups/README.md) | Accepted | 2026-12-01 |
 | 21 | [Pipeline 人工停靠建模与结构化问询（`approval` / `input`）](21-pipeline-human-wait/README.md) | Accepted | 2026-12-01 |
+| 22 | [Web Studio 移动端优先重构与前端规范化](22-web-ui-system/README.md) | Accepted | 2026-12-02 |
 
 返回 [文档首页](../README.md)。

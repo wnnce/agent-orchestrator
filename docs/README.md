@@ -69,7 +69,7 @@
 
 ## 设计与决策（`designs/`）
 
-- 设计提案索引（`01`–`21`）：[designs/README.md](designs/README.md)
+- 设计提案索引（`01`–`22`）：[designs/README.md](designs/README.md)
 - 架构决策记录（ADR）索引：[designs/adrs/README.md](designs/adrs/README.md)
 
 ## 模板（`templates/`）
