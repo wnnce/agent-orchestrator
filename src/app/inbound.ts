@@ -113,14 +113,18 @@ export class InboundService {
     { name, argument }: ParsedCommand,
     session: SessionRoute | undefined,
   ): Promise<InboundResult> {
+    const reply = this.channels
+      .get(envelope.conversation.channel)
+      ?.prepareCommand(envelope, name, session);
+    let interruptedTurnId: string | undefined;
     if (session) {
       const runtime = this.deps.projects.get(session.projectId);
-      await this.releaseOnFailure(envelope, () =>
-        name === "cancel"
-          ? runtime.turns.interrupt(session.sessionId, argument)
-          : runtime.sessions.close(session.sessionId),
-      );
-      if (name === "close") {
+      if (name === "cancel") {
+        interruptedTurnId = await this.releaseOnFailure(envelope, () =>
+          runtime.turns.interrupt(session.sessionId, argument),
+        );
+      } else {
+        await this.releaseOnFailure(envelope, () => runtime.sessions.close(session.sessionId));
         this.deps.logger.info("session closed via /close command", {
           channel: envelope.conversation.channel,
           sessionId: session.sessionId,
@@ -128,7 +132,7 @@ export class InboundService {
         });
       }
     }
-    await this.channels.get(envelope.conversation.channel)?.afterCommand(envelope, name, session);
+    await reply?.(interruptedTurnId);
     return { duplicate: false, command: name, ...(session ? { session } : {}) };
   }
 

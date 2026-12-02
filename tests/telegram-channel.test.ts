@@ -13,6 +13,7 @@ import { RuntimeRegistry } from "../src/runtime/registry.ts";
 import { FakeRuntime, type RuntimeContext } from "../src/runtime/runtime.ts";
 import { SessionManager } from "../src/session/manager.ts";
 import { MemorySessionStream } from "../src/session/stream.ts";
+import { createGateway } from "./helpers/gateway.ts";
 import { FakeTelegram, ok, telegramConfig, until, update } from "./helpers/telegram.ts";
 
 function harness(
@@ -325,6 +326,52 @@ test("closes the same session while its single interruption notice is still pend
     expect(sent()).toEqual(["The turn was interrupted.", "Session closed."]);
   } finally {
     response.resolve(ok());
+    await inbound.stop();
+    await channel.stop();
+    await projects.stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("acknowledges a Telegram cancel of a turn submitted from Studio in the same topic", async () => {
+  const root = await mkdtemp("/tmp/telegram-studio-cancel-");
+  const { api, channel, agent, projects, inbound, store, config, logger } =
+    integrationHarness(root);
+  const gateway = createGateway(config, store, projects, logger);
+  const sent = () =>
+    api.calls("sendMessage").map(({ body }) => [body.message_thread_id, body.text]);
+  try {
+    await projects.start();
+    await channel.start((envelope) => inbound.accept(envelope));
+    await api.batch(0, update(1, "example question", 1));
+    await until(() => agent.starts.length === 1);
+    const session = await store.findSessionByExternal("telegram", "42:34:12", "1");
+    const url = `http://localhost/api/v1/sessions/${session!.sessionId}`;
+
+    const interrupted = await gateway.handle(new Request(`${url}/interrupt`, { method: "POST" }));
+    expect(interrupted.status).toBe(202);
+    await until(() => sent().length === 1);
+
+    const submitted = await gateway.handle(
+      new Request(`${url}/turns`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ input: "Continue from Studio" }),
+      }),
+    );
+    expect(submitted.status).toBe(202);
+    await until(() => agent.starts.length === 2);
+    await api.batch(1, update(2, "/cancel", 1), update(3, "/cancel", 1));
+    await inbound.stop();
+    await channel.stop();
+
+    expect(agent.interrupts).toEqual(agent.starts.map(({ id }) => id));
+    expect((await store.getTurn(agent.starts[1]!.id))?.status).toBe("interrupted");
+    expect(sent()).toEqual([
+      [1, "The turn was interrupted."],
+      [1, "The turn was interrupted."],
+    ]);
+  } finally {
     await inbound.stop();
     await channel.stop();
     await projects.stop();

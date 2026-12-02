@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createAppServices } from "../src/app/index.ts";
-import type { ChannelHooks, InboundCommand, InboundEnvelope } from "../src/channels/types.ts";
+import type {
+  ChannelHooks,
+  InboundCommand,
+  InboundCommandReply,
+  InboundEnvelope,
+} from "../src/channels/types.ts";
 import type { AppConfig } from "../src/config/config.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { Logger } from "../src/observability/logger.ts";
@@ -34,12 +39,14 @@ class RecordingChannel implements ChannelHooks {
     return () => this.undone.push(envelope.messageId);
   }
 
-  async afterCommand(
+  prepareCommand(
     _envelope: InboundEnvelope,
     command: InboundCommand,
     session: SessionRoute | undefined,
-  ): Promise<void> {
-    this.commands.push({ command, session });
+  ): InboundCommandReply {
+    return () => {
+      this.commands.push({ command, session });
+    };
   }
 }
 

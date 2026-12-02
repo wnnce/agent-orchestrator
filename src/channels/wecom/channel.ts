@@ -2,7 +2,13 @@ import type { SessionRoute } from "../../domain/types.ts";
 import type { SessionStream } from "../../session/stream.ts";
 import type { Logger } from "../../observability/logger.ts";
 import type { SessionManager } from "../../session/index.ts";
-import type { Channel, InboundCommand, InboundEnvelope, InboundSink } from "../types.ts";
+import type {
+  Channel,
+  InboundCommand,
+  InboundCommandReply,
+  InboundEnvelope,
+  InboundSink,
+} from "../types.ts";
 import { buildWeComCancelMessage, buildWeComCloseMessage } from "./card.ts";
 import { WeComClient, type WeComClientConfig } from "./client.ts";
 import { WeComSessionStreamer, type WeComTurnContext } from "./streamer.ts";
@@ -49,24 +55,26 @@ export class WeComChannel implements Channel {
     return () => this.streamer.discardTurn(session.sessionId, turn);
   }
 
-  async afterCommand(
+  prepareCommand(
     envelope: InboundEnvelope,
     command: InboundCommand,
     session: SessionRoute | undefined,
-  ): Promise<void> {
+  ): InboundCommandReply | undefined {
     // A closed session is confirmed by the close watcher once its resources are released.
     if (command !== "cancel") return;
-    const message = buildWeComCancelMessage(Boolean(session));
-    const reqId = requestId(envelope);
-    const sent = reqId
-      ? this.client.replyStream(reqId, streamId(envelope), message, true)
-      : this.client.sendMessage(envelope.conversation.conversationId, {
-          msgtype: "markdown",
-          markdown: { content: message },
-        });
-    await sent.catch((error) =>
-      this.deps.logger.warn("failed to send WeCom cancel confirmation", { error }),
-    );
+    return async () => {
+      const message = buildWeComCancelMessage(Boolean(session));
+      const reqId = requestId(envelope);
+      const sent = reqId
+        ? this.client.replyStream(reqId, streamId(envelope), message, true)
+        : this.client.sendMessage(envelope.conversation.conversationId, {
+            msgtype: "markdown",
+            markdown: { content: message },
+          });
+      await sent.catch((error) =>
+        this.deps.logger.warn("failed to send WeCom cancel confirmation", { error }),
+      );
+    };
   }
 
   async start(onMessage: InboundSink): Promise<void> {

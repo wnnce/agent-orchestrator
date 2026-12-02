@@ -22,6 +22,9 @@ export interface InboundEnvelope {
 /** A chat command people can send instead of a message for the agent. */
 export type InboundCommand = "cancel" | "close";
 
+/** Receives the ID of the turn interrupted by this command, if any. */
+export type InboundCommandReply = (interruptedTurnId: string | undefined) => void | Promise<void>;
+
 export interface InboundResult {
   duplicate: boolean;
   /** The conversation's session; absent when a command found no session to act on. */
@@ -41,12 +44,12 @@ export interface ChannelHooks {
    * card). Returns a function that undoes the preparation if submitting fails.
    */
   beforeTurn(envelope: InboundEnvelope, session: SessionRoute, turnId: string): () => void;
-  /** Called after a command ran, so the channel can confirm it to the sender. */
-  afterCommand(
+  /** Prepares a reply to be called after the command runs, including when no session exists. */
+  prepareCommand(
     envelope: InboundEnvelope,
     command: InboundCommand,
     session: SessionRoute | undefined,
-  ): Promise<void>;
+  ): InboundCommandReply | undefined;
 }
 
 /** An external chat channel: its inbound connection and its part in handling messages. */

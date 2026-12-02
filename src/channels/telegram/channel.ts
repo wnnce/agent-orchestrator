@@ -5,7 +5,13 @@ import type { SessionRoute } from "../../domain/types.ts";
 import type { Logger } from "../../observability/logger.ts";
 import type { SessionManager } from "../../session/manager.ts";
 import type { SessionStream } from "../../session/stream.ts";
-import type { Channel, InboundCommand, InboundEnvelope, InboundSink } from "../types.ts";
+import type {
+  Channel,
+  InboundCommand,
+  InboundCommandReply,
+  InboundEnvelope,
+  InboundSink,
+} from "../types.ts";
 import { apiErrorFields, TelegramClient, type TelegramFetch, type Wait, wait } from "./client.ts";
 import { type TelegramAddress, TelegramOutbound } from "./outbound.ts";
 import { pollTelegram, type TelegramBot, type TelegramUpdate } from "./poller.ts";
@@ -172,13 +178,13 @@ export class TelegramChannel implements Channel {
     };
   }
 
-  async afterCommand(
+  prepareCommand(
     envelope: InboundEnvelope,
-    _command: InboundCommand,
+    command: InboundCommand,
     session: SessionRoute | undefined,
-  ): Promise<void> {
-    // Turn and session events drive Telegram interruption and close notices.
-    if (session) return;
+  ): InboundCommandReply | undefined {
+    // The session watcher confirms a successful close.
+    if (session && command === "close") return;
     const run = this.run;
     const target = this.resolveTarget(
       run?.bot,
@@ -186,8 +192,18 @@ export class TelegramChannel implements Channel {
       envelope.conversation.threadId,
     );
     if (!run || run.polling.signal.aborted || !target) return;
-    // The channel tracks delivery so Telegram retries cannot hold the inbound queue.
-    this.queueStatus(run, target.address, "There is no open session.");
+    // A tracked reply can finish and disappear while the interrupt is being handled.
+    const tracked = Array.from(this.replies.values()).filter(
+      ({ sessionId }) => sessionId === session?.sessionId,
+    );
+    return (interruptedTurnId) => {
+      if (run.polling.signal.aborted) return;
+      if (!session) {
+        this.queueStatus(run, target.address, "There is no open session.");
+      } else if (interruptedTurnId && !tracked.some(({ turnId }) => turnId === interruptedTurnId)) {
+        this.queueStatus(run, target.address, "The turn was interrupted.");
+      }
+    };
   }
 
   private sessionDestroyed(run: ChannelRun, route: SessionRoute): void {

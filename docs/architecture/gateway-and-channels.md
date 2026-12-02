@@ -78,8 +78,9 @@ sequenceDiagram
   Inbox->>Inb: dispatch(envelope)
   Inb->>Inb: Store.claimInboundMessage(messageId) 原子占位
   alt /cancel 或 /close
+    Inb->>IM: prepareCommand() 准备回执
     Inb->>Sess: interrupt 或 close
-    Inb-->>IM: afterCommand 确认消息
+    Inb-->>IM: 命令执行结束后调用回执
   else 普通消息
     Inb->>Sess: 无活跃会话时新建并绑定外部会话 ID
     Inb->>IM: beforeTurn() 接收预分配的回合 ID 并准备流式回复
@@ -100,7 +101,7 @@ Telegram 通道只接收白名单内的人类用户发来的私聊文本。普�
 
 通道按回合 ID 显示原生草稿，并把最终回复分段发成持久消息。HTML 实体解析失败时，该段会改发纯文本。代理若明确不支持草稿接口，通道会显示输入状态并在回合结束时发送回复。回合失败或中断时，最终回复先说明状态，再附上已有的文本。
 
-`/cancel` 请求中断当前回合，草稿上的停止按钮只中断与草稿匹配的回合。取消 Telegram 回合的反馈来自该回合的最终回复。`/close` 或 Studio 关闭会话后，通道在该会话已收到的最终回复之后发送一次关闭提示。`/cancel` 和 `/close` 在找不到会话时会提示用户。上述消息通过出站队列发送，即使 Telegram 限流，同一会话仍可继续处理后续命令。
+`/cancel` 请求中断当前回合，草稿上的停止按钮只中断与草稿匹配的回合。Telegram 发起的回合通过最终回复报告中断。若 `/cancel` 成功中断同一会话中从 Studio 等入口发起的回合，通道会发送一次中断提示。`/close` 或 Studio 关闭会话后，通道在该会话已收到的最终回复之后发送一次关闭提示。`/cancel` 和 `/close` 在找不到会话时会提示用户。上述消息通过出站队列发送，即使 Telegram 限流，同一会话仍可继续处理后续命令。
 
 ### 3.4 单向出站通知（`src/notifications/`）
 
