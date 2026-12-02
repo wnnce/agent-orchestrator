@@ -25,12 +25,12 @@ const config = {
 /** Records what the inbound service asks of its channel. */
 class RecordingChannel implements ChannelHooks {
   readonly id = "http" as const;
-  readonly prepared: string[] = [];
+  readonly prepared: Array<{ messageId: string; turnId: string }> = [];
   readonly undone: string[] = [];
   readonly commands: Array<{ command: InboundCommand; session: SessionRoute | undefined }> = [];
 
-  beforeTurn(envelope: InboundEnvelope): () => void {
-    this.prepared.push(envelope.messageId);
+  beforeTurn(envelope: InboundEnvelope, _session: SessionRoute, turnId: string): () => void {
+    this.prepared.push({ messageId: envelope.messageId, turnId });
     return () => this.undone.push(envelope.messageId);
   }
 
@@ -71,7 +71,10 @@ describe("InboundService", () => {
     const result = await inbound.handle(first);
     expect(result.duplicate).toBe(false);
     expect(result.turn?.input).toBe("hello");
-    expect(channel.prepared).toContain(first.messageId);
+    expect(channel.prepared).toContainEqual({
+      messageId: first.messageId,
+      turnId: result.turn!.id,
+    });
 
     const again = await inbound.handle(first);
     expect(again.duplicate).toBe(true);

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   ChannelHooks,
   ChannelId,
@@ -152,8 +153,11 @@ export class InboundService {
               external: envelope.conversation,
             })
           ).session;
-        undoReply = this.channels.get(envelope.conversation.channel)?.beforeTurn(envelope, session);
-        const turn = await this.deps.sessions.submitTurn(session.sessionId, text);
+        const turnId = `turn_${randomUUID()}`;
+        undoReply = this.channels
+          .get(envelope.conversation.channel)
+          ?.beforeTurn(envelope, session, turnId);
+        const turn = await this.deps.sessions.submitTurn(session.sessionId, text, { turnId });
         return { session, turn };
       },
       () => undoReply?.(),

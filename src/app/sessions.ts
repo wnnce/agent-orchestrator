@@ -84,7 +84,11 @@ export class SessionService {
    * Submits a person's message as a new turn. Task sessions are driven by their task alone,
    * so they refuse it.
    */
-  async submitTurn(sessionId: string, input: string): Promise<TurnRecord> {
+  async submitTurn(
+    sessionId: string,
+    input: string,
+    options: { turnId?: string } = {},
+  ): Promise<TurnRecord> {
     const runtime = await this.deps.projects.runtimeForSession(sessionId);
     const session = await runtime.sessions.get(sessionId);
     if (session.source === "task") {
@@ -94,7 +98,7 @@ export class SessionService {
       );
     }
     if (!session.title) this.nameAfter(sessionId, input);
-    return runtime.turns.submit(sessionId, input);
+    return runtime.turns.submit(sessionId, input, options);
   }
 
   private async routeQuery(query: string): Promise<string> {

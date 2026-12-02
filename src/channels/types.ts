@@ -40,7 +40,7 @@ export interface ChannelHooks {
    * Called before the message is submitted as a turn, to prepare the reply (such as a streaming
    * card). Returns a function that undoes the preparation if submitting fails.
    */
-  beforeTurn(envelope: InboundEnvelope, session: SessionRoute): () => void;
+  beforeTurn(envelope: InboundEnvelope, session: SessionRoute, turnId: string): () => void;
   /** Called after a command ran, so the channel can confirm it to the sender. */
   afterCommand(
     envelope: InboundEnvelope,
