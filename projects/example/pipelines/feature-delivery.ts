@@ -1,4 +1,4 @@
-import { definePipeline, node } from "../../../src/pipeline/index.ts";
+import { definePipeline, field, node } from "../../../src/pipeline/index.ts";
 import { releaseVerifyEnv, verifyHandler } from "./handlers/verify.ts";
 
 const designPrompt = await Bun.file(new URL("./prompts/design.md", import.meta.url)).text();
@@ -46,6 +46,10 @@ export default definePipeline({
     node.human({
       id: "approve",
       name: "Approve",
+      // Filled in when approving, and merged into the data the node hands on
+      fields: {
+        rollout: field.select("Rollout", ["canary", "full"], { defaultValue: "canary" }),
+      },
       allowPrev: true,
       prevTargets: ["implement"],
     }),

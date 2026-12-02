@@ -1,4 +1,4 @@
-import { defineCleanup, defineHandler, z } from "../../../../src/pipeline/index.ts";
+import { defineCleanup, defineHandler, field, z } from "../../../../src/pipeline/index.ts";
 
 /**
  * A cleanup registered with `ctx.defer`: it runs once the run has ended, whether it completed,
@@ -37,6 +37,15 @@ export const verifyHandler = defineHandler({
       };
     }
 
+    // Ask a person, durably: the node waits for the answer, then the handler replays and
+    // `ctx.ask` returns the typed values. Side effects before it belong in `ctx.step`.
+    const { checks } = await ctx.ask("verify-scope", {
+      question: "Which checks should run against this change?",
+      fields: {
+        checks: field.multiSelect("Checks", ["unit", "e2e", "lint"], { defaultValue: ["unit"] }),
+      },
+    });
+
     const env = await ctx.step("create-env", () => ({ envId: `verify-${ctx.run.id}` }));
     await ctx.defer(releaseVerifyEnv, { envId: env.envId });
 
@@ -44,6 +53,7 @@ export const verifyHandler = defineHandler({
       runId: ctx.run.id,
       branch: ctx.run.branchName ?? "unknown",
       changedFileCount: ctx.data.changedFiles.length,
+      checks,
       checkedAt: new Date().toISOString(),
     }));
 

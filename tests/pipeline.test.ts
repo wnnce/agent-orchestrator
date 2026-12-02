@@ -453,6 +453,15 @@ export default definePipeline({
     expect(tsNode?.inputSchema).toBeDefined();
     expect(tsNode?.inputJsonSchema).toBeDefined();
     expect(Object.keys(featureDelivery!.cleanups)).toEqual(["releaseVerifyEnv"]);
+    expect(featureDelivery!.nodes.find((n) => n.id === "approve")?.fields).toEqual([
+      {
+        name: "rollout",
+        label: "Rollout",
+        type: "select",
+        options: ["canary", "full"],
+        defaultValue: "canary",
+      },
+    ]);
   });
 });
 
