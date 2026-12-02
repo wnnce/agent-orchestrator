@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
 import {
@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CircleStop,
   Loader2,
+  MessageSquareText,
   RotateCcw,
   Undo2,
   X,
@@ -15,10 +16,34 @@ import { toast } from "sonner";
 import { ApiError, pipelinesApi } from "../../api";
 import { refreshPipelineRun } from "../../hooks/pipelineRunSync";
 import { queryKeys } from "../../queries";
-import type { PipelineNodeRunRecord, PipelineNodeSnapshot, PipelineRunRecord } from "../../types";
+import type {
+  PipelineInputField,
+  PipelineNodeRunRecord,
+  PipelineNodeSnapshot,
+  PipelineRunRecord,
+} from "../../types";
 import { EASE_OUT_EXPO } from "../../utils/motion";
+import { DynamicInputFields } from "./DynamicInputForm";
+import {
+  createInitialFormDraft,
+  validateFormDraft,
+  type DynamicFormDraft,
+} from "./dynamicInputFormState";
 
-export type PipelineActionModalKind = "approve" | "reject" | "retry" | "finish" | "cancel";
+export type PipelineActionModalKind =
+  "approve" | "respond" | "reject" | "retry" | "finish" | "cancel";
+
+const LOOP_BREAKER_REPLY_FIELDS: readonly PipelineInputField[] = [
+  {
+    name: "reply",
+    label: "Guidance for Agent",
+    description:
+      "Explain how the agent should re-evaluate this stage (e.g. accept minor caveats and advance, or what to check next).",
+    type: "textarea",
+    required: true,
+    placeholder: "Enter guidance to resume the agent...",
+  },
+];
 
 interface PipelineActionModalProps {
   kind: PipelineActionModalKind | null;
@@ -44,15 +69,40 @@ export function PipelineActionModal({
   const [feedback, setFeedback] = useState("");
   const [targetNodeId, setTargetNodeId] = useState("");
   const [preserveStepState, setPreserveStepState] = useState(true);
+  const [formDraft, setFormDraft] = useState<DynamicFormDraft>({});
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const prevTargets = currentNode?.prevTargets ?? [];
   const isTsNode = activeNodeRun?.executorType === "ts" || currentNode?.executor === "ts";
+  const humanWait = activeNodeRun?.humanWait;
+
+  const modalFields = useMemo<readonly PipelineInputField[]>(() => {
+    if (kind === "approve" && humanWait?.kind === "gate_approval" && humanWait.fields?.length) {
+      return humanWait.fields;
+    }
+    if (kind === "respond") {
+      if (humanWait?.kind === "needs_input") return humanWait.fields;
+      if (humanWait?.kind === "loop_breaker") return LOOP_BREAKER_REPLY_FIELDS;
+    }
+    return [];
+  }, [kind, humanWait]);
 
   const actionMutation = useMutation({
-    mutationFn: async (actionKind: PipelineActionModalKind): Promise<PipelineRunRecord> => {
+    mutationFn: async (payload: {
+      actionKind: PipelineActionModalKind;
+      values?: Record<string, unknown>;
+    }): Promise<PipelineRunRecord> => {
+      const { actionKind, values } = payload;
       if (actionKind === "approve") {
         return pipelinesApi.approveRun(run.runId, {
           humanNote: humanNote.trim() || undefined,
+          data: values,
+          actorId: "studio-ui",
+        });
+      }
+      if (actionKind === "respond") {
+        return pipelinesApi.respondToRun(run.runId, {
+          values: values ?? {},
           actorId: "studio-ui",
         });
       }
@@ -82,8 +132,9 @@ export function PipelineActionModal({
         actorId: "studio-ui",
       });
     },
-    onSuccess: async (updated, actionKind) => {
+    onSuccess: async (updated, { actionKind }) => {
       if (actionKind === "approve") toast.success("Approved — advancing pipeline");
+      else if (actionKind === "respond") toast.success("Response submitted — resuming node");
       else if (actionKind === "reject") toast.success("Rejected — routed back for rework");
       else if (actionKind === "retry") toast.success("Retry queued");
       else if (actionKind === "finish") toast.success("Pipeline run finished");
@@ -115,11 +166,19 @@ export function PipelineActionModal({
     if (!kind) return;
     setHumanNote("");
     setSummary("");
-    setReason("");
-    setFeedback("");
-    setTargetNodeId(prevTargets[0] ?? "");
+    if (kind === "reject" && humanWait?.kind === "loop_breaker") {
+      setReason(`Loop breaker override (${humanWait.edge})`);
+      setFeedback(humanWait.originalFeedback ?? "");
+      setTargetNodeId(humanWait.targetNodeId || prevTargets[0] || "");
+    } else {
+      setReason("");
+      setFeedback("");
+      setTargetNodeId(prevTargets[0] ?? "");
+    }
     setPreserveStepState(true);
-  }, [kind, currentNode?.id]);
+    setFormDraft(createInitialFormDraft(modalFields));
+    setFormErrors({});
+  }, [kind, currentNode?.id, activeNodeRun?.nodeRunId]);
 
   useEffect(() => {
     if (!kind) return;
@@ -131,6 +190,16 @@ export function PipelineActionModal({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [kind, submitting, onClose]);
+
+  const handleFieldChange = (name: string, value: string | string[] | boolean) => {
+    setFormDraft((prev) => ({ ...prev, [name]: value }));
+    setFormErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,7 +214,17 @@ export function PipelineActionModal({
       return;
     }
 
-    actionMutation.mutate(kind);
+    if ((kind === "respond" || kind === "approve") && modalFields.length > 0) {
+      const validated = validateFormDraft(modalFields, formDraft);
+      if (!validated.valid) {
+        setFormErrors(validated.errors);
+        return;
+      }
+      actionMutation.mutate({ actionKind: kind, values: validated.values });
+      return;
+    }
+
+    actionMutation.mutate({ actionKind: kind });
   };
 
   const nodeNameById = (id: string) => nodes.find((n) => n.id === id)?.name ?? id;
@@ -175,13 +254,23 @@ export function PipelineActionModal({
                 {kind === "approve" && (
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                 )}
+                {kind === "respond" && (
+                  <MessageSquareText className="w-4 h-4 text-indigo-500 shrink-0" />
+                )}
                 {kind === "reject" && <Undo2 className="w-4 h-4 text-amber-500 shrink-0" />}
                 {kind === "retry" && <RotateCcw className="w-4 h-4 text-blue-500 shrink-0" />}
                 {kind === "finish" && <CircleStop className="w-4 h-4 text-teal-500 shrink-0" />}
                 {kind === "cancel" && <XOctagon className="w-4 h-4 text-red-500 shrink-0" />}
                 <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
                   {kind === "approve" && "Approve & Advance"}
-                  {kind === "reject" && "Reject & Send Back"}
+                  {kind === "respond" &&
+                    (humanWait?.kind === "loop_breaker"
+                      ? "Guide Agent to Reconsider"
+                      : "Provide Requested Input")}
+                  {kind === "reject" &&
+                    (humanWait?.kind === "loop_breaker"
+                      ? "Override Loop Limit & Rework"
+                      : "Reject & Send Back")}
                   {kind === "retry" && "Retry Failed Node"}
                   {kind === "finish" && "Finish Pipeline Run"}
                   {kind === "cancel" && "Cancel Pipeline Run"}
@@ -197,7 +286,7 @@ export function PipelineActionModal({
             </div>
 
             <form onSubmit={handleSubmit}>
-              <div className="p-5 space-y-4">
+              <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
                 {kind === "approve" && (
                   <>
                     <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -207,6 +296,15 @@ export function PipelineActionModal({
                       </span>{" "}
                       and advance the run to the next stage.
                     </p>
+                    {modalFields.length > 0 && (
+                      <DynamicInputFields
+                        fields={modalFields}
+                        draft={formDraft}
+                        errors={formErrors}
+                        disabled={submitting}
+                        onChange={handleFieldChange}
+                      />
+                    )}
                     <div>
                       <label className="block text-xs font-medium text-[var(--text-primary)] mb-1.5">
                         Approval Note{" "}
@@ -217,10 +315,34 @@ export function PipelineActionModal({
                         value={humanNote}
                         onChange={(e) => setHumanNote(e.target.value)}
                         placeholder="Optional guidance or notes forwarded to the next node..."
-                        autoFocus
+                        autoFocus={modalFields.length === 0}
                         className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-xs bg-[var(--bg-input)] border border-[var(--border-default)] focus:border-[var(--border-focus)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors resize-y"
                       />
                     </div>
+                  </>
+                )}
+
+                {kind === "respond" && (
+                  <>
+                    {humanWait?.kind === "needs_input" && (
+                      <div className="p-3 rounded-[var(--radius-sm)] bg-indigo-500/8 border border-indigo-500/20 text-xs text-[var(--text-primary)] leading-relaxed">
+                        {humanWait.question}
+                      </div>
+                    )}
+                    {humanWait?.kind === "loop_breaker" && (
+                      <div className="p-3 rounded-[var(--radius-sm)] bg-amber-500/8 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                        Loop cap reached on <span className="font-mono">{humanWait.edge}</span> (
+                        {humanWait.loopCount}/{humanWait.maxLoops}). Your guidance will be sent to
+                        the agent so it can reconsider and invoke a flow action.
+                      </div>
+                    )}
+                    <DynamicInputFields
+                      fields={modalFields}
+                      draft={formDraft}
+                      errors={formErrors}
+                      disabled={submitting}
+                      onChange={handleFieldChange}
+                    />
                   </>
                 )}
 
@@ -400,16 +522,20 @@ export function PipelineActionModal({
                       ? "bg-red-600 text-white hover:bg-red-700"
                       : kind === "approve"
                         ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                        : kind === "finish"
-                          ? "bg-teal-600 text-white hover:bg-teal-700"
-                          : kind === "reject"
-                            ? "bg-amber-600 text-white hover:bg-amber-700"
-                            : "bg-[var(--primary)] text-[var(--text-inverted)] hover:opacity-90"
+                        : kind === "respond"
+                          ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                          : kind === "finish"
+                            ? "bg-teal-600 text-white hover:bg-teal-700"
+                            : kind === "reject"
+                              ? "bg-amber-600 text-white hover:bg-amber-700"
+                              : "bg-[var(--primary)] text-[var(--text-inverted)] hover:opacity-90"
                   }`}
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
                     {kind === "approve" && "Confirm Approval"}
+                    {kind === "respond" &&
+                      (humanWait?.kind === "loop_breaker" ? "Send Guidance" : "Submit Response")}
                     {kind === "reject" && "Confirm Rejection"}
                     {kind === "retry" && "Start Retry"}
                     {kind === "finish" && "Finish Run"}

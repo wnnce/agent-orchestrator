@@ -1,5 +1,6 @@
 import type {
   PipelineActionName,
+  PipelineHumanWait,
   PipelineNodeExecutorType,
   PipelineNodeRunStatus,
   PipelineRunRecord,
@@ -78,7 +79,28 @@ const STATUS_STYLES: Record<PipelineRunStatus, StatusStyle> = {
 
 export function getPipelineStatusStyle(
   status: PipelineRunStatus | PipelineNodeRunStatus,
+  humanWait?: PipelineHumanWait,
 ): StatusStyle {
+  if (status === "waiting_confirmation" && humanWait) {
+    if (humanWait.kind === "needs_input") {
+      return {
+        label: "Needs Input",
+        shortLabel: "Input",
+        badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25",
+        dotClass: "bg-indigo-500 animate-pulse",
+        borderAccentClass: "border-l-indigo-500",
+      };
+    }
+    if (humanWait.kind === "loop_breaker") {
+      return {
+        label: "Loop Limit",
+        shortLabel: "Loop Cap",
+        badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+        dotClass: "bg-amber-500 animate-pulse",
+        borderAccentClass: "border-l-amber-500",
+      };
+    }
+  }
   return STATUS_STYLES[status] ?? STATUS_STYLES.queued;
 }
 
@@ -120,9 +142,9 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
     label: "Rework",
     badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
   },
-  pipeline_request_confirmation: {
-    label: "Confirm",
-    badgeClass: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25",
+  pipeline_request_input: {
+    label: "Input Requested",
+    badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25",
   },
   pipeline_fail: {
     label: "Failed",
@@ -135,6 +157,10 @@ const ACTION_STYLES: Record<PipelineActionName, ActionStyle> = {
   human_approve: {
     label: "Approved",
     badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+  },
+  human_respond: {
+    label: "Responded",
+    badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25",
   },
   human_reject: {
     label: "Rejected",

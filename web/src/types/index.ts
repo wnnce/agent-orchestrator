@@ -468,10 +468,11 @@ export type PipelineWorkspaceStatus = "none" | "active" | "cleaned";
 export type PipelineActionName =
   | "pipeline_next"
   | "pipeline_prev"
-  | "pipeline_request_confirmation"
+  | "pipeline_request_input"
   | "pipeline_fail"
   | "pipeline_finish"
   | "human_approve"
+  | "human_respond"
   | "human_reject"
   | "human_retry"
   | "human_finish"
@@ -479,6 +480,90 @@ export type PipelineActionName =
   | "system_fallback"
   | "system_loop_breaker"
   | "system_settled";
+
+export type PipelineInputField =
+  | {
+      name: string;
+      label: string;
+      description?: string;
+      required?: boolean;
+      type: "select";
+      options: string[];
+      allowOther?: boolean;
+      defaultValue?: string;
+    }
+  | {
+      name: string;
+      label: string;
+      description?: string;
+      required?: boolean;
+      type: "multi_select";
+      options: string[];
+      defaultValue?: string[];
+    }
+  | {
+      name: string;
+      label: string;
+      description?: string;
+      required?: boolean;
+      type: "text";
+      placeholder?: string;
+      defaultValue?: string;
+    }
+  | {
+      name: string;
+      label: string;
+      description?: string;
+      required?: boolean;
+      type: "textarea";
+      placeholder?: string;
+      defaultValue?: string;
+    }
+  | {
+      name: string;
+      label: string;
+      description?: string;
+      required?: boolean;
+      type: "number";
+      min?: number;
+      max?: number;
+      integer?: boolean;
+      placeholder?: string;
+      defaultValue?: number;
+    }
+  | {
+      name: string;
+      label: string;
+      description?: string;
+      required?: boolean;
+      type: "boolean";
+      defaultValue?: boolean;
+    };
+
+export type PipelineHumanWaitKind = "gate_approval" | "needs_input" | "loop_breaker";
+
+export type PipelineHumanWait =
+  | {
+      kind: "gate_approval";
+      summary: string;
+      fields?: PipelineInputField[];
+    }
+  | {
+      kind: "needs_input";
+      summary: string;
+      question: string;
+      fields: PipelineInputField[];
+      askKey?: string;
+    }
+  | {
+      kind: "loop_breaker";
+      summary: string;
+      edge: string;
+      loopCount: number;
+      maxLoops: number;
+      targetNodeId: string;
+      originalFeedback?: string;
+    };
 
 export type PipelineActorType = "agent" | "ts" | "human" | "system";
 
@@ -612,9 +697,18 @@ export interface PipelineStepCacheEntry {
   value?: unknown;
 }
 
+export interface PipelineAskStateEntry {
+  status: "waiting" | "answered";
+  startedAt: string;
+  answeredAt?: string;
+  actorId?: string;
+  values?: Record<string, unknown>;
+}
+
 export interface PipelineStepState {
   steps?: Record<string, PipelineStepCacheEntry>;
   waits?: Record<string, PipelineWaitStateEntry>;
+  asks?: Record<string, PipelineAskStateEntry>;
 }
 
 export interface PipelineActionContextPayload {
@@ -623,7 +717,8 @@ export interface PipelineActionContextPayload {
   reason?: string;
   feedback?: string;
   question?: string;
-  options?: string[];
+  fields?: PipelineInputField[];
+  values?: Record<string, unknown>;
   targetNodeId?: string;
   artifacts?: string[];
   data?: Record<string, unknown>;
@@ -658,6 +753,7 @@ export interface PipelineNodeRunRecord {
   agentTurnId?: string;
   reminderSent: boolean;
   pendingDecision?: PipelineAgentDecision;
+  humanWait?: PipelineHumanWait;
   outputSummary?: string;
   finalAction?: PipelineActionName;
   errorMessage?: string;

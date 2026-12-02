@@ -320,6 +320,7 @@ export function PipelineOverviewPanel({
                   act.context.content ||
                   act.context.feedback ||
                   act.context.humanNote ||
+                  (act.context.values && Object.keys(act.context.values).length > 0) ||
                   (act.context.artifacts && act.context.artifacts.length > 0),
                 );
 
@@ -441,6 +442,17 @@ export function PipelineOverviewPanel({
                               <p className="text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
                                 {act.context.humanNote}
                               </p>
+                            </div>
+                          )}
+
+                          {act.context.values && Object.keys(act.context.values).length > 0 && (
+                            <div className="space-y-1">
+                              <div className="font-mono text-[10px] uppercase text-indigo-700 dark:text-indigo-400">
+                                Submitted Values
+                              </div>
+                              <pre className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--bg-code)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-code)] overflow-x-auto">
+                                {JSON.stringify(act.context.values, null, 2)}
+                              </pre>
                             </div>
                           )}
 

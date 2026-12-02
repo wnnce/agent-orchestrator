@@ -1,12 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Clock, Database, FileText, Loader2, Radio, Terminal, Zap } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Database,
+  FileText,
+  Loader2,
+  MessageSquareText,
+  Radio,
+  ShieldCheck,
+  Terminal,
+  Undo2,
+  Zap,
+} from "lucide-react";
 import { ApiError, pipelinesApi } from "../../api";
 import { queryKeys } from "../../queries";
 import type { PipelineNodeRunRecord } from "../../types";
 import { formatDateTime } from "../../utils/formatters";
 import { LiveCountdown } from "../common/LiveTime";
 import { LogViewer, type LogEntry } from "../common/LogViewer";
+import { DynamicInputForm } from "./DynamicInputForm";
 import { PipelineNodeDuration, pipelineDurationWidthClassName } from "./PipelineDuration";
 import { getPipelineStatusStyle } from "./pipelineStatus";
 
@@ -15,6 +29,12 @@ interface PipelineTsNodePanelProps {
   isActive: boolean;
   onSignal?: () => Promise<void>;
   signaling?: boolean;
+  onRespond?: (values: Record<string, unknown>) => Promise<void>;
+  responding?: boolean;
+  canApprove?: boolean;
+  canReject?: boolean;
+  onApprove?: () => void;
+  onReject?: () => void;
 }
 
 type TsTab = "logs" | "state" | "context";
@@ -24,6 +44,12 @@ export function PipelineTsNodePanel({
   isActive,
   onSignal,
   signaling = false,
+  onRespond,
+  responding = false,
+  canApprove = false,
+  canReject = false,
+  onApprove,
+  onReject,
 }: PipelineTsNodePanelProps) {
   const [activeTab, setActiveTab] = useState<TsTab>("logs");
   const isTerminalNode =
@@ -76,8 +102,10 @@ export function PipelineTsNodePanel({
 
   const stepEntries = Object.entries(nodeRun.stepState?.steps ?? {});
   const waitEntries = Object.entries(nodeRun.stepState?.waits ?? {});
-  const stateCount = stepEntries.length + waitEntries.length;
-  const statusStyle = getPipelineStatusStyle(nodeRun.status);
+  const askEntries = Object.entries(nodeRun.stepState?.asks ?? {});
+  const stateCount = stepEntries.length + waitEntries.length + askEntries.length;
+  const statusStyle = getPipelineStatusStyle(nodeRun.status, nodeRun.humanWait);
+  const humanWait = nodeRun.status === "waiting_confirmation" ? nodeRun.humanWait : undefined;
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--bg-canvas)] select-text">
@@ -177,6 +205,96 @@ export function PipelineTsNodePanel({
           </div>
         </div>
 
+        {/* Human Wait Interaction Cards */}
+        {isActive && humanWait?.kind === "needs_input" && onRespond && (
+          <div className="p-5 rounded-[var(--radius-md)] bg-[var(--bg-surface)] border border-indigo-500/30 space-y-4">
+            <div className="flex items-start gap-2.5">
+              <div className="w-7 h-7 rounded-[var(--radius-sm)] bg-indigo-500/12 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
+                <MessageSquareText className="w-4 h-4" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  Human Input Required
+                  {humanWait.askKey && (
+                    <span className="ml-2 font-mono text-[10.5px] font-normal text-[var(--text-muted)]">
+                      ask: {humanWait.askKey}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  {humanWait.question}
+                </p>
+              </div>
+            </div>
+            <DynamicInputForm
+              fields={humanWait.fields}
+              submitLabel="Submit & Resume Code Node"
+              submitting={responding}
+              onSubmit={onRespond}
+            />
+          </div>
+        )}
+
+        {isActive && humanWait?.kind === "gate_approval" && (canApprove || canReject) && (
+          <div className="p-4 rounded-[var(--radius-md)] bg-violet-500/8 border border-violet-500/25 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <ShieldCheck className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+              <div className="text-xs text-[var(--text-primary)]">
+                <span className="font-semibold">等待门禁审批：</span>
+                <span className="text-[var(--text-secondary)]">{humanWait.summary}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {canApprove && onApprove && (
+                <button
+                  type="button"
+                  onClick={onApprove}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Approve</span>
+                </button>
+              )}
+              {canReject && onReject && (
+                <button
+                  type="button"
+                  onClick={onReject}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span>Reject</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {isActive && humanWait?.kind === "loop_breaker" && (
+          <div className="p-4 rounded-[var(--radius-md)] bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-[var(--text-primary)] space-y-1">
+                <div className="font-semibold">
+                  触发循环熔断 ({humanWait.edge}: {humanWait.loopCount}/{humanWait.maxLoops})
+                </div>
+                <div className="text-[var(--text-secondary)]">
+                  {humanWait.originalFeedback || humanWait.summary}
+                </div>
+              </div>
+            </div>
+            {canReject && onReject && (
+              <button
+                type="button"
+                onClick={onReject}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer shrink-0"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                <span>继续打回 ({humanWait.targetNodeId})</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Tab Body */}
         {activeTab === "logs" && (
           <LogViewer
@@ -231,6 +349,53 @@ export function PipelineTsNodePanel({
                       {entry.value !== undefined && (
                         <pre className="p-3 rounded-[var(--radius-sm)] bg-[var(--bg-code)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-code)] overflow-x-auto">
                           {JSON.stringify(entry.value, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider font-mono">
+                Human Inputs ({askEntries.length})
+              </h3>
+              {askEntries.length === 0 ? (
+                <div className="p-4 rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)]">
+                  No <code className="font-mono">ctx.ask</code> human input state recorded.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {askEntries.map(([key, entry]) => (
+                    <div
+                      key={key}
+                      className="p-4 rounded-[var(--radius-md)] bg-[var(--bg-surface)] border border-[var(--border-default)] space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                          {key}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                            entry.status === "answered"
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
+                              : "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25"
+                          }`}
+                        >
+                          {entry.status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[var(--text-muted)]">
+                        <span>Started: {formatDateTime(entry.startedAt)}</span>
+                        {entry.answeredAt && (
+                          <span>Answered: {formatDateTime(entry.answeredAt)}</span>
+                        )}
+                        {entry.actorId && <span>By: {entry.actorId}</span>}
+                      </div>
+                      {entry.values !== undefined && (
+                        <pre className="p-3 rounded-[var(--radius-sm)] bg-[var(--bg-code)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-code)] overflow-x-auto">
+                          {JSON.stringify(entry.values, null, 2)}
                         </pre>
                       )}
                     </div>

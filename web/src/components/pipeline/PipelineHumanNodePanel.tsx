@@ -30,13 +30,15 @@ export function PipelineHumanNodePanel({
   onApprove,
   onReject,
 }: PipelineHumanNodePanelProps) {
-  const statusStyle = getPipelineStatusStyle(nodeRun.status);
+  const statusStyle = getPipelineStatusStyle(nodeRun.status, nodeRun.humanWait);
   const ctx = triggerAction?.context;
   const contentMarkdown = ctx?.content ?? ctx?.feedback;
   const summary = ctx?.summary ?? nodeRun.outputSummary;
   const question = ctx?.question;
   const artifacts = ctx?.artifacts ?? [];
   const data = ctx?.data;
+  const approvalFields =
+    nodeRun.humanWait?.kind === "gate_approval" ? nodeRun.humanWait.fields : undefined;
 
   return (
     <div className="h-full overflow-y-auto bg-[var(--bg-canvas)] select-text">
@@ -77,6 +79,19 @@ export function PipelineHumanNodePanel({
 
           {summary && (
             <div className="text-xs text-[var(--text-secondary)] leading-relaxed">{summary}</div>
+          )}
+
+          {approvalFields && approvalFields.length > 0 && (
+            <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--bg-card)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)]">
+              Approval collects{" "}
+              <span className="font-mono font-medium text-[var(--text-primary)]">
+                {approvalFields.length}
+              </span>{" "}
+              structured field{approvalFields.length > 1 ? "s" : ""} (
+              {approvalFields.map((f) => f.label).join(", ")}). Click{" "}
+              <span className="font-medium text-[var(--text-primary)]">Approve & Advance</span> to
+              fill and submit.
+            </div>
           )}
 
           {isActive && nodeRun.status === "waiting_confirmation" && (canApprove || canReject) && (

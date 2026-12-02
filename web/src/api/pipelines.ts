@@ -146,6 +146,20 @@ export const pipelinesApi = {
     return data.run;
   },
 
+  async respondToRun(
+    runId: string,
+    params: {
+      values: Record<string, unknown>;
+      actorId?: string;
+    },
+  ): Promise<PipelineRunRecord> {
+    const data = await http.post<{ run: PipelineRunRecord }>(
+      `/pipeline-runs/${encodeURIComponent(runId)}/respond`,
+      params,
+    );
+    return data.run;
+  },
+
   async rejectRun(
     runId: string,
     params: {
