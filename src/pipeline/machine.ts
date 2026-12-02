@@ -61,9 +61,6 @@ export interface PipelineMachineEnv {
         mode: "advance" | "rework",
       ) => Record<string, unknown>)
     | undefined;
-  /** Returns optional declared form fields for a `node.human` checkpoint. */
-  readonly humanFieldsFor?:
-    ((nodeId: string) => readonly PipelineInputField[] | undefined) | undefined;
 }
 
 export type PipelineCommand =
@@ -387,15 +384,14 @@ export function planNewRun(params: {
     | "stateVersion"
   >;
   readonly firstNode: PipelineNodeSnapshot;
-  readonly firstNodeHumanFields?: readonly PipelineInputField[] | undefined;
   readonly nodeRunId: string;
 }): { readonly run: PipelineRunRecord; readonly firstNodeRun: NewPipelineNodeRun } {
-  const { run, firstNode, firstNodeHumanFields, nodeRunId } = params;
+  const { run, firstNode, nodeRunId } = params;
   const entered = enterNode(
     { runId: run.runId, projectId: run.projectId, pipelineId: run.pipelineId },
     firstNode,
     nodeRunId,
-    { inputContext: { ...run.data }, humanFields: firstNodeHumanFields },
+    { inputContext: { ...run.data } },
     run.createdAt,
   );
   return {
@@ -693,7 +689,6 @@ function advance(
     {
       triggeredByRecordId: env.newRecordId,
       inputContext: nextNodeData,
-      humanFields: env.humanFieldsFor?.(nextNode.id),
     },
     env.now,
   );
@@ -770,7 +765,6 @@ function routeBack(
     {
       triggeredByRecordId: env.newRecordId,
       inputContext: targetNodeData,
-      humanFields: env.humanFieldsFor?.(target.id),
     },
     env.now,
   );
@@ -1010,7 +1004,6 @@ function retry(
       triggeredByRecordId: nodeRun.triggeredByRecordId ?? env.newRecordId,
       inputContext: nodeRun.inputContext,
       stepState: preserveStepState && node.executor === "ts" ? nodeRun.stepState : {},
-      humanFields: env.humanFieldsFor?.(node.id),
     },
     env.now,
   );
@@ -1152,7 +1145,6 @@ function enterNode(
     readonly triggeredByRecordId?: string | undefined;
     readonly inputContext: Record<string, unknown>;
     readonly stepState?: PipelineStepState | undefined;
-    readonly humanFields?: readonly PipelineInputField[] | undefined;
   },
   now: string,
 ): {
@@ -1169,9 +1161,7 @@ function enterNode(
       ? {
           kind: "gate_approval",
           summary: statusSummary!,
-          ...(input.humanFields && input.humanFields.length > 0
-            ? { fields: input.humanFields }
-            : {}),
+          ...(node.fields ? { fields: node.fields } : {}),
         }
       : undefined;
   return {

@@ -343,7 +343,6 @@ export class PipelineEngine {
         updatedAt: now,
       },
       firstNode: nodes[0]!,
-      firstNodeHumanFields: firstNodeCfg?.humanFields,
       nodeRunId: `pnr_${randomUUID()}`,
     });
 
@@ -691,7 +690,6 @@ export class PipelineEngine {
         newRecordId: `pact_${randomUUID()}`,
         newNodeRunId: `pnr_${randomUUID()}`,
         resolveNodeData,
-        humanFieldsFor: (nodeId) => def?.nodes.find((n) => n.id === nodeId)?.humanFields,
       });
       if (!transition) return state.run;
 

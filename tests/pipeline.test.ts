@@ -287,6 +287,13 @@ export default definePipeline({
       n.id === "design" ? { ...n, allowFinish: true } : n,
     );
     expect(computeTopologyHash(toNodesSnapshot(finishChange))).not.toBe(hashBefore);
+    // A human node's approval form is part of the rules a run is bound to
+    const fieldsChange = def.nodes.map((n) =>
+      n.id === "design"
+        ? { ...n, fields: [{ name: "env", label: "Env", type: "text" as const }] }
+        : n,
+    );
+    expect(computeTopologyHash(toNodesSnapshot(fieldsChange))).not.toBe(hashBefore);
 
     // Missing project var still loads (non-fatal static warning)
     const missingVarDefs = await loadProjectPipelines({

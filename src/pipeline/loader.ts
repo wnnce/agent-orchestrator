@@ -54,6 +54,7 @@ export function toNodesSnapshot(nodes: readonly PipelineNodeConfig[]): PipelineN
     prevTargets: [...n.prevTargets],
     maxLoops: n.maxLoops,
     allowFinish: n.allowFinish,
+    ...(n.fields !== undefined ? { fields: n.fields } : {}),
   }));
 }
 
@@ -306,7 +307,7 @@ export async function compilePipelineBlueprint(
       maxLoops = validateMaxLoops(pipelineId, id, raw.maxLoops ?? 3);
     }
 
-    const humanFields = raw.executor === "human" ? raw.fields : undefined;
+    const fields = raw.executor === "human" ? raw.fields : undefined;
 
     nodes.push({
       id,
@@ -318,7 +319,7 @@ export async function compilePipelineBlueprint(
       ...(handler !== undefined ? { handler } : {}),
       ...(inputSchema !== undefined ? { inputSchema } : {}),
       ...(inputJsonSchema !== undefined ? { inputJsonSchema } : {}),
-      ...(humanFields !== undefined ? { humanFields } : {}),
+      ...(fields !== undefined ? { fields } : {}),
       ...(runtime !== undefined ? { runtime } : {}),
       concurrency,
       gate,

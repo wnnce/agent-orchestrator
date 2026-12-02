@@ -648,5 +648,23 @@ describe("pipeline state machine", () => {
       )!;
       expect(approved.newNodeRun?.inputContext).toEqual({ env: "prod", replicas: 3 });
     });
+
+    it("enters a human node with the approval form from its snapshot", () => {
+      const fields = [{ name: "env", label: "Env", type: "text" as const }];
+      const nodes = [
+        node({ id: "design", executor: "agent" }),
+        node({ id: "approve", executor: "human", gate: "manual", fields }),
+      ];
+      const base = state("design", "running");
+      const advanced = apply(
+        { ...base, nodes },
+        { kind: "ts_result", result: { action: "next", summary: "s", content: "c" } },
+      )!;
+      expect(advanced.newNodeRun?.humanWait).toEqual({
+        kind: "gate_approval",
+        summary: 'Waiting for human approval at "approve"',
+        fields,
+      });
+    });
   });
 });

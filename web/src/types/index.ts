@@ -576,6 +576,8 @@ export interface PipelineNodeSnapshot {
   prevTargets: string[];
   maxLoops: number;
   allowFinish: boolean;
+  /** Human nodes only: the form a person fills in when approving. */
+  fields?: PipelineInputField[];
 }
 
 export interface PipelineRevisionRecord {

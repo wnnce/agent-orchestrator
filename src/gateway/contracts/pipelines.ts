@@ -43,6 +43,7 @@ export const pipelineNodeSnapshotSchema = z
     prevTargets: z.array(z.string()).readonly(),
     maxLoops: z.number().int(),
     allowFinish: z.boolean(),
+    fields: z.array(pipelineInputFieldSchema).readonly().optional(),
   })
   .openapi("PipelineNodeSnapshot");
 

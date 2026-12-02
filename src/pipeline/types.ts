@@ -132,8 +132,8 @@ export interface PipelineNodeConfig {
   readonly inputSchema?: PipelineInputSchema | undefined;
   /** Standard JSON Schema representation of `inputSchema` (included in topology snapshots). */
   readonly inputJsonSchema?: Record<string, unknown> | undefined;
-  /** Optional form fields declared on a `node.human` node, validated on approval. */
-  readonly humanFields?: readonly PipelineInputField[] | undefined;
+  /** Human nodes only: the form a person fills in when approving, merged into the next `data`. */
+  readonly fields?: readonly PipelineInputField[] | undefined;
   readonly runtime?: PipelineNodeRuntimeConfig | undefined;
   readonly concurrency: number;
   readonly gate: PipelineNodeGate;
@@ -173,6 +173,8 @@ export interface PipelineNodeSnapshot {
   readonly prevTargets: readonly string[];
   readonly maxLoops: number;
   readonly allowFinish: boolean;
+  /** Human nodes only: the form a person fills in when approving. */
+  readonly fields?: readonly PipelineInputField[] | undefined;
 }
 
 export interface PipelineRevisionRecord {
