@@ -238,15 +238,27 @@ executed.
 
 ## Documentation
 
-- `docs/designs/<NN>-<kebab-title>/README.md`: design proposals, numbered sequentially. Recent
-  designs are written in Chinese; follow that. Outline: overview table (status `Draft` |
-  `In Review` | `Accepted` | `Superseded`, target module, date), context and motivation, goals and
-  non-goals, detailed design, configuration, implementation phases and tests, alternatives and
-  tradeoffs. After implementing, add an implementation-notes section for anything that diverged.
-- `docs/references/`: setup guides and SDK references (e.g. `pipeline-sdk.md`,
-  `runtime-setup.md`). Update them when the behavior they describe changes.
+See `docs/README.md` for the full documentation map, readability principles, and maintenance
+contracts, and use `.agents/skills/orchestrator-docs/SKILL.md` with the templates in
+`docs/templates/` when adding or updating docs.
+
+- `docs/architecture/<topic>.md`: living docs explaining how each core subsystem works today
+  (responsibilities, state ownership, lifecycles, invariants, recovery). Update when behavior or
+  boundaries change.
+- `docs/guides/<topic>.md`: how-to guides for deployment, project authoring, and operations.
+- `docs/references/<topic>.md`: exact SDK, config, and API contracts (e.g. `pipeline-sdk.md`,
+  `listeners.md`, `project-reload.md`, `runtime-setup.md`). Keep strictly in sync with code.
+- `docs/designs/<NN>-<kebab-title>/README.md`: design proposals, numbered sequentially from the
+  current maximum (duplicate numbers from parallel branches are fine; do not renumber existing
+  directories). When implemented, mark `Implemented`, note divergences, and fold durable behavior
+  into `architecture/` or `references/`.
+- `docs/designs/adrs/ADR-<NNNN>-<kebab-title>.md`: short, append-only Architecture Decision Records
+  for single high-impact decisions. Supersede old ADRs with a new one instead of rewriting history.
 - `docs/memory/`: local, untracked session notes. They may be stale; verify against the code.
-- Write documentation as local files in the repository, not in external document services.
+- Keep `docs/README.md` and the corresponding directory index in sync whenever adding, moving, or
+  renaming a document.
+- Write documentation in clear, human-readable Chinese as local files in the repository, not in
+  external document services.
 - Leave a new or substantially rewritten design document uncommitted until the user has reviewed it
   and asked for it to be committed.
 
