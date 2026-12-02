@@ -45,7 +45,7 @@ function TimelineItem({
             type="button"
             disabled={!onOpen}
             onClick={onOpen}
-            className="text-small font-medium text-fg enabled:cursor-pointer enabled:hover:underline"
+            className="text-left text-small font-medium text-fg enabled:cursor-pointer enabled:hover:underline"
           >
             {nodeName(record.nodeId)}
             {record.toNodeId && record.toNodeId !== record.nodeId
@@ -95,7 +95,7 @@ export function RunOverview({
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge look={runStatus(run.status, humanWaitOf(detail))} />
-          {run.outcome && <Badge tone="neutral">{OUTCOME[run.outcome.kind]}</Badge>}
+          {run.outcome?.kind === "finished" && <Badge tone="neutral">{OUTCOME.finished}</Badge>}
           <span className="text-small text-fg-muted">
             <LiveDuration {...runTiming(run, activeNodeRun(detail))} />
             {reworks > 0 && ` · ${reworks} rework${reworks === 1 ? "" : "s"}`}
@@ -139,9 +139,9 @@ export function RunOverview({
               </a>
             ))}
             {branch && (
-              <span className="flex h-control-sm items-center gap-1.5 rounded-md border border-border bg-surface pr-1 pl-3 font-mono text-small">
+              <span className="flex h-control-sm max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface pr-1 pl-3 font-mono text-small">
                 <GitBranch className="size-3.5 text-fg-muted" />
-                <span className="max-w-56 truncate">{branch}</span>
+                <span className="min-w-0 truncate">{branch}</span>
                 <CopyButton text={branch} label="Copy branch" />
               </span>
             )}

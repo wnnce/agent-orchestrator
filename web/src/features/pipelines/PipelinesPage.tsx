@@ -1,5 +1,5 @@
 import { ChevronDown, GitBranch, Plus, Search } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import type { PipelineRunRecord, PipelineSummary } from "@/api/types";
 import { paths } from "@/app/paths";
@@ -96,10 +96,12 @@ function Board({
   projectId,
   pipeline,
   version,
+  versionPicker,
 }: {
   projectId: string;
   pipeline: PipelineSummary;
   version: number;
+  versionPicker: ReactNode;
 }) {
   const isDesktop = useIsDesktop();
   const runsQuery = usePipelineRuns(projectId, pipeline.id, version);
@@ -122,6 +124,7 @@ function Board({
   return (
     <>
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+        {versionPicker}
         <div className="relative lg:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-faint" />
           <Input
@@ -181,7 +184,7 @@ function Board({
                 isFlowOpen(run.status) ? nodeName(run.currentNodeId) : runStatus(run.status).label,
                 run.statusSummary,
               ]
-                .filter(Boolean)
+                .filter((part, index, parts) => part && parts.indexOf(part) === index)
                 .join(" · ")}
               trailing={<RelativeTime at={run.updatedAt} />}
             />
@@ -239,26 +242,6 @@ export function PipelinesPage() {
         leading={<ProjectDrawerButton />}
         actions={
           <>
-            {versions.length > 1 && (
-              <Select
-                aria-label="Version"
-                value={String(version)}
-                className="w-28"
-                onChange={(e) => {
-                  const next = new URLSearchParams(params);
-                  if (Number(e.target.value) === pipeline.currentVersion) next.delete("version");
-                  else next.set("version", e.target.value);
-                  setParams(next, { replace: true });
-                }}
-              >
-                {versions.map((v) => (
-                  <option key={v} value={v}>
-                    v{v}
-                    {v === pipeline.currentVersion ? " (current)" : ""}
-                  </option>
-                ))}
-              </Select>
-            )}
             {isDesktop ? (
               <Button
                 variant="primary"
@@ -286,6 +269,28 @@ export function PipelinesPage() {
           projectId={project.projectId}
           pipeline={pipeline}
           version={version}
+          versionPicker={
+            versions.length > 1 && (
+              <Select
+                aria-label="Version"
+                value={String(version)}
+                className="lg:w-40"
+                onChange={(e) => {
+                  const next = new URLSearchParams(params);
+                  if (Number(e.target.value) === pipeline.currentVersion) next.delete("version");
+                  else next.set("version", e.target.value);
+                  setParams(next, { replace: true });
+                }}
+              >
+                {versions.map((v) => (
+                  <option key={v} value={v}>
+                    v{v}
+                    {v === pipeline.currentVersion ? " (current)" : ""}
+                  </option>
+                ))}
+              </Select>
+            )
+          }
         />
       </PageBody>
       {starting && (

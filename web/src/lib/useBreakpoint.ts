@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-const DESKTOP_QUERY = "(min-width: 64rem)";
+// The `lg` breakpoint (64rem at the default 16px root size).
+const DESKTOP_QUERY = "(min-width: 1024px)";
 
 function subscribe(onChange: () => void): () => void {
   const query = window.matchMedia(DESKTOP_QUERY);
