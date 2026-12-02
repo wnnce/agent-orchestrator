@@ -2,7 +2,13 @@ import type { SessionRoute } from "../../domain/types.ts";
 import type { SessionStream } from "../../session/stream.ts";
 import type { Logger } from "../../observability/logger.ts";
 import type { SessionManager } from "../../session/index.ts";
-import type { Channel, InboundCommand, InboundEnvelope, InboundSink } from "../types.ts";
+import type {
+  Channel,
+  InboundCommand,
+  InboundCommandReply,
+  InboundEnvelope,
+  InboundSink,
+} from "../types.ts";
 import { buildFeishuCard } from "./card.ts";
 import { FeishuClient, type FeishuClientConfig } from "./client.ts";
 import { FeishuSessionStreamer } from "./streamer.ts";
@@ -44,27 +50,29 @@ export class FeishuChannel implements Channel {
     return () => this.streamer.discardTurn(session.sessionId, turn);
   }
 
-  async afterCommand(
+  prepareCommand(
     envelope: InboundEnvelope,
     command: InboundCommand,
     session: SessionRoute | undefined,
-  ): Promise<void> {
+  ): InboundCommandReply | undefined {
     // A closed session is confirmed by the close watcher once its resources are released.
     if (command !== "cancel") return;
-    await this.client
-      .sendCard({
-        receiveId: envelope.conversation.conversationId,
-        rootId: replyRoot(envelope),
-        card: buildFeishuCard({
-          title: "会话",
-          headerTemplate: "grey",
-          statusLine: session ? "当前任务已取消" : "无活跃会话",
-          isFinished: true,
-        }),
-      })
-      .catch((error) =>
-        this.deps.logger.warn("failed to send Feishu cancel confirmation card", { error }),
-      );
+    return async () => {
+      await this.client
+        .sendCard({
+          receiveId: envelope.conversation.conversationId,
+          rootId: replyRoot(envelope),
+          card: buildFeishuCard({
+            title: "会话",
+            headerTemplate: "grey",
+            statusLine: session ? "当前任务已取消" : "无活跃会话",
+            isFinished: true,
+          }),
+        })
+        .catch((error) =>
+          this.deps.logger.warn("failed to send Feishu cancel confirmation card", { error }),
+        );
+    };
   }
 
   async start(onMessage: InboundSink): Promise<void> {

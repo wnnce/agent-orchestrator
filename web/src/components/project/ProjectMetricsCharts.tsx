@@ -13,6 +13,7 @@ const SOURCE_LABEL: Record<string, string> = {
   web: "Web",
   feishu: "飞书",
   wecom: "企业微信",
+  telegram: "Telegram",
   task: "Task",
   pipeline: "Pipeline",
 };

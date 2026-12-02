@@ -244,7 +244,9 @@ export class ProjectRuntime {
           await this.turns.submit(sessionId, input, { turnId });
         },
         archive: (sessionId) => this.sessions.archive(sessionId, "pipeline_node_completed"),
-        interrupt: (sessionId) => this.turns.interrupt(sessionId),
+        interrupt: async (sessionId) => {
+          await this.turns.interrupt(sessionId);
+        },
       },
     });
     this.hooks = new ProjectHooks(

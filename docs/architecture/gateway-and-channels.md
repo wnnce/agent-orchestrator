@@ -78,19 +78,30 @@ sequenceDiagram
   Inbox->>Inb: dispatch(envelope)
   Inb->>Inb: Store.claimInboundMessage(messageId) 原子占位
   alt /cancel 或 /close
+    Inb->>IM: prepareCommand() 准备回执
     Inb->>Sess: interrupt 或 close
-    Inb-->>IM: afterCommand 确认消息
+    Inb-->>IM: 命令执行结束后调用回执
   else 普通消息
     Inb->>Sess: 无活跃会话时新建并绑定外部会话 ID
-    Inb->>IM: beforeTurn() 订阅 SessionStream 开始流式卡片
+    Inb->>IM: beforeTurn() 接收预分配的回合 ID 并准备流式回复
     Inb->>Sess: submitTurn()（失败时回滚 beforeTurn 并释放去重占位）
-    Stream-->>IM: 节流更新卡片 / 流式 Markdown
+    Stream-->>IM: 节流更新流式回复
   end
 ```
 
 - **飞书（`src/channels/feishu/`）**：通过 `@larksuiteoapi/node-sdk` 的 `WSClient` 建立持久长连接接收 `im.message.receive_v1`（无需公网回调 URL），忽略机器人消息、剥离 `@_user_N` 提及、以 `root_id ?? parent_id` 作为线程 ID；出站由 `FeishuSessionStreamer` 按默认 600ms 节流刷新交互卡片。
 - **企业微信（`src/channels/wecom/`）**：通过 `@wecom/aibot-node-sdk` 建立 WebSocket 长连接，支持群聊（`chatid`）与单聊（`from.userid`），剥离前导 `@Bot`；出站由 `WeComSessionStreamer` 按默认 250ms 节流调用 `replyStream` 流式更新 Markdown。
 - **控制命令优先**：`/cancel [turnId]` 和 `/close` 不受入站队列上限拦截，且直接排在当前正在处理的单条消息之后（`/close` 还会取消该会话队列里尚未开始的积压消息）。
+
+#### Telegram 私聊
+
+Telegram 通道只接收白名单内的人类用户发来的私聊文本。普通私聊和各个话题独立绑定会话，回复回到原私聊或话题。配置字段见 [服务配置](../references/config-and-project-yaml.md#telegram-私聊)。
+
+通道长轮询 `getUpdates`。跳过不符合条件的更新或拿到入站队列回执后，才推进 Telegram 的确认位置。确认后的消息仍可能在进程异常退出时随内存队列丢失。网络和服务端故障会触发退避，限流按 Telegram 指定的时间重试。遇到 HTTP 409，轮询会停止并保留待处理更新。排除同一 Bot 上的其他轮询实例或 webhook 后，重启服务即可恢复接收。
+
+通道按回合 ID 显示原生草稿，并把最终回复分段发成持久消息。HTML 实体解析失败时，该段会改发纯文本。代理若明确不支持草稿接口，通道会显示输入状态并在回合结束时发送回复。回合失败或中断时，最终回复先说明状态，再附上已有的文本。
+
+`/cancel` 请求中断当前回合，草稿上的停止按钮只中断与草稿匹配的回合。Telegram 发起的回合通过最终回复报告中断。若 `/cancel` 成功中断同一会话中从 Studio 等入口发起的回合，通道会发送一次中断提示。`/close` 或 Studio 关闭会话后，通道在该会话已收到的最终回复之后发送一次关闭提示。`/cancel` 和 `/close` 在找不到会话时会提示用户。上述消息通过出站队列发送，即使 Telegram 限流，同一会话仍可继续处理后续命令。
 
 ### 3.4 单向出站通知（`src/notifications/`）
 

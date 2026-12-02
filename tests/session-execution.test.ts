@@ -190,12 +190,19 @@ describe("session execution and control", () => {
     const first = await runtime.turns.submit(sessionId, "long");
     await agent.started(1);
     const second = await runtime.turns.submit(sessionId, "next");
-    await runtime.turns.interrupt(sessionId);
+    expect(await runtime.turns.interrupt(sessionId)).toBe(first.id);
     await agent.started(2);
     expect((await store.getTurn(first.id))?.status).toBe("interrupted");
     await agent.finish(1);
     await runtime.turns.waitForIdle(sessionId);
     expect((await store.getTurn(second.id))?.status).toBe("completed");
+  });
+  test("cancel reports no interruption when the active turn completes on its own", async () => {
+    spyOn(agent, "interruptTurn").mockImplementation(async () => agent.finish(0));
+    const turn = await runtime.turns.submit(sessionId, "finishes during cancel");
+    await agent.started(1);
+    expect(await runtime.turns.interrupt(sessionId)).toBeUndefined();
+    expect((await store.getTurn(turn.id))?.status).toBe("completed");
   });
   test("turns send no notifications of their own", async () => {
     runtime.project.notifications = [{ type: "log", name: "alerts" }];
@@ -353,7 +360,7 @@ describe("session execution and control", () => {
     const first = await runtime.turns.submit(sessionId, "long");
     await agent.started(1);
     const second = await runtime.turns.submit(sessionId, "queued");
-    await runtime.turns.interrupt(sessionId, second.id);
+    expect(await runtime.turns.interrupt(sessionId, second.id)).toBe(second.id);
     expect((await store.getTurn(second.id))?.status).toBe("interrupted");
     expect((await store.getTurn(first.id))?.status).toBe("in_progress");
     await agent.finish(0);

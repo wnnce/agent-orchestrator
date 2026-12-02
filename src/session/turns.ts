@@ -73,8 +73,8 @@ interface ActiveTurn {
   canceled: boolean;
   settled: boolean;
   output?: string;
-  readonly completed: Promise<void>;
-  readonly resolve: () => void;
+  readonly completed: Promise<TurnOutcome | undefined>;
+  readonly resolve: (outcome: TurnOutcome | undefined) => void;
 }
 
 /** What is going on in one session in this process. A session with nothing going on has none. */
@@ -164,26 +164,27 @@ export class SessionTurns {
 
   /**
    * Interrupts the running turn, or the given one, and waits for it to stop. A turn that is still
-   * queued is dropped instead.
+   * queued is dropped instead. Returns the ID of the turn interrupted by this request, if any.
    */
-  async interrupt(sessionId: string, turnId?: string): Promise<void> {
+  async interrupt(sessionId: string, turnId?: string): Promise<string | undefined> {
     await this.slots.get(sessionId)?.admission?.catch(() => {});
     const route = await this.route(sessionId);
     const slot = this.slots.get(sessionId);
     if (turnId && slot?.queue.some(({ turn }) => turn.id === turnId)) {
-      await this.cancelQueued(sessionId, turnId);
-      return;
+      return (await this.cancelQueued(sessionId, turnId)) ? turnId : undefined;
     }
     const active = slot?.active;
     if (!active || active.settled || (turnId && active.turn.id !== turnId)) return;
-    if (!active.canceled) {
+    const requested = !active.canceled;
+    if (requested) {
       active.canceled = true;
       if (active.runtimeId) {
         const { runtime, context } = this.runtimeFor(route);
         await runtime.interruptTurn(context, route.runtimeSessionId ?? "", active.runtimeId);
       }
     }
-    await this.bounded(active.completed, "turn interrupt timed out");
+    const outcome = await this.bounded(active.completed, "turn interrupt timed out");
+    return requested && outcome === "interrupted" ? active.turn.id : undefined;
   }
 
   async compact(sessionId: string): Promise<void> {
@@ -369,10 +370,7 @@ export class SessionTurns {
         continue;
       }
       const route = entity.toRoute();
-      let resolve!: () => void;
-      const completed = new Promise<void>((r) => {
-        resolve = r;
-      });
+      const { promise: completed, resolve } = Promise.withResolvers<TurnOutcome | undefined>();
       const active: ActiveTurn = {
         turn,
         trace: new TurnTrace(queued.traceContext, {
@@ -530,7 +528,7 @@ export class SessionTurns {
     } finally {
       const slot = this.slots.get(sessionId);
       if (slot?.active === active) slot.active = undefined;
-      active.resolve();
+      active.resolve(finished?.status);
     }
     if (finished && !this.stopping) this.deps.onTurnFinished?.(finished);
   }
@@ -547,16 +545,17 @@ export class SessionTurns {
   }
 
   /** Drops a session's queued turns, or only `turnId`. */
-  private async cancelQueued(sessionId: string, turnId?: string): Promise<void> {
+  private async cancelQueued(sessionId: string, turnId?: string): Promise<boolean> {
     const slot = this.slots.get(sessionId);
-    if (!slot) return;
+    if (!slot) return false;
     const canceled = slot.queue.filter(({ turn }) => !turnId || turn.id === turnId);
-    if (!canceled.length) return;
+    if (!canceled.length) return false;
     const kept = slot.queue.filter((queued) => !canceled.includes(queued));
     slot.queue.splice(0, slot.queue.length, ...kept);
     const route = await this.deps.store.getSession(sessionId);
-    if (!route) return;
+    if (!route) return false;
     for (const { turn } of canceled) await this.finishQueued(route, turn);
+    return true;
   }
 
   private runtimeFor(route: SessionRoute) {
@@ -571,12 +570,12 @@ export class SessionTurns {
     return (await this.entity(sessionId)).toRoute();
   }
 
-  private async bounded(task: Promise<unknown>, message: string): Promise<void> {
+  private async bounded<T>(task: Promise<T>, message: string): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([
+      return await Promise.race([
         task,
-        new Promise((_, reject) => {
+        new Promise<never>((_, reject) => {
           timer = setTimeout(
             () => reject(new Error(message)),
             this.deps.controlTimeoutMs ?? 10_000,

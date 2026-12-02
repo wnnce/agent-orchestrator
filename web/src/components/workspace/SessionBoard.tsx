@@ -234,6 +234,12 @@ function SessionCard({
             <span>企业微信</span>
           </span>
         )}
+        {channel === "telegram" && (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-xs)] font-medium bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+            <MessageSquare className="w-2.5 h-2.5" />
+            <span>Telegram</span>
+          </span>
+        )}
         {(channel === "web" || (!channel && !s.externalConversationId)) && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-xs)] font-medium bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
             <Radio className="w-2.5 h-2.5" />

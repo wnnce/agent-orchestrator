@@ -67,6 +67,12 @@ channels:
     botId: "" # WeCom intelligent bot BotID (API mode from admin console)
     secret: "" # WeCom intelligent bot Secret
     # wsUrl: wss://openws.work.weixin.qq.com # Optional WebSocket gateway URL, defaults to official gateway
+  telegram:
+    enabled: false
+    botToken: "" # Telegram BotFather token
+    allowedUserIds: [] # At least one allowlist must be non-empty when enabled
+    allowedChatIds: [] # If both lists are set, both must match
+    # apiBaseUrl: https://api.telegram.org # Optional Bot API proxy base URL
 
 # 8. Outbound notifications (global notification endpoints inherited by all projects)
 # Projects inherit all global channels by default; project channels with the same name override global ones.

@@ -88,9 +88,41 @@ export const wecomConfigSchema = z
     message: "botId and secret are required when WeCom is enabled",
   });
 
+const telegramId = z
+  .union([z.string().trim().regex(/^\d+$/).transform(Number), z.number()])
+  .pipe(z.int().positive())
+  .transform(String);
+
+const telegramConfigSchema = z
+  .strictObject({
+    enabled: z.boolean().default(false),
+    botToken: optionalText,
+    allowedUserIds: z.array(telegramId).default([]),
+    allowedChatIds: z.array(telegramId).default([]),
+    apiBaseUrl: z
+      .url({ protocol: /^https?$/ })
+      .refine((value) => {
+        const url = URL.parse(value);
+        return !!url && !url.search && !url.hash && !url.username && !url.password;
+      }, "apiBaseUrl must be a Bot API base URL without credentials, query or fragment")
+      .default("https://api.telegram.org"),
+  })
+  .refine((config) => !config.enabled || !!config.botToken, {
+    path: ["botToken"],
+    message: "botToken is required when Telegram is enabled",
+  })
+  .refine(
+    (config) => !config.enabled || config.allowedUserIds.length + config.allowedChatIds.length > 0,
+    {
+      path: ["allowedUserIds"],
+      message: "allowedUserIds or allowedChatIds must be non-empty when Telegram is enabled",
+    },
+  );
+
 export const channelsConfigSchema = z.strictObject({
   feishu: feishuConfigSchema.prefault({}),
   wecom: wecomConfigSchema.prefault({}),
+  telegram: telegramConfigSchema.prefault({}),
 });
 
 export const hierarchicalAppConfigSchema = z.strictObject({
@@ -202,6 +234,7 @@ export type RouterConfig = z.output<typeof routerConfigSchema>;
 export type TitlesConfig = z.output<typeof titlesConfigSchema>;
 export type FeishuConfig = z.output<typeof feishuConfigSchema>;
 export type WeComConfig = z.output<typeof wecomConfigSchema>;
+export type TelegramConfig = z.output<typeof telegramConfigSchema>;
 
 export interface AppConfig {
   /** Runtime for the global project and for projects that do not set runtime.type. */
@@ -216,6 +249,7 @@ export interface AppConfig {
   channels?: {
     feishu: FeishuConfig;
     wecom: WeComConfig;
+    telegram: TelegramConfig;
   };
   notifications?: NotificationConfig[] | undefined;
 

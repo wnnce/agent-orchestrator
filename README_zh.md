@@ -14,7 +14,7 @@
 
 Agent Orchestrator 把代码仓库以独立项目的形式托管起来，为每个项目提供长期运行的编码 Agent、隔离的 Git worktree，以及项目级的定时任务、多阶段流水线、HTTP Webhook 和事件监听器。
 
-你可以通过内置的 Web Studio、HTTP/SSE 接口，或者直接在飞书和企业微信中与 Agent 协作。
+你可以通过内置的 Web Studio、HTTP/SSE 接口，或者直接在飞书、企业微信和 Telegram 中与 Agent 协作。
 
 ## 为什么选择 Agent Orchestrator？
 
@@ -26,13 +26,13 @@ Agent Orchestrator 围绕这些场景做了几点设计：
 - **多运行时统一接入**：统一接入 Codex、Claude Code、Pi 和 ACP Agent，同时沿用各工具自身的原生登录和配置目录。
 - **多阶段流水线**：用 TypeScript 组合 Agent 节点、代码节点和人工审批/输入节点，节点间按约定格式传数据，支持打回重做、循环次数上限和结束后自动清理。
 - **项目级自动化扩展**：每个项目可自带定时任务、自定义工具、HTTP Webhook、事件监听器和 Skills，并支持热重载。
-- **双向对话与单向告警分离**：在 Web Studio、飞书或企业微信里与会话实时交互，同时通过独立通知队列向飞书、企微、Telegram 或自定义 Webhook 发送单向告警。
+- **双向对话与单向告警分离**：在 Web Studio、飞书、企业微信或 Telegram 里与会话实时交互，同时通过独立通知队列向飞书、企微、Telegram 或自定义 Webhook 发送单向告警。
 
 ## 系统架构
 
 ```mermaid
 flowchart LR
-  Clients["Web Studio / API / 飞书 / 企业微信"] --> Gateway["Gateway 与路由"]
+  Clients["Web Studio / API / 飞书 / 企业微信 / Telegram"] --> Gateway["Gateway 与路由"]
   Webhooks["外部 Webhook"] --> Gateway
 
   subgraph Project["Project Runtime"]
@@ -71,7 +71,7 @@ flowchart LR
 
 ### 聊天驱动的开发会话
 
-在飞书或企业微信里发起对话，自动匹配到对应项目并开启独立工作区，实时查看执行过程，需要时可以随时打断或补充指令。
+在飞书或企业微信里发起对话，自动匹配到对应项目并开启独立工作区，实时查看执行过程，需要时可以随时打断或补充指令。 Telegram 白名单内的用户可以在 Bot 私聊或话题中查看流式回复，并用 `/cancel` 取消回合或用 `/close` 关闭会话。 [Telegram 配置](docs/references/config-and-project-yaml.md#telegram-私聊)
 
 ### Webhook 触发自动化
 
@@ -142,7 +142,7 @@ Docker 部署与生产配置见 [快速开始指南](docs/guides/getting-started
 | 类别 | 支持项 |
 | --- | --- |
 | 编码 Agent 运行时 | Codex、Claude Code、Pi、Antigravity（基于 ACP 的 `agy`） |
-| 双向聊天通道 | 飞书、企业微信（WebSocket） |
+| 双向聊天通道 | 飞书、企业微信（WebSocket），Telegram（Bot 私聊） |
 | 单向通知 | 飞书、企业微信、Telegram、Webhook、Log |
 | 存储 | PostgreSQL、内存存储（开发/测试） |
 | 可观测性 | OpenTelemetry 链路追踪（OTLP/HTTP）、结构化 JSON 日志 |
@@ -172,7 +172,7 @@ src/
   tools/          工具注册表、审计与内置 Agent 工具
   workspace/      基础仓库同步与 Git worktree 管理
   persistence/    Store 接口、Drizzle Schema 与 Postgres/内存实现
-  channels/       飞书与企业微信聊天通道
+  channels/       飞书、企业微信和 Telegram 聊天通道
   notifications/  单向通知 Provider 与派发队列
 web/              Web Studio 前端
 projects/         托管项目目录（含 example 示例）

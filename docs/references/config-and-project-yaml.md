@@ -42,7 +42,20 @@
 | `titles.baseUrl` | `string` | 否 | `"https://api.openai.com/v1"` | 自动命名 OpenAI 兼容接口地址 |
 | `channels.feishu` | `object` | 否 | `{ enabled: false }` | `{ enabled, appId?, appSecret?, apiBaseUrl? }`；启用时 `appId`、`appSecret` 必填 |
 | `channels.wecom` | `object` | 否 | `{ enabled: false }` | `{ enabled, botId?, secret?, wsUrl? }`；启用时 `botId`、`secret` 必填 |
+| `channels.telegram` | `object` | 否 | 默认关闭 | Bot 私聊配置，字段见下表 |
 | `notifications` | `NotificationConfig[]` | 否 | `[]` | 全局单向通知配置，可被项目同名条目覆盖 |
+
+### Telegram 私聊
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | `false` | 启用 Bot API 长轮询 |
+| `botToken` | `string` | 无 | 启用时填写 BotFather 签发的 Token |
+| `allowedUserIds` | `(string \| number)[]` | `[]` | 允许发送消息的 Telegram 用户 ID |
+| `allowedChatIds` | `(string \| number)[]` | `[]` | 允许接入的 Telegram 私聊 ID |
+| `apiBaseUrl` | `string` | `https://api.telegram.org` | 可填写 HTTP(S) 反向代理的基础地址，代理须转发 `/bot<token>/<method>` 路径和 JSON，并允许至少 30 秒的长轮询 |
+
+启用时至少填写一份白名单。两份都填写时，用户 ID 和私聊 ID 必须分别命中对应名单。ID 须为正的安全整数，可以填写为数字或十进制字符串，统一按十进制字符串匹配。单向发送仍通过 `notifications` 配置。
 
 ### 1.2 `NotificationConfig` 结构
 

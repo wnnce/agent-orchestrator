@@ -104,6 +104,44 @@ feishu:
     expect(config.feishu.enabled).toBe(false);
   });
 
+  test("disables Telegram by default and in the sample config", async () => {
+    await writeFile(file, "{}");
+    expect((await loadConfig(file)).channels?.telegram.enabled).toBe(false);
+    expect((await loadConfig("config.example.yaml")).channels?.telegram.enabled).toBe(false);
+  });
+
+  test("normalizes Telegram allowlist IDs and accepts a proxy base URL", async () => {
+    await writeFile(
+      file,
+      `
+channels:
+  telegram:
+    enabled: true
+    botToken: "  123:test  "
+    allowedUserIds: [4321, "00042"]
+    allowedChatIds: [" 00047 ", 9007199254740991, "9007199254740991"]
+    apiBaseUrl: https://telegram.example.com/proxy/
+`,
+    );
+    expect((await loadConfig(file)).channels?.telegram).toEqual({
+      enabled: true,
+      botToken: "123:test",
+      allowedUserIds: ["4321", "42"],
+      allowedChatIds: ["47", "9007199254740991", "9007199254740991"],
+      apiBaseUrl: "https://telegram.example.com/proxy/",
+    });
+  });
+
+  describe.each(["allowedChatIds", "allowedUserIds"])("Telegram %s", (field) => {
+    test.each(["-47", '"-47"', "0", '"000"', "9007199254740992", '"9007199254740992"'])(
+      "rejects IDs outside the positive safe integer range: %s",
+      async (id) => {
+        await writeFile(file, `channels: { telegram: { ${field}: [${id}] } }`);
+        await expect(loadConfig(file)).rejects.toThrow(`channels.telegram.${field}`);
+      },
+    );
+  });
+
   test("ignores service environment variables and a neighboring .env file", async () => {
     const overrides = {
       HOST: "env-host",
@@ -146,6 +184,14 @@ feishu:
     ['allowUnauthenticated: "false"', "allowUnauthenticated"],
     ["logLevel: verbose", "logLevel"],
     ["feishu:\n  enabled: true", "feishu.appId"],
+    [
+      "channels: { telegram: { enabled: true, botToken: '  ', allowedUserIds: [1] } }",
+      "channels.telegram.botToken",
+    ],
+    [
+      "channels: { telegram: { enabled: true, botToken: '123:test' } }",
+      "channels.telegram.allowedUserIds",
+    ],
     ["unknownOption: true", "Unrecognized key"],
     ["codexBinary: /opt/external/codex", "Unrecognized key"],
     // Runtimes read their own configuration (~/.codex, ~/.claude, ~/.pi) since design 05.
