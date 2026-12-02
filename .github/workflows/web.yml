@@ -7,7 +7,6 @@ on:
     branches: ["**"]
     paths: &web-paths
       - "web/**"
-      - ".prettierrc.json"
       - ".github/workflows/web.yml"
   pull_request:
     paths: *web-paths
@@ -45,6 +44,9 @@ jobs:
 
       - name: Format
         run: bun run formatCheck
+
+      - name: Lint
+        run: bun run lint
 
       - name: Test
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
