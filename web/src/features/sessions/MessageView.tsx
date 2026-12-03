@@ -1,49 +1,60 @@
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronRight,
   FileDiff,
   Loader2,
+  Sparkles,
   Terminal,
+  User,
   Wrench,
   XCircle,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import type { AssistantMessage, ChatMessage, MessagePart } from "@/live/session";
 import { cn } from "@/lib/cn";
 import { cacheHitRate, formatTokenCount } from "@/lib/formatters";
+import type { AssistantMessage, ChatMessage, MessagePart } from "@/live/session";
+import { Collapsible } from "@/ui/Collapsible";
+import { CopyButton } from "@/ui/CopyButton";
 import { Markdown } from "@/ui/Markdown";
+
+function formatClock(iso: string): string {
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return "";
+  return new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function MessageHeader({ sender, createdAt }: { sender: "user" | "assistant"; createdAt: string }) {
+  const time = formatClock(createdAt);
+  const isUser = sender === "user";
+  return (
+    <div className="flex items-center gap-2 font-mono text-micro text-fg-faint select-none">
+      <span
+        className={cn(
+          "inline-flex size-5 shrink-0 items-center justify-center rounded-full",
+          isUser
+            ? "border border-border bg-surface-elevated text-fg-muted"
+            : "bg-accent text-on-accent",
+        )}
+      >
+        {isUser ? <User className="size-3" /> : <Sparkles className="size-3 fill-current" />}
+      </span>
+      <span className="font-sans text-caption font-semibold text-fg">
+        {isUser ? "You" : "Agent"}
+      </span>
+      {time && (
+        <>
+          <span>·</span>
+          <span className="tabular-nums">{time}</span>
+        </>
+      )}
+    </div>
+  );
+}
 
 function stateIcon(status: "running" | "completed" | "failed" | "streaming") {
   if (status === "running" || status === "streaming")
     return <Loader2 className="size-3.5 animate-spin text-accent-text" />;
   if (status === "failed") return <XCircle className="size-3.5 text-danger-text" />;
   return <CheckCircle2 className="size-3.5 text-success-text" />;
-}
-
-/** A collapsible step of the agent's work: thinking, a command, a tool call. */
-function Step({
-  icon,
-  title,
-  status,
-  children,
-}: {
-  icon: ReactNode;
-  title: ReactNode;
-  status?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <details className="group/step rounded-md border border-border-subtle bg-surface [&[open]>summary_.chev]:rotate-90">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 py-2 text-small text-fg-muted select-none [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="chev size-3.5 shrink-0 transition-transform" />
-        <span className="shrink-0 [&_svg]:size-3.5">{icon}</span>
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-        {status}
-      </summary>
-      {children && <div className="border-t border-border-subtle px-3 py-2">{children}</div>}
-    </details>
-  );
 }
 
 function json(value: unknown): string {
@@ -61,39 +72,61 @@ function PartView({ part }: { part: MessagePart }) {
       return <Markdown content={part.content} />;
     case "reasoning":
       return (
-        <Step
-          icon={<span className="text-caption">✦</span>}
+        <Collapsible
+          icon={<span className="text-micro">✦</span>}
           title={
             <span className={cn(part.status === "streaming" && "shimmer-text")}>
               {part.status === "streaming" ? "Thinking…" : "Thought"}
             </span>
           }
+          bodyClassName="bg-canvas/40"
         >
-          <div className="text-small whitespace-pre-wrap text-fg-muted">{part.content}</div>
-        </Step>
+          <div className="relative">
+            {part.content && (
+              <div className="absolute top-0 right-0">
+                <CopyButton text={part.content} label="Copy thought" />
+              </div>
+            )}
+            <div className="max-h-72 overflow-y-auto pr-8 text-small leading-relaxed whitespace-pre-wrap text-fg-muted">
+              {part.content || (part.status === "streaming" ? "Thinking…" : "")}
+            </div>
+          </div>
+        </Collapsible>
       );
     case "command":
       return (
-        <Step
+        <Collapsible
           icon={<Terminal />}
           title={<code className="font-mono text-fg">{part.command}</code>}
-          status={
+          trailing={
             <span className="flex shrink-0 items-center gap-1.5">
               {part.exitCode !== undefined && part.exitCode !== 0 && (
-                <span className="text-caption text-danger-text">exit {part.exitCode}</span>
+                <span className="font-mono text-micro text-danger-text">exit {part.exitCode}</span>
               )}
               {stateIcon(part.status)}
             </span>
           }
+          bodyClassName="bg-canvas/40"
         >
-          <pre className="max-h-80 overflow-auto font-mono text-caption whitespace-pre-wrap text-fg-muted">
-            {part.output || "(no output)"}
-          </pre>
-        </Step>
+          <div className="relative">
+            {part.output && (
+              <div className="absolute top-0 right-0">
+                <CopyButton text={part.output} label="Copy output" />
+              </div>
+            )}
+            <pre className="max-h-80 overflow-auto pr-8 font-mono text-caption leading-relaxed whitespace-pre-wrap text-fg-muted">
+              {part.output || "(no output)"}
+            </pre>
+          </div>
+        </Collapsible>
       );
-    case "tool":
+    case "tool": {
+      const hasArgs = Boolean(part.args && Object.keys(part.args).length > 0);
+      const hasResult = part.result !== undefined || Boolean(part.error);
+      const formattedArgs = hasArgs ? json(part.args) : "";
+      const formattedResult = part.error ?? (part.result !== undefined ? json(part.result) : "");
       return (
-        <Step
+        <Collapsible
           icon={<Wrench />}
           title={
             <span className="font-mono text-fg">
@@ -101,27 +134,50 @@ function PartView({ part }: { part: MessagePart }) {
               {part.toolName}
             </span>
           }
-          status={stateIcon(part.status)}
+          trailing={stateIcon(part.status)}
+          bodyClassName="bg-canvas/40"
         >
-          <div className="flex flex-col gap-2 font-mono text-caption">
-            {part.args && Object.keys(part.args).length > 0 && (
-              <pre className="max-h-60 overflow-auto whitespace-pre-wrap text-fg-muted">
-                {json(part.args)}
-              </pre>
+          <div className="flex flex-col gap-3 font-mono text-caption">
+            {hasArgs && (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-micro font-semibold tracking-wider text-fg-faint uppercase select-none">
+                    Parameters
+                  </span>
+                  <CopyButton text={formattedArgs} label="Copy parameters" />
+                </div>
+                <pre className="max-h-60 overflow-auto rounded-sm border border-border-subtle bg-surface p-2.5 leading-relaxed whitespace-pre-wrap text-fg-muted">
+                  {formattedArgs}
+                </pre>
+              </div>
             )}
-            {(part.result !== undefined || part.error) && (
-              <pre
-                className={cn(
-                  "max-h-60 overflow-auto border-t border-border-subtle pt-2 whitespace-pre-wrap",
-                  part.error ? "text-danger-text" : "text-fg",
-                )}
-              >
-                {part.error ?? json(part.result)}
-              </pre>
+            {hasResult && (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-micro font-semibold tracking-wider text-fg-faint uppercase select-none">
+                    {part.error ? "Error" : "Result"}
+                  </span>
+                  <CopyButton text={formattedResult} label="Copy result" />
+                </div>
+                <pre
+                  className={cn(
+                    "max-h-60 overflow-auto rounded-sm border border-border-subtle bg-surface p-2.5 leading-relaxed whitespace-pre-wrap",
+                    part.error ? "text-danger-text" : "text-fg",
+                  )}
+                >
+                  {formattedResult}
+                </pre>
+              </div>
+            )}
+            {!hasArgs && !hasResult && (
+              <span className="text-fg-faint italic">
+                {part.status === "running" ? "Invoking tool…" : "(no output)"}
+              </span>
             )}
           </div>
-        </Step>
+        </Collapsible>
       );
+    }
     case "file":
       return (
         <div className="flex items-center gap-2 px-1 text-small text-fg-muted">
@@ -136,13 +192,37 @@ function PartView({ part }: { part: MessagePart }) {
 
 function UsageLine({ usage }: { usage: NonNullable<AssistantMessage["usage"]> }) {
   const hit = cacheHitRate(usage);
+  const ctxPct =
+    usage.contextUsedTokens !== undefined &&
+    usage.contextWindowTokens !== undefined &&
+    usage.contextWindowTokens > 0
+      ? Math.round((usage.contextUsedTokens / usage.contextWindowTokens) * 100)
+      : null;
+
   return (
-    <span
-      title={`in ${usage.inputTokens} · cached ${usage.cacheReadTokens} · out ${usage.outputTokens}`}
+    <div
+      title={`Input: ${usage.inputTokens.toLocaleString()} · Cache read: ${usage.cacheReadTokens.toLocaleString()} · Cache write: ${usage.cacheWriteTokens.toLocaleString()} · Output: ${usage.outputTokens.toLocaleString()} · Reasoning: ${usage.reasoningTokens.toLocaleString()} · Total: ${usage.totalTokens.toLocaleString()}`}
+      className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-micro text-fg-faint tabular-nums select-none"
     >
-      {formatTokenCount(usage.totalTokens)} tokens{hit !== null ? ` · ${hit}% cached` : ""}
-      {usage.model ? ` · ${usage.model}` : ""}
-    </span>
+      {usage.model && <span className="font-medium text-fg-muted">{usage.model}</span>}
+      <span>In {formatTokenCount(usage.inputTokens)}</span>
+      {usage.cacheReadTokens > 0 && (
+        <span className="text-success-text">
+          Cache {formatTokenCount(usage.cacheReadTokens)}
+          {hit !== null ? ` (${hit}%)` : ""}
+        </span>
+      )}
+      {usage.cacheWriteTokens > 0 && <span>Write {formatTokenCount(usage.cacheWriteTokens)}</span>}
+      <span>Out {formatTokenCount(usage.outputTokens)}</span>
+      {usage.reasoningTokens > 0 && <span>Think {formatTokenCount(usage.reasoningTokens)}</span>}
+      <span>Total {formatTokenCount(usage.totalTokens)}</span>
+      {ctxPct !== null && (
+        <span>
+          Ctx {formatTokenCount(usage.contextUsedTokens)}/
+          {formatTokenCount(usage.contextWindowTokens)} ({ctxPct}%)
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -150,16 +230,16 @@ function UsageLine({ usage }: { usage: NonNullable<AssistantMessage["usage"]> })
 export function MessageView({ message }: { message: ChatMessage }) {
   if (message.role === "user") {
     return (
-      <div className="flex justify-end pl-10">
-        <div className="max-w-full rounded-xl rounded-br-sm bg-accent-soft px-4 py-2.5 text-body whitespace-pre-wrap text-fg select-text">
-          {message.text}
-        </div>
+      <div className="flex flex-col gap-1.5 select-text">
+        <MessageHeader sender="user" createdAt={message.createdAt} />
+        <Markdown content={message.text} />
       </div>
     );
   }
   const working = message.status === "streaming";
   return (
-    <div className="flex flex-col gap-2 select-text">
+    <div className="flex flex-col gap-1.5 select-text">
+      <MessageHeader sender="assistant" createdAt={message.createdAt} />
       {message.parts.map((part) => (
         <PartView key={part.id} part={part} />
       ))}
@@ -173,8 +253,8 @@ export function MessageView({ message }: { message: ChatMessage }) {
         </div>
       )}
       {!working && (message.usage || message.status === "interrupted") && (
-        <div className="text-caption text-fg-faint">
-          {message.status === "interrupted" && "Stopped · "}
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 font-mono text-micro text-fg-faint">
+          {message.status === "interrupted" && <span className="text-warning-text">Stopped</span>}
           {message.usage && <UsageLine usage={message.usage} />}
         </div>
       )}

@@ -23,7 +23,7 @@ export function SegmentedControl<V extends string>({
     <LayoutGroup id={id}>
       <fieldset
         className={cn(
-          "flex max-w-full [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-md bg-muted p-0.5",
+          "flex max-w-full [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-md border border-border-subtle bg-muted p-0.5",
           className,
         )}
       >
@@ -37,7 +37,7 @@ export function SegmentedControl<V extends string>({
               aria-pressed={selected}
               onClick={() => onValueChange(item.value)}
               className={cn(
-                "relative flex h-control-sm flex-1 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 text-small font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                "relative flex h-control-sm flex-1 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2.5 text-small font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 selected ? "text-fg" : "text-fg-muted hover:text-fg",
               )}
             >
@@ -45,12 +45,12 @@ export function SegmentedControl<V extends string>({
                 <m.span
                   layoutId="segment"
                   transition={transition.spring}
-                  className="absolute inset-0 rounded-sm bg-surface shadow-sm"
+                  className="absolute inset-0 rounded-sm border border-border-subtle bg-surface-elevated shadow-xs"
                 />
               )}
               <span className="relative">{item.label}</span>
               {item.count !== undefined && (
-                <span className="relative text-caption text-fg-faint tabular-nums">
+                <span className="relative font-mono text-micro text-fg-faint tabular-nums">
                   {item.count}
                 </span>
               )}

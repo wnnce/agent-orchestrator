@@ -3,12 +3,12 @@ import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 
-/** Rows grouped on one surface with hairline separators, like an iOS inset list. */
+/** Rows grouped on one surface with hairline separators. */
 export function ListGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface",
+        "divide-y divide-border-subtle overflow-hidden rounded-md border border-border-subtle bg-surface",
         className,
       )}
       {...props}
@@ -49,9 +49,9 @@ export function ListRow({
   return (
     <div
       className={cn(
-        "group relative flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left",
+        "group relative flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left lg:min-h-10 lg:py-1.5",
         interactive && "transition-colors hover:bg-surface-hover has-[>a:active]:bg-surface-active",
-        active && "bg-accent-soft hover:bg-accent-soft",
+        active && "bg-surface-elevated hover:bg-surface-elevated",
         className,
       )}
     >

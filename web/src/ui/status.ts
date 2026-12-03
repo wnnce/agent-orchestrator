@@ -7,7 +7,7 @@ import type {
   TaskExecutionStatus,
 } from "@/api/types";
 
-export type Tone = "accent" | "warning" | "success" | "danger" | "neutral";
+export type Tone = "accent" | "warning" | "success" | "danger" | "purple" | "neutral";
 
 export interface StatusLook {
   label: string;
@@ -100,4 +100,9 @@ export function actionStatus(action: PipelineActionName): StatusLook {
   return ACTION[action];
 }
 
-export const EXECUTOR_LABEL = { agent: "Agent", ts: "Code", human: "Human" } as const;
+export const EXECUTOR_LABEL = { agent: "Agent", ts: "TS", human: "Human" } as const;
+export const EXECUTOR_TONE: Record<keyof typeof EXECUTOR_LABEL, Tone> = {
+  agent: "accent",
+  ts: "neutral",
+  human: "purple",
+};

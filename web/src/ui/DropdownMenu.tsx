@@ -15,10 +15,12 @@ export function DropdownMenu({
   trigger,
   items,
   align = "end",
+  side = "bottom",
 }: {
   trigger: ReactNode;
   items: (MenuItem | "separator")[];
   align?: "start" | "end";
+  side?: "top" | "right" | "bottom" | "left";
 }) {
   return (
     <M.Root>
@@ -26,8 +28,9 @@ export function DropdownMenu({
       <M.Portal>
         <M.Content
           align={align}
+          side={side}
           sideOffset={6}
-          className="z-50 min-w-48 overflow-hidden rounded-lg border border-border-subtle bg-surface p-1 shadow-lg data-[state=closed]:animate-fade-out data-[state=open]:animate-zoom-in"
+          className="z-50 min-w-44 overflow-hidden rounded-md border border-border-subtle bg-surface p-1 shadow-lg data-[state=closed]:animate-fade-out data-[state=open]:animate-zoom-in"
         >
           {items.map((item, index) =>
             item === "separator" ? (
@@ -39,7 +42,7 @@ export function DropdownMenu({
                 disabled={item.disabled}
                 onSelect={item.onSelect}
                 className={cn(
-                  "flex h-control cursor-pointer items-center gap-2.5 rounded-md px-3 text-body outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-surface-hover [&_svg]:size-4",
+                  "flex h-control cursor-pointer items-center gap-2 rounded-sm px-2.5 text-small outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-surface-hover [&_svg]:size-3.5",
                   item.danger ? "text-danger-text" : "text-fg",
                 )}
               >

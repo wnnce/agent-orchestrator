@@ -91,7 +91,55 @@ function Overview({ detail }: { detail: SessionDetail }) {
   );
 }
 
-function Events({ sessionId }: { sessionId: string }) {
+/** Compact runtime, model, context window and token usage for an embedded agent node. */
+export function SessionRuntimeSummary({ sessionId }: { sessionId: string }) {
+  const { data: detail } = useSession(sessionId);
+  if (!detail) return <Loading />;
+  const { session, usage } = detail;
+  const hit = usage ? cacheHitRate(usage) : null;
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionLabel>Agent session</SectionLabel>
+      <KeyValue
+        items={[
+          [
+            "Session",
+            <span key="id" className="font-mono text-caption break-all">
+              {session.sessionId}
+            </span>,
+          ],
+          ["Runtime", session.runtime ?? "-"],
+          ["Model", session.model ?? usage?.lastModel ?? "Default"],
+          ...(session.reasoningEffort ? ([["Effort", session.reasoningEffort]] as const) : []),
+        ]}
+      />
+      {usage && (
+        <div className="flex flex-col gap-2.5">
+          {usage.contextUsedTokens !== undefined && usage.contextWindowTokens ? (
+            <ContextBar used={usage.contextUsedTokens} total={usage.contextWindowTokens} />
+          ) : null}
+          <KeyValue
+            items={[
+              ["Turns", String(usage.turnCount)],
+              ["Total", formatTokenCount(usage.totalTokens)],
+              ["Input", formatTokenCount(usage.inputTokens)],
+              [
+                "Cached",
+                `${formatTokenCount(usage.cacheReadTokens)}${hit === null ? "" : ` · ${hit}%`}`,
+              ],
+              ["Output", formatTokenCount(usage.outputTokens)],
+              ...(usage.reasoningTokens > 0
+                ? ([["Reasoning", formatTokenCount(usage.reasoningTokens)]] as const)
+                : []),
+            ]}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function SessionEventsPanel({ sessionId }: { sessionId: string }) {
   const events = useSessionEvents(sessionId);
   const [filter, setFilter] = useState("");
   const query = useDeferredValue(filter.trim().toLowerCase());
@@ -135,7 +183,7 @@ function Events({ sessionId }: { sessionId: string }) {
   );
 }
 
-function Artifacts({ sessionId }: { sessionId: string }) {
+export function SessionArtifactsPanel({ sessionId }: { sessionId: string }) {
   const { data, isPending } = useSessionArtifacts(sessionId);
   const artifacts = (data ?? []).filter((a) => a.kind !== "agent-message");
   if (isPending) return <Loading />;
@@ -253,10 +301,10 @@ export function SessionInspector({ sessionId }: { sessionId: string }) {
     >
       <TabPanel value="overview">{detail ? <Overview detail={detail} /> : <Loading />}</TabPanel>
       <TabPanel value="events">
-        <Events sessionId={sessionId} />
+        <SessionEventsPanel sessionId={sessionId} />
       </TabPanel>
       <TabPanel value="artifacts">
-        <Artifacts sessionId={sessionId} />
+        <SessionArtifactsPanel sessionId={sessionId} />
       </TabPanel>
       <TabPanel value="jobs">
         {detail ? <Jobs sessionId={sessionId} projectId={detail.session.projectId} /> : <Loading />}

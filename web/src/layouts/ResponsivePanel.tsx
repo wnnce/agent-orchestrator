@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { cn } from "@/lib/cn";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { Drawer } from "@/ui/Drawer";
+import { ResizablePane } from "./ResizablePane";
 
 /**
  * Whether the phone panel `name` is open. It lives in the URL (`?panel=name`), so the back button
@@ -22,19 +22,25 @@ export function usePanel(name: string): [boolean, (open: boolean) => void] {
 }
 
 /**
- * Secondary detail beside the main content on desktop, and a bottom drawer on phones that the
- * page opens with `usePanel(name)`.
+ * Secondary detail beside the main content on desktop (collapsible & resizable), and a bottom
+ * drawer on phones that the page opens with `usePanel(name)`.
  */
 export function ResponsivePanel({
   name,
   title,
   desktopOpen = true,
+  defaultWidth = 360,
+  minWidth = 280,
+  maxWidth = 560,
   children,
   className,
 }: {
   name: string;
   title: ReactNode;
   desktopOpen?: boolean;
+  defaultWidth?: number;
+  minWidth?: number;
+  maxWidth?: number;
   children: ReactNode;
   className?: string;
 }) {
@@ -42,17 +48,19 @@ export function ResponsivePanel({
   const [open, setOpen] = usePanel(name);
 
   if (isDesktop) {
-    if (!desktopOpen) return null;
     return (
-      <aside
-        aria-label={typeof title === "string" ? title : undefined}
-        className={cn(
-          "flex w-96 shrink-0 animate-fade-in flex-col border-l border-border-subtle bg-surface",
-          className,
-        )}
+      <ResizablePane
+        side="right"
+        storageKey={`panel:${name}:w`}
+        defaultWidth={defaultWidth}
+        minWidth={minWidth}
+        maxWidth={maxWidth}
+        open={desktopOpen}
+        label={typeof title === "string" ? title : undefined}
+        className={className}
       >
         {children}
-      </aside>
+      </ResizablePane>
     );
   }
   return (

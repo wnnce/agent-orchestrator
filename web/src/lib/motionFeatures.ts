@@ -1,2 +1,2 @@
-// Loaded after the first paint by `LazyMotion` in App.tsx.
-export { domAnimation as default } from "motion/react";
+/** Loaded lazily by `LazyMotion` — `domMax` is required for `layout` and `layoutId` animations. */
+export { domMax as default } from "motion/react";

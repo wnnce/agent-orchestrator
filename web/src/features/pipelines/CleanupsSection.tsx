@@ -5,7 +5,6 @@ import { useRetryCleanups } from "@/queries/pipelines";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { SectionLabel } from "@/ui/Card";
-import { ListGroup } from "@/ui/ListRow";
 import { LiveCountdown } from "@/ui/Time";
 
 const STATUS = {
@@ -26,9 +25,9 @@ export function CleanupsSection({
   if (cleanups.length === 0) return null;
   const failed = cleanups.some((c) => c.status === "failed");
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
       <div className="flex items-center justify-between">
-        <SectionLabel>Cleanups</SectionLabel>
+        <SectionLabel className="px-0">Cleanups</SectionLabel>
         {failed && (
           <Button
             size="sm"
@@ -40,9 +39,9 @@ export function CleanupsSection({
           </Button>
         )}
       </div>
-      <ListGroup>
+      <div className="divide-y divide-border-subtle">
         {cleanups.map((cleanup) => (
-          <details key={cleanup.key} className="group px-4 py-3">
+          <details key={cleanup.key} className="group py-2.5 first:pt-0 last:pb-0">
             <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1 truncate text-body font-medium">
                 {cleanup.cleanupName}
@@ -70,7 +69,7 @@ export function CleanupsSection({
             </div>
           </details>
         ))}
-      </ListGroup>
+      </div>
     </section>
   );
 }

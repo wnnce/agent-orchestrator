@@ -1,10 +1,26 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export function Card({ className, ...props }: ComponentProps<"div">) {
+export type CardPadding = "none" | "sm" | "md";
+
+const CARD_PADDING: Record<CardPadding, string> = {
+  none: "",
+  sm: "p-3",
+  md: "p-4",
+};
+
+export function Card({
+  padding = "md",
+  className,
+  ...props
+}: ComponentProps<"div"> & { padding?: CardPadding }) {
   return (
     <div
-      className={cn("rounded-lg border border-border-subtle bg-surface", className)}
+      className={cn(
+        "rounded-md border border-border-subtle bg-surface",
+        CARD_PADDING[padding],
+        className,
+      )}
       {...props}
     />
   );

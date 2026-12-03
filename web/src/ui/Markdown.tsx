@@ -56,9 +56,15 @@ const components: Components = {
   ul: ({ children }) => <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>,
   p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
-  h1: ({ children }) => <h1 className="mt-4 mb-2 text-heading font-semibold">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-4 mb-2 text-title font-semibold">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-3 mb-1 text-body font-semibold">{children}</h3>,
+  h1: ({ children }) => (
+    <h1 className="mt-4 mb-2 text-heading font-semibold first:mt-0">{children}</h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mt-4 mb-2 text-title font-semibold first:mt-0">{children}</h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mt-3 mb-1 text-body font-semibold first:mt-0">{children}</h3>
+  ),
   hr: () => <hr className="my-4 border-border-subtle" />,
   img: ({ src, alt }) => (
     <span className="my-3 block overflow-hidden rounded-md border border-border-subtle bg-muted">

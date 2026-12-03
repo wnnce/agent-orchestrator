@@ -1,13 +1,18 @@
 /*
- * Design tokens. Every color and font size the app uses comes from here; Tailwind's default
- * palette and font sizes are cleared, so classes like `bg-red-500` or `text-sm` produce nothing.
- * Colors are Radix Colors scales: steps 1-2 app backgrounds, 3-5 component backgrounds,
- * 6-8 borders, 9-10 solid fills, 11-12 text.
+ * Design tokens — Vercel / Geist high-contrast system.
+ * Every color and font size comes from here; Tailwind's default palette and font sizes are
+ * cleared so arbitrary/off-palette utilities produce nothing.
+ * Monochrome canvas/surface/primary keeps the chrome crisp; Radix color scales are reserved
+ * strictly for semantic states (running, waiting, success, failure, manual gates).
  */
 @import "@radix-ui/colors/slate.css";
 @import "@radix-ui/colors/slate-dark.css";
+@import "@radix-ui/colors/blue.css";
+@import "@radix-ui/colors/blue-dark.css";
 @import "@radix-ui/colors/indigo.css";
 @import "@radix-ui/colors/indigo-dark.css";
+@import "@radix-ui/colors/violet.css";
+@import "@radix-ui/colors/violet-dark.css";
 @import "@radix-ui/colors/amber.css";
 @import "@radix-ui/colors/amber-dark.css";
 @import "@radix-ui/colors/green.css";
@@ -17,17 +22,52 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Semantic colors that differ between themes. */
+/* High-contrast monochrome surfaces and primary action tokens. */
 :root {
-  --ao-canvas: var(--slate-2);
-  --ao-surface: #ffffff;
-  --ao-overlay: rgb(0 0 0 / 0.4);
+  --ao-canvas: #ffffff;
+  --ao-surface: #fafafa;
+  --ao-surface-elevated: #ffffff;
+  --ao-surface-hover: #f2f2f2;
+  --ao-surface-active: #e6e6e6;
+  --ao-muted: #f4f4f5;
+  --ao-overlay: rgb(0 0 0 / 0.45);
+
+  --ao-border-subtle: #eaeaea;
+  --ao-border: #dfdfdf;
+  --ao-border-strong: #a3a3a3;
+
+  --ao-fg: #111111;
+  --ao-fg-muted: #666666;
+  --ao-fg-faint: #8f8f8f;
+
+  --ao-accent: #000000;
+  --ao-accent-hover: #262626;
+  --ao-on-accent: #ffffff;
+  --ao-focus: #000000;
   color-scheme: light;
 }
+
 .dark {
-  --ao-canvas: var(--slate-1);
-  --ao-surface: var(--slate-2);
-  --ao-overlay: rgb(0 0 0 / 0.6);
+  --ao-canvas: #000000;
+  --ao-surface: #0a0a0a;
+  --ao-surface-elevated: #141414;
+  --ao-surface-hover: #1a1a1a;
+  --ao-surface-active: #242424;
+  --ao-muted: #141414;
+  --ao-overlay: rgb(0 0 0 / 0.72);
+
+  --ao-border-subtle: #1f1f1f;
+  --ao-border: #2c2c2c;
+  --ao-border-strong: #525252;
+
+  --ao-fg: #ededed;
+  --ao-fg-muted: #a1a1a1;
+  --ao-fg-faint: #6e6e6e;
+
+  --ao-accent: #ffffff;
+  --ao-accent-hover: #d4d4d4;
+  --ao-on-accent: #000000;
+  --ao-focus: #ffffff;
   color-scheme: dark;
 }
 
@@ -38,29 +78,30 @@
 
   --color-canvas: var(--ao-canvas);
   --color-surface: var(--ao-surface);
-  --color-surface-hover: var(--slate-3);
-  --color-surface-active: var(--slate-4);
-  --color-muted: var(--slate-3);
+  --color-surface-elevated: var(--ao-surface-elevated);
+  --color-surface-hover: var(--ao-surface-hover);
+  --color-surface-active: var(--ao-surface-active);
+  --color-muted: var(--ao-muted);
   --color-overlay: var(--ao-overlay);
 
-  --color-border-subtle: var(--slate-5);
-  --color-border: var(--slate-6);
-  --color-border-strong: var(--slate-8);
+  --color-border-subtle: var(--ao-border-subtle);
+  --color-border: var(--ao-border);
+  --color-border-strong: var(--ao-border-strong);
 
-  --color-fg: var(--slate-12);
-  --color-fg-muted: var(--slate-11);
-  --color-fg-faint: var(--slate-10);
+  --color-fg: var(--ao-fg);
+  --color-fg-muted: var(--ao-fg-muted);
+  --color-fg-faint: var(--ao-fg-faint);
 
-  --color-accent: var(--indigo-9);
-  --color-accent-hover: var(--indigo-10);
-  --color-on-accent: #ffffff;
-  --color-focus: var(--indigo-8);
+  --color-accent: var(--ao-accent);
+  --color-accent-hover: var(--ao-accent-hover);
+  --color-on-accent: var(--ao-on-accent);
+  --color-focus: var(--ao-focus);
 
-  /* Tones: soft background, line border, solid fill, text. */
-  --color-accent-soft: var(--indigo-3);
-  --color-accent-line: var(--indigo-7);
-  --color-accent-solid: var(--indigo-9);
-  --color-accent-text: var(--indigo-11);
+  /* Semantic tones: soft background, line border, solid dot/fill, text. */
+  --color-accent-soft: var(--blue-3);
+  --color-accent-line: var(--blue-7);
+  --color-accent-solid: var(--blue-9);
+  --color-accent-text: var(--blue-11);
   --color-success-soft: var(--green-3);
   --color-success-line: var(--green-7);
   --color-success-solid: var(--green-9);
@@ -73,62 +114,76 @@
   --color-danger-line: var(--red-7);
   --color-danger-solid: var(--red-9);
   --color-danger-text: var(--red-11);
-  --color-neutral-soft: var(--slate-3);
-  --color-neutral-line: var(--slate-7);
-  --color-neutral-solid: var(--slate-9);
-  --color-neutral-text: var(--slate-11);
+  --color-purple-soft: var(--violet-3);
+  --color-purple-line: var(--violet-7);
+  --color-purple-solid: var(--violet-9);
+  --color-purple-text: var(--violet-11);
+  --color-neutral-soft: var(--ao-muted);
+  --color-neutral-line: var(--ao-border);
+  --color-neutral-solid: var(--ao-fg-faint);
+  --color-neutral-text: var(--ao-fg-muted);
 
   /* Names the markdown renderer (streamdown) uses; not for app code. */
-  --color-foreground: var(--slate-12);
-  --color-muted-foreground: var(--slate-11);
+  --color-foreground: var(--ao-fg);
+  --color-muted-foreground: var(--ao-fg-muted);
   --color-background: var(--ao-surface);
-  --color-primary: var(--indigo-9);
-  --color-primary-foreground: #ffffff;
-  --color-sidebar: var(--slate-3);
+  --color-primary: var(--ao-accent);
+  --color-primary-foreground: var(--ao-on-accent);
+  --color-sidebar: var(--ao-muted);
 }
 
 @theme {
   --text-*: initial;
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 
-  /* Mobile first; the desktop density below steps these down. */
+  /* Mobile-first readable scale; desktop steps down into crisp engineering density. */
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.9375rem;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
   --text-small: 0.875rem;
   --text-small--line-height: 1.25rem;
-  --text-body: 1rem;
-  --text-body--line-height: 1.5rem;
-  --text-title: 1.125rem;
-  --text-title--line-height: 1.625rem;
-  --text-heading: 1.375rem;
-  --text-heading--line-height: 1.75rem;
-  --text-display: 1.75rem;
-  --text-display--line-height: 2.125rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.5rem;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.625rem;
+  --text-display: 1.625rem;
+  --text-display--line-height: 2rem;
 
-  --spacing-control: 2.75rem;
-  --spacing-control-sm: 2.25rem;
+  --spacing-control: 2.5rem;
+  --spacing-control-sm: 2.125rem;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Vercel crisp radii. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 }
 
 @media (width >= 64rem) {
   :root {
-    --text-small: 0.8125rem;
+    --text-micro: 0.6875rem;
+    --text-micro--line-height: 0.9375rem;
+    --text-caption: 0.71875rem;
+    --text-caption--line-height: 1rem;
+    --text-small: 0.78125rem;
     --text-small--line-height: 1.125rem;
-    --text-body: 0.875rem;
+    --text-body: 0.84375rem;
     --text-body--line-height: 1.25rem;
-    --text-title: 1rem;
-    --text-title--line-height: 1.5rem;
-    --text-heading: 1.25rem;
-    --text-heading--line-height: 1.75rem;
-    --text-display: 1.5rem;
-    --text-display--line-height: 2rem;
-    --spacing-control: 2rem;
-    --spacing-control-sm: 1.75rem;
+    --text-title: 0.9375rem;
+    --text-title--line-height: 1.375rem;
+    --text-heading: 1.125rem;
+    --text-heading--line-height: 1.5rem;
+    --text-display: 1.375rem;
+    --text-display--line-height: 1.75rem;
+    --spacing-control: 1.875rem;
+    --spacing-control-sm: 1.625rem;
   }
 }

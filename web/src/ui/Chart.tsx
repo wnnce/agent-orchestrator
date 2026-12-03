@@ -1,4 +1,4 @@
-import { type BarSeriesOption, BarChart, type LineSeriesOption, LineChart } from "echarts/charts";
+import { type LineSeriesOption, LineChart } from "echarts/charts";
 import {
   type GridComponentOption,
   GridComponent,
@@ -13,21 +13,10 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/lib/theme";
 
-echarts.use([
-  BarChart,
-  LineChart,
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-  CanvasRenderer,
-]);
+echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
 export type ChartOption = echarts.ComposeOption<
-  | BarSeriesOption
-  | LineSeriesOption
-  | GridComponentOption
-  | TooltipComponentOption
-  | LegendComponentOption
+  LineSeriesOption | GridComponentOption | TooltipComponentOption | LegendComponentOption
 >;
 
 /** Reads a color scale step's current value (e.g. `indigo-9`), so charts follow the theme. */

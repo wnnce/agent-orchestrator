@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import type { StatusLook } from "./status";
 
 export const badgeVariants = cva(
-  "inline-flex max-w-full shrink-0 items-center gap-1.5 truncate rounded-sm border px-1.5 py-0.5 text-caption font-medium",
+  "inline-flex max-w-full shrink-0 items-center gap-1.5 truncate rounded-sm border px-1.5 py-0.5 text-micro font-medium",
   {
     variants: {
       tone: {
@@ -12,6 +12,7 @@ export const badgeVariants = cva(
         warning: "border-warning-line/50 bg-warning-soft text-warning-text",
         success: "border-success-line/50 bg-success-soft text-success-text",
         danger: "border-danger-line/50 bg-danger-soft text-danger-text",
+        purple: "border-purple-line/50 bg-purple-soft text-purple-text",
         neutral: "border-border bg-muted text-fg-muted",
       },
     },
@@ -32,6 +33,7 @@ const DOT = {
   warning: "bg-warning-solid",
   success: "bg-success-solid",
   danger: "bg-danger-solid",
+  purple: "bg-purple-solid",
   neutral: "bg-neutral-solid",
 } as const;
 

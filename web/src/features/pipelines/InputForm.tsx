@@ -3,7 +3,8 @@ import type { InputField } from "@/api/types";
 import { cn } from "@/lib/cn";
 import { Checkbox, Switch } from "@/ui/Checkbox";
 import { Field } from "@/ui/Field";
-import { Input, Select, Textarea } from "@/ui/Input";
+import { Input, Textarea } from "@/ui/Input";
+import { Select } from "@/ui/Select";
 import { createInitialFormDraft, type DynamicFormDraft, validateFormDraft } from "./inputFormState";
 
 /** The draft and errors of a set of input fields; `validate` returns the values or null. */
@@ -101,15 +102,13 @@ function FieldControl({
           id={id}
           aria-invalid={invalid}
           value={String(value ?? "")}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          <option value="">Choose…</option>
-          {field.options.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </Select>
+          placeholder="Choose…"
+          onValueChange={onChange}
+          options={[
+            ...(field.required ? [] : [{ value: "", label: "None" }]),
+            ...field.options.map((o) => ({ value: o, label: o })),
+          ]}
+        />
       );
     case "multi_select": {
       const selected = Array.isArray(value) ? value : [];

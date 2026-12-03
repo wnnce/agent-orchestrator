@@ -1,29 +1,47 @@
-import { ChevronDown, GitBranch, Plus, Search } from "lucide-react";
+import {
+  ChevronDown,
+  ExternalLink,
+  GitBranch,
+  Hash,
+  Plus,
+  Repeat,
+  Search,
+  ShieldAlert,
+} from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useDeferredValue, useState } from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
-import type { PipelineRunRecord, PipelineSummary } from "@/api/types";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import type { PipelineNodeSnapshot, PipelineRunRecord, PipelineSummary } from "@/api/types";
 import { paths } from "@/app/paths";
-import { ProjectDrawerButton } from "@/app/ProjectSwitcher";
-import { Page, PageBody, PageHeader } from "@/layouts/Page";
+import { ProjectLead } from "@/app/ProjectSwitcher";
+import { Page, PageHeader, PageSubbar } from "@/layouts/Page";
+import { cn } from "@/lib/cn";
+import { shortId } from "@/lib/formatters";
+import { cardPresence, staggerTransition } from "@/lib/motion";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useInView } from "@/lib/useInView";
 import { isFlowOpen, usePipelineRuns, usePipelines } from "@/queries/pipelines";
 import { useCurrentProject } from "@/queries/projects";
-import { StatusBadge, StatusDot } from "@/ui/Badge";
+import { Badge, StatusBadge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
-import { SectionLabel } from "@/ui/Card";
 import { DropdownMenu } from "@/ui/DropdownMenu";
 import { EmptyState, Loading, Spinner } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
-import { Input, Select } from "@/ui/Input";
-import { ListGroup, ListRow } from "@/ui/ListRow";
+import { Input } from "@/ui/Input";
 import { SegmentedControl } from "@/ui/SegmentedControl";
-import { runStatus } from "@/ui/status";
+import { Select } from "@/ui/Select";
+import { EXECUTOR_LABEL, EXECUTOR_TONE, runStatus } from "@/ui/status";
 import { RelativeTime } from "@/ui/Time";
 import { NewRunDialog } from "./NewRunDialog";
 
 type Filter = "all" | "attention" | "active" | "ended";
 const ENDED = "__ended__";
+
+const EXECUTOR_DOT: Record<PipelineNodeSnapshot["executor"], string> = {
+  agent: "bg-accent-solid",
+  ts: "bg-neutral-solid",
+  human: "bg-purple-solid",
+};
 
 function filterOf(run: PipelineRunRecord): Exclude<Filter, "all"> {
   if (run.status === "waiting_human" || run.status === "failed") return "attention";
@@ -37,26 +55,101 @@ function matches(run: PipelineRunRecord, query: string): boolean {
     .some((v) => v!.toLowerCase().includes(query));
 }
 
-function RunCard({ run, to }: { run: PipelineRunRecord; to: string }) {
+function RunCard({
+  run,
+  to,
+  stageName,
+  index,
+}: {
+  run: PipelineRunRecord;
+  to: string;
+  stageName?: string;
+  index: number;
+}) {
+  const navigate = useNavigate();
+  const totalLoops = Object.values(run.loopCounts ?? {}).reduce((sum, n) => sum + n, 0);
+
   return (
-    <Link
-      to={to}
-      className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3 transition-colors outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-focus"
+    <m.article
+      layout="position"
+      {...cardPresence}
+      transition={staggerTransition(index)}
+      role="link"
+      tabIndex={0}
+      onClick={() => navigate(to)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          navigate(to);
+        }
+      }}
+      className="group flex cursor-pointer flex-col gap-2.5 rounded-md border border-border-subtle bg-surface p-3.5 transition-colors duration-150 outline-none hover:border-border-strong hover:bg-surface-elevated focus-visible:ring-2 focus-visible:ring-focus"
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="line-clamp-2 text-body font-medium">{run.title}</span>
+      <h3 className="line-clamp-2 text-body font-semibold text-fg">{run.title}</h3>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {run.externalKey ? (
+          run.externalUrl ? (
+            <a
+              href={run.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex max-w-40 items-center gap-1 rounded-xs border border-border-subtle bg-muted px-1.5 py-0.5 font-mono text-micro text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+            >
+              <span className="truncate">{run.externalKey}</span>
+              <ExternalLink className="size-2.5 shrink-0" />
+            </a>
+          ) : (
+            <span className="inline-flex max-w-40 truncate rounded-xs border border-border-subtle bg-muted px-1.5 py-0.5 font-mono text-micro text-fg-muted">
+              {run.externalKey}
+            </span>
+          )
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-xs border border-border-subtle bg-muted px-1.5 py-0.5 font-mono text-micro text-fg-muted">
+            <Hash className="size-2.5 text-fg-faint" />
+            <span>{shortId(run.runId)}</span>
+          </span>
+        )}
+
+        <StatusBadge look={runStatus(run.status)} />
+
+        {stageName && (
+          <Badge tone="neutral" className="font-mono">
+            {stageName}
+          </Badge>
+        )}
+
+        {totalLoops > 0 && (
+          <Badge tone="warning" title="Rework loops" className="font-mono">
+            <Repeat className="size-2.5" />
+            {totalLoops}
+          </Badge>
+        )}
       </div>
+
       {run.statusSummary && (
         <p className="line-clamp-2 text-small text-fg-muted">{run.statusSummary}</p>
       )}
-      <div className="flex items-center justify-between gap-2 text-caption text-fg-faint">
-        <StatusBadge look={runStatus(run.status)} />
-        <span className="truncate">
-          {run.externalKey ? `${run.externalKey} · ` : ""}
-          <RelativeTime at={run.updatedAt} />
-        </span>
+
+      <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
+        {run.branchName ? (
+          <span
+            title={run.branchName}
+            className="inline-flex max-w-48 items-center gap-1 truncate rounded-xs border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono text-micro text-fg-muted"
+          >
+            <GitBranch className="size-2.5 shrink-0 text-fg-faint" />
+            <span className="truncate">{run.branchName}</span>
+          </span>
+        ) : (
+          <span className="font-mono text-micro text-fg-faint">v{run.pipelineVersion}</span>
+        )}
+        <RelativeTime
+          at={run.updatedAt}
+          className="shrink-0 font-mono text-micro text-fg-faint tabular-nums"
+        />
       </div>
-    </Link>
+    </m.article>
   );
 }
 
@@ -70,17 +163,20 @@ function PipelinePicker({
   projectId: string;
 }) {
   const navigate = useNavigate();
-  if (pipelines.length < 2) return <>{current.name}</>;
+  if (pipelines.length < 2) {
+    return <span title={current.description}>{current.name}</span>;
+  }
   return (
     <DropdownMenu
       align="start"
       trigger={
         <button
           type="button"
-          className="flex max-w-full cursor-pointer items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          title={current.description}
+          className="flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
         >
           <span className="truncate">{current.name}</span>
-          <ChevronDown className="size-4 shrink-0 text-fg-faint" />
+          <ChevronDown className="size-3.5 shrink-0 text-fg-faint" />
         </button>
       }
       items={pipelines.map((p) => ({
@@ -92,16 +188,20 @@ function PipelinePicker({
   );
 }
 
-function Board({
+function PipelineWorkspace({
   projectId,
+  pipelines,
   pipeline,
   version,
   versionPicker,
+  onStartRun,
 }: {
   projectId: string;
+  pipelines: PipelineSummary[];
   pipeline: PipelineSummary;
   version: number;
   versionPicker: ReactNode;
+  onStartRun: () => void;
 }) {
   const isDesktop = useIsDesktop();
   const runsQuery = usePipelineRuns(projectId, pipeline.id, version);
@@ -121,79 +221,181 @@ function Board({
   const nodeName = (id: string) => nodes.find((n) => n.id === id)?.name ?? id;
   const runPath = (run: PipelineRunRecord) => paths.run(projectId, pipeline.id, run.runId);
 
+  const lanes: { id: string; name: string; node?: PipelineNodeSnapshot }[] = [
+    ...nodes.map((n) => ({ id: n.id, name: n.name, node: n })),
+    { id: ENDED, name: "Ended" },
+  ];
+
+  const filterControl = (
+    <SegmentedControl
+      label="Run filter"
+      value={filter}
+      onValueChange={setFilter}
+      className="lg:w-auto"
+      items={[
+        { value: "all", label: "All", count: counted.length },
+        { value: "attention", label: "Needs you", count: count("attention") },
+        { value: "active", label: "Active", count: count("active") },
+        { value: "ended", label: "Ended", count: count("ended") },
+      ]}
+    />
+  );
+
+  const searchInput = (className?: string) => (
+    <div className={cn("relative", className)}>
+      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-faint" />
+      <Input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Filter runs..."
+        aria-label="Search runs"
+        className="pl-8"
+      />
+    </div>
+  );
+
   return (
     <>
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        {versionPicker}
-        <div className="relative lg:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-faint" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search runs"
-            aria-label="Search runs"
-            className="pl-9"
-          />
+      <PageHeader
+        leading={<ProjectLead />}
+        title={<PipelinePicker pipelines={pipelines} current={pipeline} projectId={projectId} />}
+        meta={isDesktop ? versionPicker : undefined}
+        toolbar={
+          <>
+            {filterControl}
+            {searchInput("w-44 xl:w-56")}
+          </>
+        }
+        actions={
+          isDesktop ? (
+            <Button
+              variant="primary"
+              icon={<Plus />}
+              disabled={!pipeline.enabled}
+              onClick={onStartRun}
+            >
+              New run
+            </Button>
+          ) : (
+            <IconButton
+              label="New run"
+              icon={<Plus />}
+              variant="primary"
+              disabled={!pipeline.enabled}
+              onClick={onStartRun}
+            />
+          )
+        }
+      />
+
+      <PageSubbar>
+        <div className="flex items-center gap-2">
+          {versionPicker}
+          {searchInput("flex-1")}
         </div>
-        <SegmentedControl
-          label="Run filter"
-          value={filter}
-          onValueChange={setFilter}
-          items={[
-            { value: "all", label: "All", count: counted.length },
-            { value: "attention", label: "Needs you", count: count("attention") },
-            { value: "active", label: "Active", count: count("active") },
-            { value: "ended", label: "Ended", count: count("ended") },
-          ]}
-        />
-      </div>
+        {filterControl}
+      </PageSubbar>
 
       {runsQuery.isPending ? (
-        <Loading />
+        <Loading className="flex-1" />
       ) : shown.length === 0 ? (
-        <EmptyState title={runs.length === 0 ? "No runs yet" : "No matching runs"} />
+        <EmptyState
+          className="flex-1"
+          title={runs.length === 0 ? "No runs yet" : "No matching runs"}
+          description={runs.length === 0 ? pipeline.description : undefined}
+        />
       ) : isDesktop ? (
-        <div className="-mx-6 flex min-h-0 gap-4 overflow-x-auto px-6 pb-2">
-          {[...nodes.map((n) => ({ id: n.id, name: n.name })), { id: ENDED, name: "Ended" }].map(
-            (lane) => {
+        <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-5 py-4">
+          <div className="flex h-full min-w-max gap-5">
+            {lanes.map((lane, laneIndex) => {
               const laneRuns = shown.filter(
                 (r) => (isFlowOpen(r.status) ? r.currentNodeId : ENDED) === lane.id,
               );
+              const hasActive = laneRuns.some(
+                (r) => r.status === "running" || r.status === "waiting_human",
+              );
               return (
-                <section key={lane.id} className="flex w-72 shrink-0 flex-col gap-2">
-                  <SectionLabel>
-                    {lane.name} · {laneRuns.length}
-                  </SectionLabel>
-                  {laneRuns.map((run) => (
-                    <RunCard key={run.runId} run={run} to={runPath(run)} />
-                  ))}
+                <section key={lane.id} className="flex h-full w-76 shrink-0 flex-col xl:w-80">
+                  <div className="flex shrink-0 items-center justify-between gap-2 pb-3 select-none">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          lane.node ? EXECUTOR_DOT[lane.node.executor] : "bg-success-solid",
+                          hasActive && "animate-pulse",
+                        )}
+                      />
+                      <span className="shrink-0 font-mono text-micro text-fg-faint tabular-nums">
+                        {String(laneIndex + 1).padStart(2, "0")}
+                      </span>
+                      <h2
+                        className="truncate font-mono text-caption font-semibold tracking-wider text-fg uppercase"
+                        title={lane.node ? `${lane.name} (${lane.id})` : "Ended runs"}
+                      >
+                        {lane.name}
+                      </h2>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      {lane.node && (
+                        <Badge tone={EXECUTOR_TONE[lane.node.executor]} className="font-mono">
+                          {EXECUTOR_LABEL[lane.node.executor]}
+                        </Badge>
+                      )}
+                      {lane.node?.gate === "manual" && (
+                        <Badge tone="purple" title="Manual approval gate" className="px-1">
+                          <ShieldAlert className="size-3" />
+                        </Badge>
+                      )}
+                      <span className="rounded-full border border-border-subtle bg-surface px-2 py-0.5 font-mono text-micro text-fg-muted tabular-nums">
+                        {laneRuns.length}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 pb-4">
+                    {laneRuns.length === 0 ? (
+                      <div className="rounded-md border border-dashed border-border-subtle px-4 py-8 text-center font-mono text-micro text-fg-faint">
+                        No runs
+                      </div>
+                    ) : (
+                      <AnimatePresence initial={false}>
+                        {laneRuns.map((run, idx) => (
+                          <RunCard key={run.runId} run={run} to={runPath(run)} index={idx} />
+                        ))}
+                      </AnimatePresence>
+                    )}
+                  </div>
                 </section>
               );
-            },
+            })}
+          </div>
+          {runsQuery.hasNextPage && (
+            <div ref={sentinel} className="flex justify-center py-4">
+              {runsQuery.isFetchingNextPage && <Spinner />}
+            </div>
           )}
         </div>
       ) : (
-        <ListGroup>
-          {shown.map((run) => (
-            <ListRow
-              key={run.runId}
-              to={runPath(run)}
-              leading={<StatusDot look={runStatus(run.status)} />}
-              title={run.title}
-              meta={[
-                isFlowOpen(run.status) ? nodeName(run.currentNodeId) : runStatus(run.status).label,
-                run.statusSummary,
-              ]
-                .filter((part, index, parts) => part && parts.indexOf(part) === index)
-                .join(" · ")}
-              trailing={<RelativeTime at={run.updatedAt} />}
-            />
-          ))}
-        </ListGroup>
-      )}
-      {runsQuery.hasNextPage && (
-        <div ref={sentinel} className="flex justify-center py-4">
-          {runsQuery.isFetchingNextPage && <Spinner />}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3 pb-8">
+          <div className="flex flex-col gap-2.5">
+            <AnimatePresence initial={false}>
+              {shown.map((run, idx) => (
+                <RunCard
+                  key={run.runId}
+                  run={run}
+                  to={runPath(run)}
+                  stageName={isFlowOpen(run.status) ? nodeName(run.currentNodeId) : undefined}
+                  index={idx}
+                />
+              ))}
+            </AnimatePresence>
+          </div>
+          {runsQuery.hasNextPage && (
+            <div ref={sentinel} className="flex justify-center py-4">
+              {runsQuery.isFetchingNextPage && <Spinner />}
+            </div>
+          )}
         </div>
       )}
     </>
@@ -202,7 +404,6 @@ function Board({
 
 export function PipelinesPage() {
   const project = useCurrentProject();
-  const isDesktop = useIsDesktop();
   const { pipelineId } = useParams<{ pipelineId?: string }>();
   const [params, setParams] = useSearchParams();
   const { data: pipelines, isPending } = usePipelines(project.projectId);
@@ -212,7 +413,7 @@ export function PipelinesPage() {
   if (!pipelines || pipelines.length === 0) {
     return (
       <Page>
-        <PageHeader title="Pipelines" leading={<ProjectDrawerButton />} />
+        <PageHeader leading={<ProjectLead />} title="Pipelines" />
         <EmptyState
           className="flex-1"
           icon={<GitBranch />}
@@ -232,67 +433,40 @@ export function PipelinesPage() {
   const requested = Number(params.get("version"));
   const version = versions.includes(requested) ? requested : pipeline.currentVersion;
 
+  const versionPicker =
+    versions.length > 1 ? (
+      <Select
+        variant="ghost"
+        size="sm"
+        aria-label="Version"
+        value={String(version)}
+        className="shrink-0 font-mono"
+        contentClassName="min-w-32"
+        onValueChange={(nextVersion) => {
+          const next = new URLSearchParams(params);
+          if (Number(nextVersion) === pipeline.currentVersion) next.delete("version");
+          else next.set("version", nextVersion);
+          setParams(next, { replace: true });
+        }}
+        options={versions.map((v) => ({
+          value: String(v),
+          label: `v${v}`,
+          hint: v === pipeline.currentVersion ? "current" : undefined,
+        }))}
+      />
+    ) : undefined;
+
   return (
     <Page>
-      <PageHeader
-        title={
-          <PipelinePicker pipelines={pipelines} current={pipeline} projectId={project.projectId} />
-        }
-        subtitle={pipeline.description}
-        leading={<ProjectDrawerButton />}
-        actions={
-          <>
-            {isDesktop ? (
-              <Button
-                variant="primary"
-                icon={<Plus />}
-                disabled={!pipeline.enabled}
-                onClick={() => setStarting(true)}
-              >
-                New run
-              </Button>
-            ) : (
-              <IconButton
-                label="New run"
-                icon={<Plus />}
-                variant="primary"
-                disabled={!pipeline.enabled}
-                onClick={() => setStarting(true)}
-              />
-            )}
-          </>
-        }
+      <PipelineWorkspace
+        key={`${pipeline.id}:${version}`}
+        projectId={project.projectId}
+        pipelines={pipelines}
+        pipeline={pipeline}
+        version={version}
+        versionPicker={versionPicker}
+        onStartRun={() => setStarting(true)}
       />
-      <PageBody width="full" className="flex flex-col gap-3">
-        <Board
-          key={`${pipeline.id}:${version}`}
-          projectId={project.projectId}
-          pipeline={pipeline}
-          version={version}
-          versionPicker={
-            versions.length > 1 && (
-              <Select
-                aria-label="Version"
-                value={String(version)}
-                className="lg:w-40"
-                onChange={(e) => {
-                  const next = new URLSearchParams(params);
-                  if (Number(e.target.value) === pipeline.currentVersion) next.delete("version");
-                  else next.set("version", e.target.value);
-                  setParams(next, { replace: true });
-                }}
-              >
-                {versions.map((v) => (
-                  <option key={v} value={v}>
-                    v{v}
-                    {v === pipeline.currentVersion ? " (current)" : ""}
-                  </option>
-                ))}
-              </Select>
-            )
-          }
-        />
-      </PageBody>
       {starting && (
         <NewRunDialog
           projectId={project.projectId}

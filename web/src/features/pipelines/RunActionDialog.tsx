@@ -5,7 +5,8 @@ import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { Dialog } from "@/ui/Dialog";
 import { Field } from "@/ui/Field";
-import { Input, Select, Textarea } from "@/ui/Input";
+import { Input, Textarea } from "@/ui/Input";
+import { Select } from "@/ui/Select";
 import { InputFields, useInputForm } from "./InputForm";
 import { activeNodeRun, humanWaitOf, runNodes } from "./runModel";
 
@@ -168,13 +169,15 @@ export function RunActionDialog({
           <>
             {current && current.prevTargets.length > 1 && (
               <Field label="Send back to" htmlFor="act-target">
-                <Select id="act-target" value={target} onChange={(e) => setTarget(e.target.value)}>
-                  {current.prevTargets.map((id) => (
-                    <option key={id} value={id}>
-                      {nodeName(nodes, id)}
-                    </option>
-                  ))}
-                </Select>
+                <Select
+                  id="act-target"
+                  value={target}
+                  onValueChange={setTarget}
+                  options={current.prevTargets.map((id) => ({
+                    value: id,
+                    label: nodeName(nodes, id),
+                  }))}
+                />
               </Field>
             )}
             <Field label="Reason" required htmlFor="act-reason">

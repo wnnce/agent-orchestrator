@@ -26,7 +26,7 @@ export function Composer({
 
   return (
     <form
-      className="flex items-end gap-2 rounded-xl border border-border bg-surface p-1.5 shadow-sm focus-within:border-accent"
+      className="flex items-end gap-2 rounded-lg border border-border bg-surface p-1.5 transition-colors focus-within:border-border-strong"
       onSubmit={(e) => {
         e.preventDefault();
         void send();

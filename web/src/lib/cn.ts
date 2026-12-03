@@ -5,7 +5,7 @@ import { extendTailwindMerge } from "tailwind-merge";
  * Theme names from `styles/tokens.css`. tailwind-merge only knows Tailwind's default scales, so
  * without these `text-body` would count as a text color and drop `text-fg` (and the reverse).
  */
-export const FONT_SIZES = ["caption", "small", "body", "title", "heading", "display"];
+export const FONT_SIZES = ["micro", "caption", "small", "body", "title", "heading", "display"];
 export const SPACINGS = ["control", "control-sm"];
 
 const twMerge = extendTailwindMerge({

@@ -6,7 +6,7 @@ export function KeyValue({
   items,
   className,
 }: {
-  items: [label: string, value: ReactNode][];
+  items: readonly (readonly [label: string, value: ReactNode])[];
   className?: string;
 }) {
   return (

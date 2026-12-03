@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { FolderKanban, GitBranch, ListTodo, MessagesSquare, Timer } from "lucide-react";
-import { m } from "motion/react";
+import { LayoutGroup, m } from "motion/react";
 import { useEffect } from "react";
-import { NavLink, Outlet, useMatches, useParams } from "react-router";
+import { Link, NavLink, Outlet, useMatches, useParams } from "react-router";
 import type { ProjectSummary } from "@/api/types";
 import { cn } from "@/lib/cn";
 import { transition } from "@/lib/motion";
@@ -13,7 +13,6 @@ import { projectQueries, useProjects } from "@/queries/projects";
 import { Loading } from "@/ui/EmptyState";
 import { Tooltip } from "@/ui/Tooltip";
 import { type RouteHandle, type Tab, TAB_PATH } from "./paths";
-import { ProjectMenu } from "./ProjectSwitcher";
 import { LAST_PROJECT_KEY, NotFoundPage } from "./RootPages";
 import { ThemeMenu } from "./ThemeMenu";
 
@@ -45,7 +44,7 @@ function CountBadge({ count, className }: { count: number; className?: string })
   return (
     <span
       className={cn(
-        "flex h-4 min-w-4 items-center justify-center rounded-full bg-warning-solid px-1 text-caption leading-none font-semibold text-black tabular-nums",
+        "flex h-4 min-w-4 items-center justify-center rounded-full bg-warning-solid px-1 font-mono text-micro leading-none font-semibold text-black tabular-nums",
         className,
       )}
     >
@@ -54,85 +53,141 @@ function CountBadge({ count, className }: { count: number; className?: string })
   );
 }
 
-function Rail({ projectId, active }: { projectId: string; active?: Tab }) {
-  const waiting = useWaitingCount(projectId);
+function LiveDot() {
+  const connected = useLiveConnected();
+  const label = connected
+    ? "Live — receiving real-time updates"
+    : "Sync — live stream paused, polling periodically";
   return (
-    <nav
-      aria-label="Sections"
-      className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-border-subtle bg-surface py-3 lg:flex"
-    >
-      <div className="mb-3 flex size-9 items-center justify-center rounded-lg bg-accent text-small font-bold text-on-accent">
-        AO
-      </div>
-      {TABS.map(({ tab, label, icon: Icon }) => (
-        <Tooltip key={tab} content={label} side="right">
-          <NavLink
-            to={TAB_PATH[tab](projectId)}
-            aria-label={label}
-            className={cn(
-              "relative flex size-10 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              active === tab ? "text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
-            )}
-          >
-            {active === tab && (
-              <m.span
-                layoutId="rail-active"
-                transition={transition.spring}
-                className="absolute inset-0 rounded-md bg-muted"
-              />
-            )}
-            <Icon className="relative size-5" />
-            {tab === "pipelines" && (
-              <CountBadge count={waiting} className="absolute -top-0.5 -right-0.5" />
-            )}
-          </NavLink>
-        </Tooltip>
-      ))}
-    </nav>
+    <Tooltip content={label} side="right">
+      <span
+        role="img"
+        aria-label={label}
+        className="flex size-8 items-center justify-center rounded-sm"
+      >
+        <span
+          className={cn(
+            "relative inline-flex size-2 rounded-full",
+            connected ? "bg-success-solid" : "bg-neutral-solid",
+          )}
+        >
+          {connected && (
+            <span className="absolute inset-0 animate-ping rounded-full bg-success-solid opacity-40" />
+          )}
+        </span>
+      </span>
+    </Tooltip>
   );
 }
 
+/**
+ * Full-height 48px desktop rail: Logo at top (aligned with each page's 48px header), primary
+ * navigation in the middle, connection status and appearance settings anchored at the bottom.
+ */
+function Rail({ projectId, active }: { projectId: string; active?: Tab }) {
+  const waiting = useWaitingCount(projectId);
+  return (
+    <aside className="hidden w-12 shrink-0 flex-col border-r border-border-subtle bg-canvas select-none lg:flex">
+      <div className="flex h-12 shrink-0 items-center justify-center border-b border-border-subtle">
+        <Tooltip content="Agent Orchestrator" side="right">
+          <Link
+            to={TAB_PATH.overview(projectId)}
+            aria-label="Agent Orchestrator home"
+            className="flex size-8 items-center justify-center rounded-sm text-fg transition-opacity outline-none hover:opacity-75 focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            <svg
+              aria-hidden
+              className="size-4 fill-current"
+              viewBox="0 0 76 65"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" />
+            </svg>
+          </Link>
+        </Tooltip>
+      </div>
+
+      <nav aria-label="Sections" className="flex flex-1 flex-col items-center gap-1 py-2">
+        <LayoutGroup id="desktop-rail">
+          {TABS.map(({ tab, label, icon: Icon }) => {
+            const isActive = active === tab;
+            return (
+              <Tooltip key={tab} content={label} side="right">
+                <NavLink
+                  to={TAB_PATH[tab](projectId)}
+                  aria-label={label}
+                  className={cn(
+                    "relative flex size-9 items-center justify-center rounded-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-95",
+                    isActive
+                      ? "bg-surface-elevated text-fg"
+                      : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+                  )}
+                >
+                  {isActive && (
+                    <m.span
+                      layoutId="rail-active"
+                      transition={transition.spring}
+                      className="absolute top-1.5 bottom-1.5 -left-1.5 w-0.5 rounded-r bg-fg"
+                    />
+                  )}
+                  <Icon className="relative size-4" />
+                  {tab === "pipelines" && (
+                    <CountBadge count={waiting} className="absolute -top-0.5 -right-0.5" />
+                  )}
+                </NavLink>
+              </Tooltip>
+            );
+          })}
+        </LayoutGroup>
+      </nav>
+
+      <div className="flex shrink-0 flex-col items-center gap-1 border-t border-border-subtle py-2">
+        <LiveDot />
+        <ThemeMenu side="right" />
+      </div>
+    </aside>
+  );
+}
+
+/** Monochrome crisp bottom tab bar on phones for root views. */
 function TabBar({ projectId, active }: { projectId: string; active?: Tab }) {
   const waiting = useWaitingCount(projectId);
   return (
     <nav
       aria-label="Sections"
-      className="flex shrink-0 border-t border-border-subtle bg-surface/95 pb-safe backdrop-blur-md lg:hidden"
+      className="flex shrink-0 border-t border-border-subtle bg-canvas/95 pb-safe backdrop-blur-md lg:hidden"
     >
-      {TABS.map(({ tab, label, icon: Icon }) => (
-        <NavLink
-          key={tab}
-          to={TAB_PATH[tab](projectId)}
-          className={cn(
-            "relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-caption font-medium outline-none",
-            active === tab ? "text-accent-text" : "text-fg-muted",
-          )}
-        >
-          <span className="relative">
-            <Icon className="size-6" />
-            {tab === "pipelines" && (
-              <CountBadge count={waiting} className="absolute -top-1 -right-2.5" />
-            )}
-          </span>
-          {label}
-        </NavLink>
-      ))}
+      <LayoutGroup id="mobile-tabbar">
+        {TABS.map(({ tab, label, icon: Icon }) => {
+          const isActive = active === tab;
+          return (
+            <NavLink
+              key={tab}
+              to={TAB_PATH[tab](projectId)}
+              className={cn(
+                "relative flex h-13 flex-1 flex-col items-center justify-center gap-0.5 text-micro font-medium transition-colors outline-none",
+                isActive ? "text-fg" : "text-fg-faint hover:text-fg-muted",
+              )}
+            >
+              {isActive && (
+                <m.span
+                  layoutId="tabbar-active"
+                  transition={transition.spring}
+                  className="absolute inset-x-4 top-0 h-0.5 rounded-b bg-fg"
+                />
+              )}
+              <span className="relative">
+                <Icon className="size-5" />
+                {tab === "pipelines" && (
+                  <CountBadge count={waiting} className="absolute -top-1 -right-2.5" />
+                )}
+              </span>
+              {label}
+            </NavLink>
+          );
+        })}
+      </LayoutGroup>
     </nav>
-  );
-}
-
-function LiveIndicator() {
-  const connected = useLiveConnected();
-  return (
-    <span
-      className="flex items-center gap-1.5 px-2 text-caption text-fg-muted"
-      title={connected ? "Receiving live updates" : "Live updates paused; refreshing periodically"}
-    >
-      <span
-        className={cn("size-1.5 rounded-full", connected ? "bg-success-solid" : "bg-neutral-solid")}
-      />
-      {connected ? "Live" : "Offline"}
-    </span>
   );
 }
 
@@ -142,15 +197,9 @@ function ProjectShell({ project }: { project: ProjectSummary }) {
   const handle = useRouteHandle();
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh overflow-hidden bg-canvas">
       <Rail projectId={project.projectId} active={handle?.tab} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="hidden h-12 shrink-0 items-center gap-2 border-b border-border-subtle bg-surface px-3 lg:flex">
-          <ProjectMenu />
-          <div className="flex-1" />
-          <LiveIndicator />
-          <ThemeMenu />
-        </div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <main className="flex min-h-0 min-w-0 flex-1">
           <Outlet />
         </main>

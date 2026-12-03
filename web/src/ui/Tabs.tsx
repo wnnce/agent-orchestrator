@@ -56,7 +56,7 @@ export function Tabs<V extends string>({
                 <m.span
                   layoutId="tab-indicator"
                   transition={transition.spring}
-                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent"
+                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-fg"
                 />
               )}
             </T.Trigger>

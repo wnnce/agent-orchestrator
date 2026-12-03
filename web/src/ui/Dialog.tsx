@@ -36,7 +36,7 @@ export function Dialog({
           className={cn(
             "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-xl border border-border-subtle bg-surface pb-safe shadow-xl outline-none",
             "data-[state=closed]:animate-slide-down data-[state=open]:animate-slide-up",
-            "lg:inset-x-auto lg:top-1/2 lg:bottom-auto lg:left-1/2 lg:max-h-[85dvh] lg:w-full lg:max-w-lg lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-xl lg:pb-0",
+            "lg:inset-x-auto lg:top-1/2 lg:bottom-auto lg:left-1/2 lg:max-h-[85dvh] lg:w-full lg:max-w-lg lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-lg lg:pb-0",
             "lg:data-[state=closed]:animate-zoom-out lg:data-[state=open]:animate-zoom-in",
             className,
           )}

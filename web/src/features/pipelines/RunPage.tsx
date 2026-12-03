@@ -2,6 +2,7 @@ import {
   CircleStop,
   Info,
   MoreHorizontal,
+  PanelLeft,
   PanelRight,
   PenLine,
   RotateCcw,
@@ -14,12 +15,14 @@ import { useParams, useSearchParams } from "react-router";
 import { paths } from "@/app/paths";
 import { NotFoundPage } from "@/app/RootPages";
 import { Page, PageHeader } from "@/layouts/Page";
+import { ResizablePane } from "@/layouts/ResizablePane";
 import { ResponsivePanel, usePanel } from "@/layouts/ResponsivePanel";
 import { readStored, writeStored } from "@/lib/storage";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { usePipelineRun, useRunActions } from "@/queries/pipelines";
 import { useCurrentProject } from "@/queries/projects";
 import { StatusBadge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
 import { DropdownMenu, type MenuItem } from "@/ui/DropdownMenu";
 import { Loading } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
@@ -30,9 +33,10 @@ import { RunActionDialog, type RunActionKind } from "./RunActionDialog";
 import { RunInfo } from "./RunInfo";
 import { humanWaitOf, runPermissions, selectView } from "./runModel";
 import { RunOverview } from "./RunOverview";
-import { StageChips, StageList } from "./StageNav";
+import { StageDrawerBar, StageList } from "./StageNav";
 
 const PANEL_KEY = "runPanel";
+const STAGES_KEY = "runStagesOpen";
 
 export function RunPage() {
   const { pipelineId = "", runId = "" } = useParams<{ pipelineId: string; runId: string }>();
@@ -44,6 +48,7 @@ export function RunPage() {
   const [dialog, setDialog] = useState<RunActionKind | null>(null);
   const [, openPanel] = usePanel("run");
   const [desktopPanel, setDesktopPanel] = useState(() => readStored(PANEL_KEY, true));
+  const [stagesOpen, setStagesOpen] = useState(() => readStored(STAGES_KEY, true));
 
   if (!detail) return error ? <NotFoundPage /> : <Loading className="flex-1" />;
 
@@ -56,17 +61,17 @@ export function RunPage() {
     setParams(next, { replace: true });
   };
 
-  const menu: MenuItem[] = [
-    ...(can.approve
+  const overflowMenu: MenuItem[] = [
+    ...(!isDesktop && can.approve
       ? [{ label: "Approve", icon: <ShieldCheck />, onSelect: () => setDialog("approve") }]
       : []),
-    ...(can.revise
+    ...(!isDesktop && can.revise
       ? [{ label: "Revise", icon: <PenLine />, onSelect: () => setDialog("revise") }]
       : []),
-    ...(can.reject
+    ...(!isDesktop && can.reject
       ? [{ label: "Reject", icon: <Undo2 />, onSelect: () => setDialog("reject") }]
       : []),
-    ...(can.retry
+    ...(!isDesktop && can.retry
       ? [{ label: "Retry", icon: <RotateCcw />, onSelect: () => setDialog("retry") }]
       : []),
     ...(can.finish
@@ -83,29 +88,67 @@ export function RunPage() {
         ]
       : []),
   ];
-  const sessionId =
-    view.kind === "node" && view.nodeRun.executorType === "agent"
-      ? view.nodeRun.sessionId
-      : undefined;
+
+  const selectedNodeRun = view.kind === "node" ? view.nodeRun : undefined;
 
   return (
-    <Page className="flex-row">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <PageHeader
-          back={paths.pipeline(project.projectId, pipelineId, run.pipelineVersion)}
-          title={run.title}
-          subtitle={
-            <span className="flex items-center gap-2">
-              <StatusBadge look={runStatus(run.status, humanWaitOf(detail))} />
-              <span className="truncate">
-                {run.externalKey ? `${run.externalKey} · ` : ""}v{run.pipelineVersion}
-              </span>
+    <Page>
+      <PageHeader
+        back={paths.pipeline(project.projectId, pipelineId, run.pipelineVersion)}
+        title={run.title}
+        meta={
+          <>
+            <StatusBadge look={runStatus(run.status, humanWaitOf(detail))} />
+            <span className="truncate font-mono text-micro text-fg-muted">
+              {run.externalKey ? `${run.externalKey} · ` : ""}v{run.pipelineVersion}
             </span>
-          }
-          actions={
-            <>
-              {isDesktop ? (
+          </>
+        }
+        actions={
+          <>
+            {isDesktop && (
+              <>
+                {can.approve && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={<ShieldCheck />}
+                    onClick={() => setDialog("approve")}
+                  >
+                    Approve
+                  </Button>
+                )}
+                {can.revise && (
+                  <Button size="sm" icon={<PenLine />} onClick={() => setDialog("revise")}>
+                    Revise
+                  </Button>
+                )}
+                {can.reject && (
+                  <Button size="sm" icon={<Undo2 />} onClick={() => setDialog("reject")}>
+                    Reject
+                  </Button>
+                )}
+                {can.retry && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={<RotateCcw />}
+                    onClick={() => setDialog("retry")}
+                  >
+                    Retry
+                  </Button>
+                )}
                 <IconButton
+                  size="sm"
+                  label={stagesOpen ? "Hide stages" : "Show stages"}
+                  icon={<PanelLeft />}
+                  onClick={() => {
+                    writeStored(STAGES_KEY, !stagesOpen);
+                    setStagesOpen(!stagesOpen);
+                  }}
+                />
+                <IconButton
+                  size="sm"
                   label={desktopPanel ? "Hide details" : "Show details"}
                   icon={<PanelRight />}
                   onClick={() => {
@@ -113,44 +156,60 @@ export function RunPage() {
                     setDesktopPanel(!desktopPanel);
                   }}
                 />
-              ) : (
-                <IconButton label="Details" icon={<Info />} onClick={() => openPanel(true)} />
-              )}
-              {menu.length > 0 && (
-                <DropdownMenu
-                  trigger={
-                    <IconButton label="Run actions" icon={<MoreHorizontal />} tooltip={false} />
-                  }
-                  items={menu}
-                />
-              )}
-            </>
-          }
-        />
-        {!isDesktop && <StageChips detail={detail} view={view} onSelect={select} />}
-        <div className="flex min-h-0 flex-1">
-          {isDesktop && (
-            <aside className="w-64 shrink-0 overflow-y-auto border-r border-border-subtle bg-surface xl:w-72">
-              <StageList detail={detail} view={view} onSelect={select} />
-            </aside>
-          )}
-          <div className="flex min-w-0 flex-1 flex-col">
-            {view.kind === "overview" ? (
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto w-full max-w-3xl p-4 lg:p-6">
-                  <RunOverview detail={detail} actions={actions} onOpenNodeRun={select} />
-                </div>
-              </div>
-            ) : (
-              <NodePanel key={view.nodeRun.nodeRunId} detail={detail} nodeRun={view.nodeRun} />
+              </>
             )}
-            <HumanWaitBar detail={detail} onAction={setDialog} />
-          </div>
+            {!isDesktop && (
+              <IconButton label="Details" icon={<Info />} onClick={() => openPanel(true)} />
+            )}
+            {overflowMenu.length > 0 && (
+              <DropdownMenu
+                trigger={
+                  <IconButton
+                    size={isDesktop ? "sm" : "md"}
+                    label="Run actions"
+                    icon={<MoreHorizontal />}
+                    tooltip={false}
+                  />
+                }
+                items={overflowMenu}
+              />
+            )}
+          </>
+        }
+      />
+      {!isDesktop && <StageDrawerBar detail={detail} view={view} onSelect={select} />}
+      <div className="flex min-h-0 flex-1">
+        {isDesktop && (
+          <ResizablePane
+            side="left"
+            storageKey="runStages:w"
+            defaultWidth={264}
+            minWidth={210}
+            maxWidth={400}
+            open={stagesOpen}
+            label="Stages"
+          >
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <StageList detail={detail} view={view} onSelect={select} />
+            </div>
+          </ResizablePane>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {view.kind === "overview" ? (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-3xl px-4 py-5 lg:px-6">
+                <RunOverview detail={detail} actions={actions} onOpenNodeRun={select} />
+              </div>
+            </div>
+          ) : (
+            <NodePanel key={view.nodeRun.nodeRunId} detail={detail} nodeRun={view.nodeRun} />
+          )}
+          <HumanWaitBar detail={detail} onAction={setDialog} />
         </div>
+        <ResponsivePanel name="run" title="Run details" desktopOpen={desktopPanel}>
+          <RunInfo detail={detail} nodeRun={selectedNodeRun} />
+        </ResponsivePanel>
       </div>
-      <ResponsivePanel name="run" title="Run details" desktopOpen={desktopPanel}>
-        <RunInfo detail={detail} sessionId={sessionId} />
-      </ResponsivePanel>
       {dialog && (
         <RunActionDialog
           key={dialog}

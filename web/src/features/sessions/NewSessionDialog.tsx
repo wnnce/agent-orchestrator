@@ -9,7 +9,7 @@ import { Button } from "@/ui/Button";
 import { Field } from "@/ui/Field";
 import { Dialog } from "@/ui/Dialog";
 import { Loading } from "@/ui/EmptyState";
-import { Select } from "@/ui/Input";
+import { Select } from "@/ui/Select";
 
 interface Choice {
   runtime: string;
@@ -99,32 +99,29 @@ function NewSessionForm({
           <Select
             id="new-runtime"
             value={choice.runtime}
-            onChange={(e) => setChoice(defaultsFor(project, runtimes, e.target.value))}
-          >
-            {runtimes.map((r) => (
-              <option key={r.type} value={r.type}>
-                {r.displayName || r.name || r.type}
-              </option>
-            ))}
-          </Select>
+            onValueChange={(next) => setChoice(defaultsFor(project, runtimes, next))}
+            options={runtimes.map((r) => ({
+              value: r.type,
+              label: r.displayName || r.name || r.type,
+            }))}
+          />
         </Field>
         <Field label="Model" htmlFor="new-model">
           <Select
             id="new-model"
             value={choice.model}
-            onChange={(e) => {
-              const model = e.target.value;
+            onValueChange={(model) => {
               const next = effortsOf(runtime, model);
               setChoice((c) => ({ ...c, model, effort: next.includes(c.effort) ? c.effort : "" }));
             }}
-          >
-            <option value="">Runtime default</option>
-            {runtime?.models?.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.displayName || m.id}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: "", label: "Runtime default" },
+              ...(runtime?.models?.map((m) => ({
+                value: m.id,
+                label: m.displayName || m.id,
+              })) ?? []),
+            ]}
+          />
         </Field>
         <Field
           label="Reasoning effort"
@@ -135,15 +132,12 @@ function NewSessionForm({
             id="new-effort"
             value={choice.effort}
             disabled={efforts.length === 0}
-            onChange={(e) => setChoice((c) => ({ ...c, effort: e.target.value }))}
-          >
-            <option value="">Default</option>
-            {efforts.map((effort) => (
-              <option key={effort} value={effort}>
-                {effort}
-              </option>
-            ))}
-          </Select>
+            onValueChange={(effort) => setChoice((c) => ({ ...c, effort }))}
+            options={[
+              { value: "", label: "Default" },
+              ...efforts.map((effort) => ({ value: effort, label: effort })),
+            ]}
+          />
         </Field>
       </div>
     </Dialog>

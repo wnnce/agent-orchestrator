@@ -1,14 +1,22 @@
-import { ExternalLink, GitBranch } from "lucide-react";
+import { ArrowDownUp, ExternalLink, GitBranch } from "lucide-react";
+import { useState } from "react";
 import type { PipelineActionRecord, PipelineRunDetail } from "@/api/types";
 import { formatDateTime } from "@/lib/formatters";
+import { readStored, writeStored } from "@/lib/storage";
+import { AnimatedList } from "@/ui/AnimatedList";
 import { Badge, StatusBadge, StatusDot } from "@/ui/Badge";
-import { Card, SectionLabel } from "@/ui/Card";
+import { SectionLabel } from "@/ui/Card";
+import { Collapsible } from "@/ui/Collapsible";
 import { CopyButton } from "@/ui/CopyButton";
 import { EmptyState } from "@/ui/EmptyState";
+import { Markdown } from "@/ui/Markdown";
 import { actionStatus, runStatus } from "@/ui/status";
 import { LiveDuration } from "@/ui/Time";
 import { CleanupsSection } from "./CleanupsSection";
 import { activeNodeRun, humanWaitOf, runLinks, runNodes, runTiming } from "./runModel";
+
+const HISTORY_ORDER_KEY = "runHistoryOrder";
+type HistoryOrder = "desc" | "asc";
 
 const OUTCOME = {
   completed: "Completed",
@@ -35,9 +43,11 @@ function TimelineItem({
     ...(context.metadata ? { metadata: context.metadata } : {}),
   };
   return (
-    <li className="relative flex gap-3 pb-5 last:pb-0">
-      <span className="absolute top-4 bottom-0 left-1 w-px bg-border-subtle" />
-      <StatusDot look={{ ...look, live: false }} className="mt-1.5 size-2.5 ring-2 ring-canvas" />
+    <div className="relative flex gap-3">
+      <StatusDot
+        look={{ ...look, live: false }}
+        className="relative z-10 mt-1.5 size-2.5 ring-2 ring-canvas"
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Badge tone={look.tone}>{look.label}</Badge>
@@ -60,15 +70,18 @@ function TimelineItem({
           <p className="mt-1 text-body break-words whitespace-pre-wrap text-fg-muted">{text}</p>
         )}
         {Object.keys(extra).length > 0 && (
-          <details className="mt-1">
-            <summary className="cursor-pointer text-caption text-fg-faint">Details</summary>
-            <pre className="mt-1 max-h-60 overflow-auto rounded-sm bg-muted p-2 font-mono text-caption text-fg-muted">
+          <Collapsible
+            title={<span className="font-mono text-micro">Payload</span>}
+            className="mt-1.5"
+            headerClassName="min-h-7 py-1"
+          >
+            <pre className="max-h-60 overflow-auto font-mono text-caption text-fg-muted">
               {JSON.stringify(extra, null, 2)}
             </pre>
-          </details>
+          </Collapsible>
         )}
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -82,6 +95,9 @@ export function RunOverview({
   actions: PipelineActionRecord[];
   onOpenNodeRun: (nodeRunId: string) => void;
 }) {
+  const [order, setOrder] = useState<HistoryOrder>(() =>
+    readStored<HistoryOrder>(HISTORY_ORDER_KEY, "asc"),
+  );
   const { run } = detail;
   const nodes = runNodes(detail);
   const nodeName = (id: string) => nodes.find((n) => n.id === id)?.name ?? id;
@@ -89,41 +105,54 @@ export function RunOverview({
   const reworks = Object.values(run.loopCounts).reduce((sum, n) => sum + n, 0);
   const latest = actions.toReversed().find((a) => a.context.summary || a.context.reason);
   const runIds = new Set(detail.nodeRuns.map((nr) => nr.nodeRunId));
+  const ordered = order === "desc" ? actions.toReversed() : actions;
+
+  const toggleOrder = () => {
+    const next: HistoryOrder = order === "desc" ? "asc" : "desc";
+    writeStored(HISTORY_ORDER_KEY, next);
+    setOrder(next);
+  };
 
   return (
-    <div className="flex flex-col gap-5">
-      <Card className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge look={runStatus(run.status, humanWaitOf(detail))} />
           {run.outcome?.kind === "finished" && <Badge tone="neutral">{OUTCOME.finished}</Badge>}
-          <span className="text-small text-fg-muted">
+          <span className="font-mono text-caption text-fg-muted">
             <LiveDuration {...runTiming(run, activeNodeRun(detail))} />
             {reworks > 0 && ` · ${reworks} rework${reworks === 1 ? "" : "s"}`}
           </span>
         </div>
         {run.outcome ? (
-          <p className="text-body text-fg">
+          <p className="text-body leading-relaxed text-fg">
             <span className="text-fg-muted">{run.outcome.actorId ?? run.outcome.actorType}: </span>
             {run.outcome.summary}
             {run.outcome.reason && run.outcome.reason !== run.outcome.summary && (
-              <span className="block text-small text-fg-muted">{run.outcome.reason}</span>
+              <span className="mt-1 block text-small text-fg-muted">{run.outcome.reason}</span>
             )}
           </p>
         ) : (
           (run.statusSummary || latest) && (
-            <p className="text-body text-fg">
+            <p className="text-body leading-relaxed text-fg">
               {run.statusSummary || latest?.context.summary || latest?.context.reason}
             </p>
           )
         )}
-        {run.description && (
-          <p className="text-small whitespace-pre-wrap text-fg-muted">{run.description}</p>
-        )}
-      </Card>
+      </header>
+
+      {run.description && (
+        <section className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
+          <SectionLabel className="px-0">Description</SectionLabel>
+          <div className="max-h-96 overflow-y-auto pr-2">
+            <Markdown content={run.description} className="leading-relaxed" />
+          </div>
+        </section>
+      )}
 
       {(links.length > 0 || branch) && (
-        <section className="flex flex-col gap-2">
-          <SectionLabel>Deliverables</SectionLabel>
+        <section className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
+          <SectionLabel className="px-0">Deliverables</SectionLabel>
           <div className="flex flex-wrap gap-2">
             {links.map((link) => (
               <a
@@ -132,16 +161,16 @@ export function RunOverview({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={link.url}
-                className="flex h-control-sm items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-small font-medium text-accent-text hover:bg-surface-hover"
+                className="flex h-control-sm items-center gap-1.5 rounded-sm border border-border-subtle bg-surface px-2.5 text-small font-medium text-accent-text transition-colors hover:bg-surface-hover"
               >
                 <ExternalLink className="size-3.5" />
                 {link.label}
               </a>
             ))}
             {branch && (
-              <span className="flex h-control-sm max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface pr-1 pl-3 font-mono text-small">
-                <GitBranch className="size-3.5 text-fg-muted" />
-                <span className="min-w-0 truncate">{branch}</span>
+              <span className="flex h-control-sm max-w-full min-w-0 items-center gap-1.5 rounded-sm border border-border-subtle bg-surface pr-1 pl-2.5 font-mono text-caption text-fg-muted">
+                <GitBranch className="size-3.5 shrink-0 text-fg-faint" />
+                <span className="min-w-0 truncate text-fg">{branch}</span>
                 <CopyButton text={branch} label="Copy branch" />
               </span>
             )}
@@ -152,24 +181,47 @@ export function RunOverview({
       <CleanupsSection runId={run.runId} cleanups={detail.cleanups} />
 
       <section className="flex flex-col gap-3">
-        <SectionLabel>History</SectionLabel>
-        {actions.length === 0 ? (
+        <div className="flex items-center justify-between gap-2">
+          <SectionLabel className="px-0">History</SectionLabel>
+          {actions.length > 1 && (
+            <button
+              type="button"
+              onClick={toggleOrder}
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-caption text-fg-muted transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              <ArrowDownUp className="size-3.5" />
+              <span>{order === "desc" ? "Newest first" : "Oldest first"}</span>
+            </button>
+          )}
+        </div>
+        {ordered.length === 0 ? (
           <EmptyState title="Nothing has happened yet" />
         ) : (
-          <ol className="flex flex-col [&>li:last-child>span:first-child]:hidden">
-            {actions.toReversed().map((record) => (
-              <TimelineItem
-                key={record.recordId}
-                record={record}
-                nodeName={nodeName}
-                onOpen={
-                  record.nodeRunId && runIds.has(record.nodeRunId)
-                    ? () => onOpenNodeRun(record.nodeRunId!)
-                    : undefined
-                }
+          <div className="relative">
+            {ordered.length > 1 && (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-2.5 bottom-2 left-1 w-px bg-border-subtle"
               />
-            ))}
-          </ol>
+            )}
+            <AnimatedList
+              as="ol"
+              items={ordered}
+              getKey={(record) => record.recordId}
+              className="flex flex-col gap-5"
+              renderItem={(record) => (
+                <TimelineItem
+                  record={record}
+                  nodeName={nodeName}
+                  onOpen={
+                    record.nodeRunId && runIds.has(record.nodeRunId)
+                      ? () => onOpenNodeRun(record.nodeRunId!)
+                      : undefined
+                  }
+                />
+              )}
+            />
+          </div>
         )}
       </section>
     </div>

@@ -1,14 +1,15 @@
-import { Check, ChevronsUpDown, FolderGit2 } from "lucide-react";
+import { Check, ChevronsUpDown, FolderKanban } from "lucide-react";
 import { useState } from "react";
 import { useMatches, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
 import { type ThemeMode, useTheme } from "@/lib/theme";
-import { SectionLabel } from "@/ui/Card";
-import { SegmentedControl } from "@/ui/SegmentedControl";
+import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useCurrentProject, useProjects } from "@/queries/projects";
+import { SectionLabel } from "@/ui/Card";
 import { Drawer } from "@/ui/Drawer";
 import { DropdownMenu } from "@/ui/DropdownMenu";
 import { ListGroup, ListRow } from "@/ui/ListRow";
+import { SegmentedControl } from "@/ui/SegmentedControl";
 import { type RouteHandle, TAB_PATH } from "./paths";
 
 function useSwitchProject() {
@@ -22,35 +23,36 @@ function projectName(p: { displayName?: string; projectId: string }): string {
   return p.displayName || p.projectId;
 }
 
-/** Desktop: a menu in the top bar. */
-export function ProjectMenu() {
+function DesktopProjectMenu() {
   const project = useCurrentProject();
   const { data: projects = [] } = useProjects();
   const switchTo = useSwitchProject();
   return (
-    <DropdownMenu
-      align="start"
-      trigger={
-        <button
-          type="button"
-          className="flex h-control max-w-64 cursor-pointer items-center gap-2 rounded-md px-2 text-body font-medium outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          <FolderGit2 className="size-4 shrink-0 text-fg-muted" />
-          <span className="truncate">{projectName(project)}</span>
-          <ChevronsUpDown className="size-4 shrink-0 text-fg-faint" />
-        </button>
-      }
-      items={projects.map((p) => ({
-        label: projectName(p),
-        icon: <Check className={cn(p.projectId !== project.projectId && "invisible")} />,
-        onSelect: () => switchTo(p.projectId),
-      }))}
-    />
+    <div className="flex items-center gap-1.5">
+      <DropdownMenu
+        align="start"
+        trigger={
+          <button
+            type="button"
+            className="flex h-7 max-w-44 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-small font-medium text-fg-muted transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            <FolderKanban className="size-3.5 shrink-0 text-fg-faint" />
+            <span className="truncate">{projectName(project)}</span>
+            <ChevronsUpDown className="size-3 shrink-0 text-fg-faint" />
+          </button>
+        }
+        items={projects.map((p) => ({
+          label: projectName(p),
+          icon: <Check className={cn(p.projectId !== project.projectId && "invisible")} />,
+          onSelect: () => switchTo(p.projectId),
+        }))}
+      />
+      <span className="font-mono text-caption text-border-strong select-none">/</span>
+    </div>
   );
 }
 
-/** Phones: a button in the page header that opens a drawer of projects. */
-export function ProjectDrawerButton() {
+function MobileProjectDrawer() {
   const project = useCurrentProject();
   const { data: projects = [] } = useProjects();
   const switchTo = useSwitchProject();
@@ -62,9 +64,18 @@ export function ProjectDrawerButton() {
         type="button"
         aria-label={`Project: ${projectName(project)}. Switch project`}
         onClick={() => setOpen(true)}
-        className="flex size-control cursor-pointer items-center justify-center rounded-md bg-accent-soft text-small font-semibold text-accent-text uppercase outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="flex h-control-sm cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-surface px-2 font-mono text-caption font-semibold text-fg uppercase transition-colors outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-focus"
       >
-        {projectName(project).slice(0, 2)}
+        <svg
+          aria-hidden
+          className="size-2.5 shrink-0 fill-current"
+          viewBox="0 0 76 65"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" />
+        </svg>
+        <span className="max-w-20 truncate">{project.projectId}</span>
+        <ChevronsUpDown className="size-3 shrink-0 text-fg-faint" />
       </button>
       <Drawer open={open} onOpenChange={setOpen} title="Projects">
         <div className="px-4 pb-4">
@@ -77,7 +88,7 @@ export function ProjectDrawerButton() {
                 active={p.projectId === project.projectId}
                 trailing={
                   p.projectId === project.projectId ? (
-                    <Check className="size-4 text-accent-text" />
+                    <Check className="size-4 text-fg" />
                   ) : undefined
                 }
                 onClick={() => {
@@ -87,7 +98,7 @@ export function ProjectDrawerButton() {
               />
             ))}
           </ListGroup>
-          <SectionLabel className="mt-6 mb-2">Appearance</SectionLabel>
+          <SectionLabel className="mt-5 mb-2">Appearance</SectionLabel>
           <SegmentedControl<ThemeMode>
             label="Theme"
             value={mode}
@@ -102,4 +113,12 @@ export function ProjectDrawerButton() {
       </Drawer>
     </>
   );
+}
+
+/**
+ * Leading project switcher for top-level pages: inline `Project /` dropdown on desktop, drawer
+ * trigger with appearance controls on phones.
+ */
+export function ProjectLead() {
+  return useIsDesktop() ? <DesktopProjectMenu /> : <MobileProjectDrawer />;
 }
