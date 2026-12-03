@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ProjectConfig } from "../domain/types.ts";
+import type { ArtifactRecord, ProjectConfig } from "../domain/types.ts";
 import { type Origin, originLabel, originLogFields, originRef } from "../domain/origin.ts";
 import { CUSTOM_EVENT_TYPE_RE, listenerCause, type EventPublisher } from "../events/index.ts";
 import type { ArtifactStore } from "../artifacts/store.ts";
@@ -34,6 +34,8 @@ export interface ProjectContextServices {
   readonly artifacts: Pick<ArtifactStore, "write">;
   readonly sessions: {
     start(params: StartSessionParams, origin: Origin): Promise<StartedSession>;
+    /** Tells a session's watchers about an artifact created on its behalf. */
+    announceArtifact(sessionId: string, artifact: ArtifactRecord): Promise<void>;
   };
   readonly pipelines: {
     start(params: StartPipelineRunParams): Promise<StartPipelineRunResult>;
@@ -117,7 +119,7 @@ export function createProjectContext(
     artifacts: {
       async create(params) {
         signal.throwIfAborted();
-        return services.artifacts.write(
+        const artifact = await services.artifacts.write(
           project.id,
           ref,
           origin.kind === "session" ? origin.turnId : undefined,
@@ -125,6 +127,10 @@ export function createProjectContext(
           params.content,
           params.contentType ?? "text/plain",
         );
+        if (origin.kind === "session") {
+          await services.sessions.announceArtifact(origin.sessionId, artifact);
+        }
+        return artifact;
       },
     },
 

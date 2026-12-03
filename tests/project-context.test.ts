@@ -41,6 +41,7 @@ const nodeOrigin: Origin = {
 function harness() {
   const queued: unknown[][] = [];
   const written: unknown[][] = [];
+  const announced: Array<{ sessionId: string; artifactId: string }> = [];
   const startedSessions: Array<{ params: StartSessionParams; origin: Origin }> = [];
   const startedRuns: StartPipelineRunParams[] = [];
   const signalled: string[] = [];
@@ -68,6 +69,9 @@ function harness() {
       start: async (params, origin) => {
         startedSessions.push({ params, origin });
         return { sessionId: "ses_new", turnId: "turn_new" };
+      },
+      announceArtifact: async (sessionId, artifact) => {
+        announced.push({ sessionId, artifactId: artifact.id });
       },
     },
     pipelines: {
@@ -101,6 +105,7 @@ function harness() {
     services,
     queued,
     written,
+    announced,
     startedSessions,
     startedRuns,
     signalled,
@@ -143,6 +148,8 @@ describe("project context", () => {
     ).context;
     await session.artifacts.create({ kind: "log", content: "x", contentType: "text/x-log" });
     expect(h.written[1]?.slice(1, 3)).toEqual([{ kind: "session", id: "ses_1" }, "turn_1"]);
+    // Only the session's artifact is announced to its watchers.
+    expect(h.announced).toEqual([{ sessionId: "ses_1", artifactId: "art_1" }]);
   });
 
   test("pipelines it starts are created by the origin unless the caller says otherwise", async () => {

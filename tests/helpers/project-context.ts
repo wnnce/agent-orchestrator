@@ -55,6 +55,7 @@ export function testContextServices(
         startedSessions.push(params);
         return { sessionId: "ses_started", turnId: "turn_started" };
       },
+      announceArtifact: async () => {},
     },
     pipelines: {
       getRun: async (runId: string) => {

@@ -288,7 +288,11 @@ export class ProjectRuntime {
         logger: this.logger,
         notifications: this.notifications,
         artifacts: this.artifacts,
-        sessions: { start: (params, from) => this.startSessionFor(params, from) },
+        sessions: {
+          start: (params, from) => this.startSessionFor(params, from),
+          announceArtifact: (sessionId, artifact) =>
+            this.sessions.announceArtifact(sessionId, artifact),
+        },
         pipelines: {
           start: (params) => this.pipelines.startRun(params),
           find: (pipelineId, externalKey) =>

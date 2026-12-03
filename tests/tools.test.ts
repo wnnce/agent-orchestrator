@@ -73,6 +73,7 @@ function harness(owner?: SessionOwner): Harness {
         startedSessions.push(params);
         return { sessionId: "ses_new", turnId: "turn_new" };
       },
+      announceArtifact: async () => {},
     },
     pipelines: {
       getRun: async (runId: string) => {

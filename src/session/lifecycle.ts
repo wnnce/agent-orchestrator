@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ArtifactStore } from "../artifacts/store.ts";
 import { ErrorCode, NotFoundError } from "../domain/errors.ts";
+import type { ArtifactCreatedPayload } from "../domain/events.ts";
 import type { SessionOwner } from "../domain/origin.ts";
 import type {
   ArtifactRecord,
@@ -144,6 +145,19 @@ export class SessionLifecycle {
   async artifacts(sessionId: string): Promise<ArtifactRecord[]> {
     await this.entity(sessionId);
     return this.deps.store.listArtifacts({ kind: "session", id: sessionId });
+  }
+
+  /** Tells the session's watchers about an artifact created on its behalf. */
+  async announceArtifact(sessionId: string, artifact: ArtifactRecord): Promise<void> {
+    const entity = await this.entity(sessionId);
+    const payload: ArtifactCreatedPayload = {
+      artifactId: artifact.id,
+      kind: artifact.kind,
+      path: artifact.path,
+      contentType: artifact.contentType,
+      sizeBytes: artifact.sizeBytes,
+    };
+    await this.deps.events.emit(entity.toRoute(), "artifact.created", "gateway", payload);
   }
 
   async artifact(sessionId: string, artifactId: string): Promise<ArtifactRecord> {

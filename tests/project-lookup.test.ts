@@ -42,6 +42,25 @@ describe("ProjectManager lookups", () => {
     );
     await expect(manager.runtimeForNodeRun("node_missing")).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  it("announces an artifact created for a session to the session's watchers", async () => {
+    const runtime = manager.get(project.id);
+    const session = await runtime.sessions.create();
+    const { context } = runtime.createContext(
+      { kind: "session", sessionId: session.sessionId },
+      { signal: new AbortController().signal },
+    );
+    const created = await context.artifacts.create({ kind: "report", content: "# ok" });
+
+    expect((await runtime.sessions.artifacts(session.sessionId)).map((a) => a.id)).toEqual([
+      created.id,
+    ]);
+    const events = await store.listEvents(session.sessionId);
+    expect(events.find((event) => event.type === "artifact.created")?.payload).toMatchObject({
+      artifactId: created.id,
+      kind: "report",
+    });
+  });
 });
 
 describe("fetchPage", () => {
