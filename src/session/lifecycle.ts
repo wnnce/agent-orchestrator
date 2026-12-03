@@ -140,23 +140,14 @@ export class SessionLifecycle {
     return this.deps.events.list(sessionId, after);
   }
 
-  /**
-   * Artifacts a session produced. Internal ones (`agent-message`, the agent's own message log)
-   * are left out unless `includeInternal` is set.
-   */
-  async artifacts(
-    sessionId: string,
-    options: { includeInternal?: boolean } = {},
-  ): Promise<ArtifactRecord[]> {
+  /** Artifacts created on behalf of a session, e.g. with the agent's `create_artifact` tool. */
+  async artifacts(sessionId: string): Promise<ArtifactRecord[]> {
     await this.entity(sessionId);
-    const artifacts = await this.deps.store.listArtifacts({ kind: "session", id: sessionId });
-    return options.includeInternal
-      ? artifacts
-      : artifacts.filter((artifact) => artifact.kind !== "agent-message");
+    return this.deps.store.listArtifacts({ kind: "session", id: sessionId });
   }
 
   async artifact(sessionId: string, artifactId: string): Promise<ArtifactRecord> {
-    const artifacts = await this.artifacts(sessionId, { includeInternal: true });
+    const artifacts = await this.artifacts(sessionId);
     const artifact = artifacts.find((item) => item.id === artifactId);
     if (!artifact) {
       throw new NotFoundError(`artifact not found: ${artifactId}`, ErrorCode.ARTIFACT_NOT_FOUND);

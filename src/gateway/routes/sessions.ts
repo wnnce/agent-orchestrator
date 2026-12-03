@@ -138,11 +138,8 @@ export function createSessionsRouter(deps: SessionsRouteDeps): OpenAPIHono {
   // 4. Artifacts
   router.openapi(listSessionArtifactsRoute, async (c) => {
     const { sessionId } = c.req.valid("param");
-    const { includeInternal } = c.req.valid("query");
     const runtime = await deps.projects.runtimeForSession(sessionId);
-    const artifacts = await runtime.sessions.artifacts(sessionId, {
-      includeInternal: includeInternal === "true",
-    });
+    const artifacts = await runtime.sessions.artifacts(sessionId);
     return c.json({ artifacts }, 200);
   });
 

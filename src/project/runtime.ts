@@ -170,7 +170,6 @@ export class ProjectRuntime {
       agents,
       workspaces,
       events,
-      artifacts: deps.artifacts,
       logger,
       queueLimit: deps.queueLimit,
       controlTimeoutMs: deps.controlTimeoutMs,

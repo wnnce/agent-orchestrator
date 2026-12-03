@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { ArtifactStore } from "../artifacts/store.ts";
 import {
   ConflictError,
   ErrorCode,
@@ -43,7 +42,6 @@ export interface SessionTurnsDeps {
   readonly agents: AgentRuntimes;
   readonly workspaces: SessionWorkspaces;
   readonly events: SessionEvents;
-  readonly artifacts: ArtifactStore;
   readonly logger: Logger;
   /** How many turns a session may have waiting; 64 by default. */
   readonly queueLimit?: number | undefined;
@@ -463,14 +461,6 @@ export class SessionTurns {
       const text = event.payload.text;
       active.output = text;
       await this.deps.store.updateTurn(active.turn.id, { output: text });
-      await this.deps.artifacts.write(
-        entity.projectId,
-        { kind: "session", id: sessionId },
-        active.turn.id,
-        "agent-message",
-        text,
-        "text/plain; charset=utf-8",
-      );
     }
     const route = entity.toRoute();
     await this.deps.events.emit(

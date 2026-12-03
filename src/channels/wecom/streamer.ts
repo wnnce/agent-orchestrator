@@ -353,10 +353,8 @@ export class WeComSessionStreamer {
 
     // 4. Artifact created
     if (event.type === "artifact.created") {
-      const kind = String(payload.kind ?? "file");
-      if (kind === "agent-message") return;
       handlers.onArtifact({
-        kind,
+        kind: String(payload.kind ?? "file"),
         ...(typeof payload.path === "string" ? { name: payload.path } : {}),
         ...(typeof payload.artifactId === "string" ? { id: payload.artifactId } : {}),
       });

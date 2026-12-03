@@ -196,6 +196,8 @@ describe("Event Stream Optimization: Delta skipping & in-memory sequence", () =>
       // Verify final output is stored on turn
       const turn = await store.getLatestTurn(route.sessionId);
       expect(turn?.output).toBe("Hello world!");
+      // The agent's messages are not stored a second time as artifacts.
+      expect(await store.listArtifacts({ kind: "session", id: route.sessionId })).toEqual([]);
     } finally {
       unsub();
     }

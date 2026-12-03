@@ -346,11 +346,6 @@ export const listSessionArtifactsRoute = createRoute({
   summary: "List session artifacts",
   request: {
     params: sessionIdParamSchema,
-    query: z.object({
-      includeInternal: z.enum(["true", "false"]).optional().openapi({
-        description: 'Set to `"true"` to include internal `agent-message` artifacts',
-      }),
-    }),
   },
   responses: {
     200: jsonContent(z.object({ artifacts: z.array(artifactRecordSchema) }), "Session artifacts"),

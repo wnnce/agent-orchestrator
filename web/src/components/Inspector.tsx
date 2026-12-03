@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { m } from "motion/react";
 import { toast } from "sonner";
@@ -56,11 +56,6 @@ export const Inspector: React.FC<InspectorProps> = ({
   const [expandedEvents, setExpandedEvents] = useState<Record<number, boolean>>({});
   const [filter, setFilter] = useState("");
   const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
-
-  const visibleArtifacts = useMemo(
-    () => artifacts.filter((art) => art.kind !== "agent-message"),
-    [artifacts],
-  );
 
   const sessionId = session?.sessionId ?? "";
   const jobsQuery = useQuery({
@@ -136,7 +131,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           }`}
         >
           <FileCode className="w-3.5 h-3.5" />
-          <span>产物 ({visibleArtifacts.length})</span>
+          <span>产物 ({artifacts.length})</span>
         </button>
 
         <button
@@ -240,10 +235,10 @@ export const Inspector: React.FC<InspectorProps> = ({
         {/* Tab: Artifacts */}
         {tab === "artifacts" && (
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
-            {visibleArtifacts.length === 0 ? (
+            {artifacts.length === 0 ? (
               <div className="text-center py-8 text-[var(--text-muted)]">当前会话暂无生成产物</div>
             ) : (
-              visibleArtifacts.map((art) => (
+              artifacts.map((art) => (
                 <div
                   key={art.id}
                   className="border border-[var(--border-default)] rounded-[var(--radius-md)] bg-[var(--bg-surface)] p-2.5 flex items-center justify-between gap-2"
