@@ -6710,20 +6710,6 @@
             "required": true,
             "name": "sessionId",
             "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ],
-              "description": "Set to `\"true\"` to include internal `agent-message` artifacts"
-            },
-            "required": false,
-            "description": "Set to `\"true\"` to include internal `agent-message` artifacts",
-            "name": "includeInternal",
-            "in": "query"
           }
         ],
         "responses": {

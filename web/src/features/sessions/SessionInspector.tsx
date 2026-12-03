@@ -185,7 +185,7 @@ export function SessionEventsPanel({ sessionId }: { sessionId: string }) {
 
 export function SessionArtifactsPanel({ sessionId }: { sessionId: string }) {
   const { data, isPending } = useSessionArtifacts(sessionId);
-  const artifacts = (data ?? []).filter((a) => a.kind !== "agent-message");
+  const artifacts = data ?? [];
   if (isPending) return <Loading />;
   if (artifacts.length === 0)
     return (

@@ -2304,10 +2304,7 @@ export interface paths {
         /** List session artifacts */
         get: {
             parameters: {
-                query?: {
-                    /** @description Set to `"true"` to include internal `agent-message` artifacts */
-                    includeInternal?: "true" | "false";
-                };
+                query?: never;
                 header?: never;
                 path: {
                     sessionId: string;
