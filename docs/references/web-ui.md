@@ -105,6 +105,7 @@ Tailwind 的默认调色板和字号已经清空，只有下面这些类名有�
 | 在 `ui/` 之外手写 `fixed inset-0` 遮罩 | `src/conventions.test.ts` |
 | 默认调色板和字号 | `tokens.css` 已清空，这类类名不会生成样式 |
 | Hooks 规则与依赖数组 | Biome（`web/biome.json`） |
+| `tokens.css` 新增的字号、间距 token 没有在 `lib/cn.ts` 中登记（否则 `cn()` 会把 `text-body` 当成文字颜色，和 `text-fg` 互相覆盖） | `src/lib/cn.test.ts` |
 | 生成的 API 类型过期 | `src/api/schema.test.ts` |
 
 ## 6. 相关文档
