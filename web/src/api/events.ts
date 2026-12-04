@@ -17,6 +17,17 @@ export interface TurnUsage {
   contextWindowTokens?: number;
 }
 
+/** A piece of context an extension added to a turn (`ContextBlock` in the backend). */
+export interface ContextBlockView {
+  extension: string;
+  stage: "instructions" | "beforeTurn";
+  text: string;
+  status: "ok" | "truncated" | "failed" | "timeout";
+  durationMs: number;
+  summary?: unknown;
+  error?: string;
+}
+
 /** Payloads of the session stream's events, by type. */
 export interface RuntimePayloads {
   "agent.message.delta": { itemId?: string; delta?: string };
@@ -66,6 +77,7 @@ export interface RuntimePayloads {
   "approval.resolved": { requestId: string; decision: "approved" | "rejected"; reason?: string };
   "turn.queued": { turnId?: string; input?: string };
   "turn.started": { turnId?: string };
+  "turn.context": { turnId: string; blocks: ContextBlockView[] };
   "turn.completed": TurnEndPayload;
   "turn.failed": TurnEndPayload;
   "turn.interrupted": TurnEndPayload;

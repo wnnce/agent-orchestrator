@@ -1,4 +1,10 @@
-import { isEvent, type RuntimeEvent, type RuntimePayloads, type TurnUsage } from "@/api/events";
+import {
+  isEvent,
+  type ContextBlockView,
+  type RuntimeEvent,
+  type RuntimePayloads,
+  type TurnUsage,
+} from "@/api/events";
 
 export type PartStatus = "streaming" | "running" | "completed" | "failed";
 
@@ -23,6 +29,7 @@ export type MessagePart =
       error?: string;
       status: "running" | "completed" | "failed";
     }
+  | { id: string; type: "context"; blocks: ContextBlockView[] }
   | {
       id: string;
       type: "file";
@@ -231,6 +238,15 @@ function applyContent(message: Assistant, event: RuntimeEvent): Assistant {
         ...outcome,
         ...(serverName ? { serverName } : {}),
       }),
+    );
+  } else if (isEvent(event, "turn.context")) {
+    const id = `context_${event.payload.turnId}`;
+    const blocks = event.payload.blocks;
+    next = upsertPart(
+      parts,
+      byId("context", id),
+      (part) => ({ ...part, blocks }),
+      () => ({ id, type: "context", blocks }),
     );
   } else if (isEvent(event, "file_change.completed")) {
     const { itemId, path, kind, totalLinesAdded, totalLinesRemoved } = event.payload;

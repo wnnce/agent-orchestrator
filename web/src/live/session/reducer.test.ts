@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { RuntimeEvent } from "@/api/events";
+import type { ContextBlockView, RuntimeEvent } from "@/api/events";
 import { type AssistantMessage, initialSessionState, reduceEvents } from "./reducer";
 
 let sequence = 0;
@@ -108,6 +108,23 @@ describe("reduceEvents", () => {
     expect(newAssistant).not.toBe(oldAssistant);
     expect(newAssistant!.parts[0]).toBe(oldAssistant!.parts[0]);
     expect(newAssistant!.parts.at(-1)).toMatchObject({ content: "Hello", status: "streaming" });
+  });
+
+  test("shows the context extensions added to a turn at the start of its reply", () => {
+    sequence = 0;
+    const blocks: ContextBlockView[] = [
+      { extension: "rules", stage: "instructions", text: "Be brief.", status: "ok", durationMs: 3 },
+      { extension: "slow", stage: "beforeTurn", text: "", status: "timeout", durationMs: 2000 },
+    ];
+    const state = reduceEvents(initialSessionState, [
+      event("turn.queued", { turnId: "turn_1", input: "hello" }),
+      event("turn.started", { turnId: "turn_1" }),
+      event("turn.context", { turnId: "turn_1", blocks }),
+      event("agent.message.completed", { itemId: "m1", text: "Hi" }),
+    ]);
+    const reply = state.messages.at(-1) as AssistantMessage;
+    expect(reply.parts.map((part) => part.type)).toEqual(["context", "text"]);
+    expect(reply.parts[0]).toEqual({ id: "context_turn_1", type: "context", blocks });
   });
 
   test("ignores events at or below the last sequence", () => {
