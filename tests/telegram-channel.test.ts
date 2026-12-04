@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createAppServices } from "../src/app/index.ts";
+import { createAppServices } from "../src/application/services/index.ts";
 import { TelegramChannel } from "../src/channels/telegram/channel.ts";
-import type { InboundEnvelope } from "../src/app/channels.ts";
+import type { InboundEnvelope } from "../src/application/services/channels.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
 import { ServiceUnavailableError, TooManyRequestsError } from "../src/domain/errors.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { RuntimeRegistry } from "../src/agents/registry.ts";
 import { FakeRuntime, type RuntimeContext } from "../src/agents/runtime.ts";
 import { SessionManager } from "../src/core/session/manager.ts";

@@ -14,7 +14,7 @@ import { Logger } from "../src/platform/observability/logger.ts";
 import { setupTracing } from "../src/platform/observability/tracing-setup.ts";
 import type { StartPipelineRunParams } from "../src/domain/pipeline.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";
 

@@ -2,9 +2,9 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { TypedResponse } from "hono";
 import { streamSSE } from "hono/streaming";
 import { DOMAIN_EVENT_TYPES } from "../../core/events/types.ts";
-import type { ProjectManager } from "../../project/manager.ts";
-import type { ProjectStats } from "../../project/stats.ts";
-import { describeProjectTools } from "../../core/tools/describe.ts";
+import type { ProjectManager } from "../../application/project/manager.ts";
+import type { ProjectStats } from "../../application/project/stats.ts";
+import { describeProjectTools } from "../../application/agent-tools/describe.ts";
 import { hookPath } from "./hooks.ts";
 import {
   getProjectMetricsRoute,

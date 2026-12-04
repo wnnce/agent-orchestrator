@@ -14,13 +14,13 @@ import {
   type TaskDefinition,
 } from "../src/features/tasks/index.ts";
 import { MockTaskExecutor } from "./helpers/mock-executor.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";

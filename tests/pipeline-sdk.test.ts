@@ -14,7 +14,7 @@ import {
   definePipeline,
   node,
 } from "../src/features/pipelines/index.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import { ACPMcpBridge } from "../src/agents/acp/mcp-bridge.ts";
 import { piToolsFor } from "../src/agents/pi/tools.ts";
 import {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";

@@ -1,7 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { fetchPage } from "../../platform/persistence/pagination.ts";
 import type { Store } from "../../platform/persistence/store.ts";
-import type { ProjectManager } from "../../project/manager.ts";
+import type { ProjectManager } from "../../application/project/manager.ts";
 import {
   listGlobalTaskExecutionsRoute,
   listProjectTasksRoute,

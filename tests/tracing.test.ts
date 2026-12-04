@@ -29,8 +29,8 @@ import {
 } from "../src/platform/observability/tracing.ts";
 import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import {
   FakeRuntime,
   type RuntimeContext,

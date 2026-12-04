@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { SessionService } from "../src/app/sessions.ts";
-import { SessionTitleGenerator } from "../src/app/titles.ts";
+import { SessionService } from "../src/application/services/sessions.ts";
+import { SessionTitleGenerator } from "../src/application/services/titles.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
 import { ErrorCode, ForbiddenError, NotFoundError } from "../src/domain/errors.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { ProjectRouter } from "../src/router/project-router.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { ProjectRouter } from "../src/application/router/project-router.ts";
 
 const project: ProjectConfig = {
   id: "svc-proj",

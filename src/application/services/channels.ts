@@ -1,4 +1,4 @@
-import type { SessionRoute, TurnRecord } from "../domain/types.ts";
+import type { SessionRoute, TurnRecord } from "../../domain/types.ts";
 
 export type ChannelId = "http" | "feishu" | "wecom" | "telegram";
 

@@ -1,5 +1,5 @@
 import { builtinTools } from "./builtin/index.ts";
-import { toJsonSchema, type ToolRegistry } from "./registry.ts";
+import { toJsonSchema, type ToolRegistry } from "../../core/tools/registry.ts";
 
 const BUILTIN_TOOL_NAMES = new Set(builtinTools.map((tool) => tool.name));
 

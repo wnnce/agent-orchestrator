@@ -4,7 +4,7 @@ import path from "node:path";
 import { SkillManager } from "../src/agents/skill-manager.ts";
 import { projectSkillSources } from "../src/agents/skills.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { createGateway } from "./helpers/gateway.ts";

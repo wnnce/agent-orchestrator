@@ -3,9 +3,9 @@ import { ErrorCode, NotFoundError } from "../src/domain/errors.ts";
 import { ScheduledJobStatus } from "../src/domain/types.ts";
 import { createProjectsRouter } from "../src/gateway/routes/projects.ts";
 import { MemoryStore } from "../src/platform/persistence/memory/index.ts";
-import type { ProjectManager } from "../src/project/manager.ts";
-import { ProjectStats } from "../src/project/stats.ts";
-import { TtlSingleflightCache } from "../src/project/stats-cache.ts";
+import type { ProjectManager } from "../src/application/project/manager.ts";
+import { ProjectStats } from "../src/application/project/stats.ts";
+import { TtlSingleflightCache } from "../src/application/project/stats-cache.ts";
 
 function makeProjectManagerStub(
   projectsMap: Record<

@@ -1,7 +1,7 @@
 import type { ChannelHooks } from "./channels.ts";
-import type { AppConfig } from "../platform/config/config.ts";
-import type { Logger } from "../platform/observability/logger.ts";
-import type { Store } from "../platform/persistence/store.ts";
+import type { AppConfig } from "../../platform/config/config.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
+import type { Store } from "../../platform/persistence/store.ts";
 import type { ProjectManager } from "../project/manager.ts";
 import { ProjectRouter } from "../router/project-router.ts";
 import { InboundService } from "./inbound.ts";

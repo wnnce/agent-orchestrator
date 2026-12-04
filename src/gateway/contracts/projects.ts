@@ -2,7 +2,7 @@ import { PIPELINE_RUN_STATUSES } from "../../domain/pipeline.ts";
 import { createRoute, z } from "@hono/zod-openapi";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
 import { DOMAIN_EVENT_TYPES } from "../../core/events/types.ts";
-import { PROJECT_RELOAD_KINDS } from "../../project/reload.ts";
+import { PROJECT_RELOAD_KINDS } from "../../application/project/reload.ts";
 import { isValidTimeZone } from "../../platform/persistence/stats-helpers.ts";
 import {
   badRequestResponse,

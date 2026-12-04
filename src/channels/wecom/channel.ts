@@ -8,7 +8,7 @@ import type {
   InboundCommandReply,
   InboundEnvelope,
   InboundSink,
-} from "../../app/channels.ts";
+} from "../../application/services/channels.ts";
 import { buildWeComCancelMessage, buildWeComCloseMessage } from "./card.ts";
 import { WeComClient, type WeComClientConfig } from "./client.ts";
 import { WeComSessionStreamer, type WeComTurnContext } from "./streamer.ts";

@@ -6,18 +6,18 @@ import {
   JevDecisionHandler,
   GlobalWorkspaceFallbackHandler,
   type RoutingContext,
-} from "../src/router/chain.ts";
-import { ProjectRouter } from "../src/router/project-router.ts";
+} from "../src/application/router/chain.ts";
+import { ProjectRouter } from "../src/application/router/project-router.ts";
 import {
   DEFAULT_GLOBAL_PROMPT,
   createGlobalProjectConfig,
   ensureGlobalPrompt,
-} from "../src/project/global.ts";
+} from "../src/application/project/global.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
-import { SessionService } from "../src/app/sessions.ts";
-import { SessionTitleGenerator } from "../src/app/titles.ts";
+import { SessionService } from "../src/application/services/sessions.ts";
+import { SessionTitleGenerator } from "../src/application/services/titles.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";

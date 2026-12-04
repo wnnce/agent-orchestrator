@@ -5,8 +5,8 @@ import {
   prepareDirectories,
 } from "./platform/config/config.ts";
 import { MemoryStore, PostgresStore, type Store } from "./platform/persistence/store.ts";
-import { ProjectManager } from "./project/manager.ts";
-import { createAppServices } from "./app/index.ts";
+import { ProjectManager } from "./application/project/manager.ts";
+import { createAppServices } from "./application/services/index.ts";
 import { createChannels } from "./channels/index.ts";
 import { Gateway } from "./gateway/server.ts";
 import { Logger } from "./platform/observability/logger.ts";

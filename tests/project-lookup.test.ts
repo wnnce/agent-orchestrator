@@ -5,7 +5,7 @@ import type { ProjectConfig } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { fetchPage } from "../src/platform/persistence/pagination.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 
 const project: ProjectConfig = {
   id: "lookup-proj",

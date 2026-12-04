@@ -1,8 +1,8 @@
-import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
+import { GLOBAL_PROJECT_ID } from "../../domain/ids.ts";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { ProjectConfig } from "../domain/types.ts";
+import type { ProjectConfig } from "../../domain/types.ts";
 
 export const DEFAULT_GLOBAL_PROMPT = `# Global Overview Assistant & Analysis Persona
 

@@ -16,7 +16,7 @@ import type { NotificationConfig } from "../src/domain/types.ts";
 import { notificationConfigSchema } from "../src/domain/schemas.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { mergeNotifications } from "../src/project/manager.ts";
+import { mergeNotifications } from "../src/application/project/manager.ts";
 
 describe("NotificationRegistry", () => {
   it("registers, retrieves, checks, and unregisters providers", () => {

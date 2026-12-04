@@ -12,7 +12,7 @@ import {
   type RuntimeContext,
   type RuntimeSession,
 } from "../src/agents/runtime.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";

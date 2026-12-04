@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineTool, type ToolSite } from "../types.ts";
+import { defineTool, type ToolSite } from "../../../core/tools/types.ts";
 
 export const dispatchAgentTaskSchema = z.object({
   title: z

@@ -6,7 +6,7 @@ import type { AppConfig } from "../src/platform/config/config.ts";
 import { buildContractDocument } from "../src/gateway/openapi-document.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { OPENAPI_FILE, serializeDocument } from "../scripts/generate-openapi.ts";
 import { createGateway } from "./helpers/gateway.ts";
 

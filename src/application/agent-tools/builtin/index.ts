@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "../types.ts";
+import type { ToolDefinition } from "../../../core/tools/types.ts";
 import { createArtifactTool } from "./artifact.ts";
 import { sendNotificationTool } from "./notify.ts";
 import { pipelineNodeTools } from "./pipeline-node.ts";

@@ -12,7 +12,7 @@ import type {
 import { z } from "zod";
 import { fakeSessionTools } from "./helpers/session-tools.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { createGlobalProjectConfig } from "../src/project/global.ts";
+import { createGlobalProjectConfig } from "../src/application/project/global.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { ClaudeRuntime, type ClaudeQuery } from "../src/agents/claude/index.ts";
 import { defaultRuntimeRegistry } from "../src/agents/registry.ts";

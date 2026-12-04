@@ -5,7 +5,7 @@ import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import {
   FakeRuntime,
   RuntimeSessionNotFoundError,

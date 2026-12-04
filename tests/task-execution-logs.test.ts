@@ -8,7 +8,7 @@ import type { Gateway } from "../src/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger, type LogEntry } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { RuntimeRegistry } from "../src/agents/registry.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
 import { TaskLogBuffer } from "../src/features/tasks/index.ts";

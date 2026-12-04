@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { ingestWebhookRoute } from "../contracts/webhooks.ts";
 import { createOpenAPIApp } from "../openapi.ts";
-import type { SessionService } from "../../app/sessions.ts";
-import type { InboundService } from "../../app/inbound.ts";
+import type { SessionService } from "../../application/services/sessions.ts";
+import type { InboundService } from "../../application/services/inbound.ts";
 
 export interface WebhooksRouteDeps {
   readonly sessions: SessionService;

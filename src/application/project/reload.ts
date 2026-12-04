@@ -1,4 +1,4 @@
-import { ServiceUnavailableError } from "../domain/errors.ts";
+import { ServiceUnavailableError } from "../../domain/errors.ts";
 
 export const PROJECT_RELOAD_KINDS = [
   "tasks",

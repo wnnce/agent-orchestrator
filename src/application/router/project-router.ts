@@ -1,5 +1,5 @@
-import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
-import { Logger } from "../platform/observability/logger.ts";
+import type { ProjectConfig, SessionRoute } from "../../domain/types.ts";
+import { Logger } from "../../platform/observability/logger.ts";
 import {
   RoutingPipeline,
   SessionStickyHandler,
@@ -11,7 +11,7 @@ import {
   type RoutingContext,
 } from "./chain.ts";
 import { createGlobalProjectConfig } from "../project/global.ts";
-import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
+import { GLOBAL_PROJECT_ID } from "../../domain/ids.ts";
 
 export interface ProjectRouterOptions {
   existingSession?: SessionRoute | null;

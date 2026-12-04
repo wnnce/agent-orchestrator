@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import { FakeRuntime, type RuntimeContext } from "../src/agents/runtime.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { createGlobalProjectConfig } from "../src/project/global.ts";
+import { createGlobalProjectConfig } from "../src/application/project/global.ts";
 import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { SessionEvents } from "../src/core/session/events.ts";
 import { NotificationHub, NotificationOutbox } from "../src/platform/notifications/index.ts";

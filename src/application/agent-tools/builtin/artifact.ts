@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineTool } from "../types.ts";
+import { defineTool } from "../../../core/tools/types.ts";
 
 export const createArtifactSchema = z.object({
   kind: z

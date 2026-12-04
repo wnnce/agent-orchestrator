@@ -9,15 +9,16 @@ import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import {
   FakeRuntime,
   RuntimeRegistry,
   type RuntimeContext,
   type RuntimeTurn,
 } from "../src/agents/index.ts";
-import { builtinTools, loadProjectTools, ToolRegistry } from "../src/core/tools/index.ts";
+import { loadProjectTools, ToolRegistry } from "../src/core/tools/index.ts";
+import { builtinTools } from "../src/application/agent-tools/builtin/index.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 

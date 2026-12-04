@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineTool } from "../types.ts";
+import { defineTool } from "../../../core/tools/types.ts";
 
 export const sendNotificationSchema = z.object({
   title: z.string().describe("Title of the notification"),

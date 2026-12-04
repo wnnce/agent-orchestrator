@@ -3,7 +3,7 @@ import type {
   ProjectMetricsRange,
   ProjectOverviewData,
   Store,
-} from "../platform/persistence/types.ts";
+} from "../../platform/persistence/types.ts";
 import type { ProjectManager } from "./manager.ts";
 import { TtlSingleflightCache } from "./stats-cache.ts";
 

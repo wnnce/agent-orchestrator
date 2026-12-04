@@ -3,7 +3,7 @@ import type { TypedResponse } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { SessionStream } from "../../core/session/stream.ts";
 import type { Store } from "../../platform/persistence/store.ts";
-import type { ProjectManager } from "../../project/manager.ts";
+import type { ProjectManager } from "../../application/project/manager.ts";
 import {
   approveSessionToolRoute,
   compactSessionRoute,
@@ -22,7 +22,7 @@ import {
   submitTurnRoute,
 } from "../contracts/sessions.ts";
 import { createOpenAPIApp } from "../openapi.ts";
-import type { SessionService } from "../../app/sessions.ts";
+import type { SessionService } from "../../application/services/sessions.ts";
 
 export interface SessionsRouteDeps {
   store: Store;

@@ -10,7 +10,7 @@ import { defineExtension, type DefinedExtension } from "../src/core/extensions/i
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
 import { defineTool } from "../src/core/tools/types.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";

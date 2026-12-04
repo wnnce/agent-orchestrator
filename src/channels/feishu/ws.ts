@@ -1,5 +1,5 @@
 import * as lark from "@larksuiteoapi/node-sdk";
-import type { InboundEnvelope } from "../../app/channels.ts";
+import type { InboundEnvelope } from "../../application/services/channels.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
 
 export interface FeishuWSConfig {

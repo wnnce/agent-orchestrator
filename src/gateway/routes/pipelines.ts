@@ -1,5 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import type { ProjectManager } from "../../project/manager.ts";
+import type { ProjectManager } from "../../application/project/manager.ts";
 import {
   approvePipelineRunRoute,
   cancelPipelineRunRoute,

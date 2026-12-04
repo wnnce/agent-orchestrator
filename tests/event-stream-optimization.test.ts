@@ -5,7 +5,7 @@ import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { EventRecord, ProjectConfig } from "../src/domain/types.ts";
 import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import { FakeRuntime, type RuntimeContext, type RuntimeTurn } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";

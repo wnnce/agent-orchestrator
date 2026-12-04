@@ -771,8 +771,8 @@ describe("Feishu /close Command", () => {
     };
 
     const { Logger } = await import("../src/platform/observability/logger.ts");
-    const { ProjectManager } = await import("../src/project/manager.ts");
-    const { createAppServices } = await import("../src/app/index.ts");
+    const { ProjectManager } = await import("../src/application/project/manager.ts");
+    const { createAppServices } = await import("../src/application/services/index.ts");
     const { FeishuChannel } = await import("../src/channels/feishu/channel.ts");
 
     const logger = new Logger();

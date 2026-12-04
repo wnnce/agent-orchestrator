@@ -18,8 +18,8 @@ import {
   toNodesSnapshot,
 } from "../src/features/pipelines/index.ts";
 import { PipelineScheduler } from "../src/features/pipelines/scheduler.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import {
   FAKE_CAPABILITIES,
   type AgentRuntime,
