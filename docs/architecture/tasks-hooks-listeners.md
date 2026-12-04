@@ -3,8 +3,8 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/task/`, `src/hooks/`, `src/events/`, `src/listeners/` |
-| **最后更新** | `2026-12-02`（`Base Commit: 31dcfdd`） |
+| **对应源码** | `src/features/tasks/`, `src/features/hooks/`, `src/core/events/`, `src/features/listeners/` |
+| **最后更新** | `2026-12-04`（`Base Commit: aec9805`） |
 | **相关文档** | [Tasks 与 Hooks SDK 参考](../references/tasks-and-hooks-sdk.md) · [Listeners 参考](../references/listeners.md) · [ADR-0001](../designs/adrs/ADR-0001-explicit-callbacks-over-internal-event-bus.md) |
 
 这四个子系统覆盖了除人工对话与流水线之外的所有自动化触发路径：**Tasks** 负责按时间表定时跑任务，**Hooks** 负责承接外部系统的 HTTP 回调，**EventBus** 发布系统内部的离散状态变化，**Listeners** 订阅这些事件去发告警或联动下游工作。
@@ -12,10 +12,10 @@
 ## 1. 职责与边界
 
 - **负责**：
-  - `src/task/`：发现并调度项目的 Markdown Agent 任务和 TypeScript 任务，管理队列、防重叠并发、持久化状态与执行日志。
-  - `src/hooks/`：加载项目的 HTTP Hook 处理器，在 `/hooks/:projectId/:hookId` 上把原始 Web `Request` 交由项目代码自行验签与处理。
-  - `src/events/`：进程内共享的领域事件总线（`MemoryEventBus`），向外分发会话、回合、流水线、任务及自定义 `x.*` 事件。
-  - `src/listeners/`：按项目或全局范围运行事件监听器，提供按 subject 保序、跨 subject 并发、队列限流、递归深度熔断与故障隔离。
+  - `src/features/tasks/`：发现并调度项目的 Markdown Agent 任务和 TypeScript 任务，管理队列、防重叠并发、持久化状态与执行日志。
+  - `src/features/hooks/`：加载项目的 HTTP Hook 处理器，在 `/hooks/:projectId/:hookId` 上把原始 Web `Request` 交由项目代码自行验签与处理。
+  - `src/core/events/`：进程内共享的领域事件总线（`MemoryEventBus`），向外分发会话、回合、流水线、任务及自定义 `x.*` 事件。
+  - `src/features/listeners/`：按项目或全局范围运行事件监听器，提供按 subject 保序、跨 subject 并发、队列限流、递归深度熔断与故障隔离。
 - **不负责**：引擎之间的核心状态协调（Pipeline 等核心引擎只向 `EventBus` 发布事件，绝不订阅，内部协作通过显式回调完成）；HTTP Hook 的具体签名算法（由各项目 Hook 代码自行实现）。
 - **依赖方向**：`SessionEvents`、`PipelineEngine`、`TaskEngine` 和 `ProjectContext` 仅持有只写接口 `EventPublisher`（`Pick<EventBus, "publish">`）；只有 `ProjectListeners` 和项目事件流路由（`GET /api/v1/projects/{projectId}/events`）订阅 `EventBus`。
 
@@ -23,10 +23,10 @@
 
 | 概念 | 说明 | 存储位置 | 维护方 |
 | --- | --- | --- | --- |
-| `ProjectTasks` | 单项目的任务加载器、调度器（`croner`）与内存执行引擎（默认并发 2） | 内存队列 + `task_executions` / `task_execution_logs` 表 | `src/task/` |
+| `ProjectTasks` | 单项目的任务加载器、调度器（`croner`）与内存执行引擎（默认并发 2） | 内存队列 + `task_executions` / `task_execution_logs` 表 | `src/features/tasks/` |
 | 任务状态（`state`） | 任务跨次运行保留的 JSON 状态，仅在执行成功时提交到 `state_after`，失败自动回滚到 `state_before` | `TaskEngine.stateCache` + `task_executions` | `TaskEngine` |
-| `ProjectHooks` | 单项目的 Hook 映射表，挂载在 `/hooks/:projectId/:hookId`（不走 `/api/v1` 鉴权） | 内存 Map | `src/hooks/` |
-| `MemoryEventBus` | 全局共享的进程内事件总线，事件仅存在于内存，最多投递一次 | `ProjectManager.eventBus` | `src/events/` |
+| `ProjectHooks` | 单项目的 Hook 映射表，挂载在 `/hooks/:projectId/:hookId`（不走 `/api/v1` 鉴权） | 内存 Map | `src/features/hooks/` |
+| `MemoryEventBus` | 全局共享的进程内事件总线，事件仅存在于内存，最多投递一次 | `ProjectManager.eventBus` | `src/core/events/` |
 | `ListenerRunner` | 单个监听器的独立执行器：按 `subject` FIFO 串行，跨 `subject` 并发（默认 4，上限 32），总待处理上限 100 | 内存队列 + 运行统计 `ListenerStats` | `ProjectListeners` |
 
 ## 3. 运行流程

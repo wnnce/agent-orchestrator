@@ -28,7 +28,7 @@
 
 ### 2.1 契约
 
-后端改了 `src/gateway/contracts/` 之后，按顺序重新生成：
+后端改了 `src/interfaces/gateway/contracts/` 之后，按顺序重新生成：
 
 ```bash
 bun run generate:openapi          # 仓库根目录：生成 web/openapi.json

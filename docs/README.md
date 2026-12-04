@@ -38,12 +38,12 @@
 
 | 文档 | 覆盖源码 | 说明 |
 | --- | --- | --- |
-| [Pipeline](architecture/pipeline.md) | `src/pipeline/` | 纯状态机、三类节点、`humanWait` 人工停靠、收尾清理与重启恢复 |
-| [Session 与 Agent Runtime](architecture/session-and-runtime.md) | `src/session/`, `src/runtime/` | 会话生命周期、单会话队列、扩展与结构化回合输入、实时流回放、运行时适配与延迟唤醒 |
-| [Project、Context、模块加载与工具系统](architecture/project-and-context.md) | `src/project/`, `src/context/`, `src/modules/`, `src/tools/`, `src/extensions/` | `ProjectRuntime`、`Origin` 与 `ProjectContext`、快照热重载与工具审计 |
-| [Tasks、Hooks、EventBus 与 Listeners](architecture/tasks-hooks-listeners.md) | `src/task/`, `src/hooks/`, `src/events/`, `src/listeners/` | 定时任务调度、HTTP Hook、领域事件总线与监听器隔离 |
-| [Workspace 与持久化层](architecture/workspace-and-persistence.md) | `src/workspace/`, `src/persistence/` | Git worktree 隔离、`_global_` 只读空间、双 Store 与 Drizzle 迁移 |
-| [Gateway、应用服务、聊天通道与通知](architecture/gateway-and-channels.md) | `src/gateway/`, `src/app/`, `src/router/`, `src/channels/`, `src/notifications/` | HTTP/OpenAPI、入站编排、项目路由、飞书/企微长连接与 Outbox 通知 |
+| [Pipeline](architecture/pipeline.md) | `src/features/pipelines/` | 纯状态机、三类节点、`humanWait` 人工停靠、收尾清理与重启恢复 |
+| [Session 与 Agent Runtime](architecture/session-and-runtime.md) | `src/core/session/`, `src/agents/` | 会话生命周期、单会话队列、扩展与结构化回合输入、实时流回放、运行时适配与延迟唤醒 |
+| [Project、Context、模块加载与工具系统](architecture/project-and-context.md) | `src/application/project/`, `src/core/context/`, `src/core/modules/`, `src/core/tools/`, `src/core/extensions/` | `ProjectRuntime`、`Origin` 与 `ProjectContext`、快照热重载与工具审计 |
+| [Tasks、Hooks、EventBus 与 Listeners](architecture/tasks-hooks-listeners.md) | `src/features/tasks/`, `src/features/hooks/`, `src/core/events/`, `src/features/listeners/` | 定时任务调度、HTTP Hook、领域事件总线与监听器隔离 |
+| [Workspace 与持久化层](architecture/workspace-and-persistence.md) | `src/platform/workspace/`, `src/platform/persistence/` | Git worktree 隔离、`_global_` 只读空间、双 Store 与 Drizzle 迁移 |
+| [Gateway、应用服务、聊天通道与通知](architecture/gateway-and-channels.md) | `src/interfaces/gateway/`, `src/application/services/`, `src/application/router/`, `src/interfaces/channels/`, `src/platform/notifications/` | HTTP/OpenAPI、入站编排、项目路由、飞书/企微长连接与 Outbox 通知 |
 
 ## 使用与开发指南（`guides/`）
 

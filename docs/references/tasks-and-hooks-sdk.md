@@ -3,7 +3,7 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/task/sdk.ts`, `src/task/types.ts`, `src/task/loader.ts`, `src/hooks/sdk.ts`, `src/hooks/deliver.ts` |
+| **对应源码** | `src/features/tasks/sdk.ts`, `src/features/tasks/types.ts`, `src/features/tasks/loader.ts`, `src/features/hooks/sdk.ts`, `src/features/hooks/deliver.ts` |
 | **最后更新** | `2026-12-02` |
 
 本文定义项目定时任务（Markdown Agent 任务与 TypeScript 任务）和 HTTP Hook 的文件约定、字段契约与运行语义。如与源码存在差异，以源码为准并同步更新本文。

@@ -2,7 +2,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| **对应源码** | `src/extensions/`、`src/session/extensions.ts`、`src/domain/turn-input.ts` |
+| **对应源码** | `src/core/extensions/`、`src/core/session/extensions.ts`、`src/domain/turn.ts` |
 | **相关文档** | [Design 23](../designs/23-agent-extensions/README.md) · [Session 与 Agent Runtime](../architecture/session-and-runtime.md) · [ProjectContext 与 Agent 工具](project-context-and-tools.md) |
 
 扩展是参与每一轮对话的项目代码：在 Agent 的上下文“新开”时贡献指令，在每轮开始前贡献上下文，在每轮结束后观察结果。扩展贡献的内容以**上下文块**的形式附在回合输入上，用户原文不会被改写；每轮附了什么都写进会话事件 `turn.context`，Web Studio 的会话页可以展开查看。扩展还可以自带 Agent 工具，随扩展一起启停。
@@ -12,7 +12,7 @@
 ## 1. 放在哪里
 
 ```text
-src/extensions/builtin/      # 内置扩展：所有项目默认运行
+src/core/extensions/builtin/      # 内置扩展：所有项目默认运行
 projects/
   .extensions/*.ts           # 共享扩展：所有项目都运行
   <projectId>/

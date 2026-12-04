@@ -3,8 +3,8 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/workspace/`, `src/persistence/`, `database/migrations/`, `scripts/init-database.ts` |
-| **最后更新** | `2026-12-02`（`Base Commit: 31dcfdd`） |
+| **对应源码** | `src/platform/workspace/`, `src/platform/persistence/`, `database/migrations/`, `scripts/init-database.ts` |
+| **最后更新** | `2026-12-04`（`Base Commit: aec9805`） |
 | **相关文档** | [快速开始](../guides/getting-started.md) · [运维与排障](../guides/operations.md) |
 
 Workspace 层保证不同会话和流水线运行在各自隔离的 Git worktree 中并发改代码而互不干扰；持久化层通过统一的 `Store` 接口屏蔽底层存储差异，使生产环境运行在 PostgreSQL（Drizzle ORM）上，而本地快速试用与单元测试可以零依赖运行在内存（`MemoryStore`）中。
@@ -12,8 +12,8 @@ Workspace 层保证不同会话和流水线运行在各自隔离的 Git worktree
 ## 1. 职责与边界
 
 - **负责**：
-  - `src/workspace/`：维护每个项目的基础仓库（base repo）、执行项目自定义的 `scripts/init.sh` 与 `scripts/sync.sh`、为会话与流水线创建和销毁隔离的 Git worktree、注入 Git committer 与 SSH/Token 认证配置。
-  - `src/persistence/`：定义全仓统一的 `Store` 接口，维护 `PostgresStore` 和 `MemoryStore` 两套等价实现，管理 Drizzle 表结构（16 张表）与 SQL 迁移。
+  - `src/platform/workspace/`：维护每个项目的基础仓库（base repo）、执行项目自定义的 `scripts/init.sh` 与 `scripts/sync.sh`、为会话与流水线创建和销毁隔离的 Git worktree、注入 Git committer 与 SSH/Token 认证配置。
+  - `src/platform/persistence/`：定义全仓统一的 `Store` 接口，维护 `PostgresStore` 和 `MemoryStore` 两套等价实现，管理 Drizzle 表结构（16 张表）与 SQL 迁移。
 - **不负责**：决定何时创建或回收 worktree（由 `SessionLifecycle` 和 `PipelineEngine` / `PipelineSettler` 决定）；业务层状态机判断（`Store` 只提供原子持久化和乐观锁/并发锁原语）。
 - **依赖方向**：上层只依赖 `WorkspaceManager` 和 `Store` 接口，不直接引用 Drizzle 表对象或 `pg.Pool`。
 
@@ -29,7 +29,7 @@ Workspace 层保证不同会话和流水线运行在各自隔离的 Git worktree
 | `<dataDir>/secrets/<projectId>.id_key` | 内联 SSH 私钥落盘文件（目录 `0700`，文件 `0600`） | 随基础仓库认证配置复用 |
 | `<dataDir>/artifacts/<projectId>/<originKind>/<originId>/<artId>.bin` | `ArtifactStore` 写入的产物文件 | 长期保留 |
 
-### 2.2 数据库表总览（`src/persistence/schema.ts`，共 16 张表）
+### 2.2 数据库表总览（`src/platform/persistence/schema.ts`，共 16 张表）
 
 | 分组 | 表名 | 作用 |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ flowchart LR
 
 - **双实现分仓**：`MemoryStore` 与 `PostgresStore` 均按 5 个子仓储拆分（Session、Turn/Event、Task/Audit、Pipeline、ProjectStats）。配置了 `storage.databaseUrl` 时主程序启用 `PostgresStore`（默认 `pg.Pool` 连接上限 10）；未配置时自动降级为 `MemoryStore`。
 - **迁移流程**：
-  1. 修改 `src/persistence/schema.ts`。
+  1. 修改 `src/platform/persistence/schema.ts`。
   2. 运行 `bun run db:generate` 生成新的 SQL 迁移和 `database/migrations/meta/` 快照（不手改快照）。
   3. 同步更新 `MemoryStore` 与 `PostgresStore` 并补测试。
   4. 已有数据库运行 `bun run db:init`（`scripts/init-database.ts`）按 `config.yaml` 的 `storage.databaseUrl` 执行 Drizzle `migrate()`。

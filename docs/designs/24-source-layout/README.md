@@ -2,7 +2,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| **Status** | `Draft` |
+| **Status** | `Implemented` |
 | **Target Module** | `src/`（全部目录）、`tests/`、`scripts/`、`projects/example/`、`AGENTS.md`、`docs/` |
 | **Base Commit** | `e6c518dc875df0550a56a280a424fe8c66c0aeee` |
 | **Created** | `2026-12-04` |
@@ -268,4 +268,13 @@ import { defineTask, z } from "../../../src/sdk/index.ts";
 
 ## 8. 实现说明
 
-落地后补充。
+- **与原提案的差异**：
+  - **全局工作区提示词**：原稿打算由 `application` 把提示词注入 `WorkspaceManager`。实现时发现提示词只是 `projects/AGENTS.md` 缺失时的兜底内容，改为由 `ProjectManager` 在启动时调用 `ensureGlobalPrompt` 写入缺失的文件，`WorkspaceManager` 完全不再涉及提示词，也不需要改构造函数。
+  - **`SkillManager`** 移到 `src/agents/skill-manager.ts`（与已有的 `agents/skills.ts` 并列），而不是合并进 `skills.ts`。
+  - **渠道契约**放在 `src/application/services/channels.ts`（原 `channels/types.ts` 整体移入），包括 `Channel` 接口本身。
+  - **回合类型**：`domain/turn-input.ts` 改名为 `domain/turn.ts`，`TurnOutcome` 与回合输入放在一起。
+  - **`describe.ts`**（项目工具的展示描述）需要知道内置工具名，随内置工具一起移到 `src/application/agent-tools/`；`core/tools/index.ts` 不再转出导出内置工具。
+  - **新增一处修正**：架构测试在 `agents/` 内部发现了 `acp ↔ registry` 的类型循环（适配器从注册表取契约类型，注册表导入适配器）。把适配器契约（`RuntimeAdapter`、`RuntimeFactory`、`RuntimeFactoryContext`）移到 `src/agents/adapter.ts` 后消除。
+  - **测试中的项目代码**：所有在临时目录生成项目代码的测试也改为只从 `src/sdk/index.ts` 导入，与真实项目一致。
+  - **私有项目迁移**：用同一个改写脚本把本地私有项目的内部导入统一改为 `src/sdk/index.ts`，并用架构检查函数确认没有残留。
+- **同步更新的文档**：`AGENTS.md` 的 Architecture 一节按层重写；[architecture/README.md](../../architecture/README.md) 新增“源码分层”；各 `architecture/`、`references/`、`docs/README.md` 中的源码路径改为新位置；SDK 示例统一为 `src/sdk/index.ts`。
