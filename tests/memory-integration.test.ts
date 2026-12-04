@@ -16,6 +16,7 @@ import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
+import { createGateway } from "./helpers/gateway.ts";
 
 const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
@@ -151,8 +152,9 @@ describe("project memory in the project runtime", () => {
     const store = new MemoryStore();
     const logger = new Logger({ sink: () => {} });
     const projects = new ProjectManager([project()], store, config, logger);
+    const gateway = createGateway(config, store, projects, logger);
     cleanups.push(() => projects.stop());
-    return { store, projects };
+    return { store, projects, gateway };
   }
 
   test("a starting project loads its memory, and a reload reads the database again", async () => {
@@ -181,5 +183,75 @@ describe("project memory in the project runtime", () => {
     });
     expect(pool.list({ limit: 10, offset: 0 }).total).toBe(2);
     expect(() => projects.memory("_global_")).toThrow(/no memory/);
+  });
+
+  test("people browse, correct and delete memories through the API", async () => {
+    const { projects, gateway } = manager();
+    await projects.start();
+    const pool = projects.memory("mem-proj");
+    const { hash } = await pool.save(dockerMemory, API_SOURCE);
+    const base = "/api/v1/projects/mem-proj/memory";
+    const json = (body: unknown) => ({
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    const tree = await gateway.app.request(`${base}/tree`);
+    expect(await tree.json()).toMatchObject({
+      categories: [{ name: "部署", keywords: [{ name: "docker", memoryCount: 1 }] }],
+      memories: { active: 1, archived: 0 },
+    });
+
+    const list = await gateway.app.request(`${base}/memories?query=${encodeURIComponent("缓存")}`);
+    expect(await list.json()).toMatchObject({ total: 1, memories: [{ hash }] });
+
+    const stale = await gateway.app.request(`${base}/memories/${hash}`, {
+      method: "PATCH",
+      ...json({ version: 2, body: "改过的正文" }),
+    });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: "memory_version_conflict" });
+
+    const edited = await gateway.app.request(`${base}/memories/${hash}`, {
+      method: "PATCH",
+      ...json({ version: 1, body: "改过的正文" }),
+    });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({ version: 2, body: "改过的正文" });
+
+    const created = await gateway.app.request(`${base}/categories`, {
+      method: "POST",
+      ...json({ name: "运维", description: "线上运维" }),
+    });
+    expect(created.status).toBe(201);
+    const moved = await gateway.app.request(`${base}/keywords/docker`, {
+      method: "PATCH",
+      ...json({ category: "运维" }),
+    });
+    expect(await moved.json()).toEqual({
+      name: "docker",
+      category: "运维",
+      description: null,
+      aliases: [],
+    });
+    const busy = await gateway.app.request(`${base}/keywords/docker`, { method: "DELETE" });
+    expect(busy.status).toBe(409);
+
+    const deleted = await gateway.app.request(`${base}/memories/${hash}?version=2`, {
+      method: "DELETE",
+    });
+    expect(deleted.status).toBe(204);
+    const missing = await gateway.app.request(`${base}/memories/${hash}`);
+    expect(missing.status).toBe(404);
+
+    const revisions = await gateway.app.request(`${base}/memories/${hash}/revisions`);
+    const body = (await revisions.json()) as { revisions: { op: string }[] };
+    expect(body.revisions.map((revision) => revision.op)).toEqual(["delete", "update", "create"]);
+
+    const metrics = await gateway.app.request(`${base}/metrics?days=7`);
+    expect(await metrics.json()).toMatchObject({ days: 7, health: { memories: { active: 0 } } });
+
+    const global = await gateway.app.request("/api/v1/projects/_global_/memory/tree");
+    expect(global.status).toBe(404);
   });
 });

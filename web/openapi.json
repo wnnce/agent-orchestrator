@@ -327,6 +327,39 @@
           "at"
         ]
       },
+      "MemoryNode": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null for a category"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "description",
+          "aliases"
+        ]
+      },
       "SessionRoute": {
         "type": "object",
         "properties": {
@@ -551,6 +584,452 @@
           "input",
           "status",
           "createdAt"
+        ]
+      },
+      "MemoryMetrics": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "since": {
+            "type": "string"
+          },
+          "recall": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "integer"
+              },
+              "skipped": {
+                "type": "integer"
+              },
+              "triggered": {
+                "type": "integer"
+              },
+              "triggerRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "recalled": {
+                "type": "integer"
+              },
+              "adopted": {
+                "type": "integer"
+              },
+              "adoptionRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "coverage": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "meanAdoptedRank": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "runs",
+              "skipped",
+              "triggered",
+              "triggerRate",
+              "recalled",
+              "adopted",
+              "adoptionRate",
+              "coverage",
+              "meanAdoptedRank"
+            ]
+          },
+          "lookup": {
+            "type": "object",
+            "properties": {
+              "reads": {
+                "type": "integer"
+              },
+              "readsBy": {
+                "type": "object",
+                "properties": {
+                  "recall": {
+                    "type": "integer"
+                  },
+                  "browse": {
+                    "type": "integer"
+                  },
+                  "search": {
+                    "type": "integer"
+                  },
+                  "direct": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "recall",
+                  "browse",
+                  "search",
+                  "direct"
+                ]
+              },
+              "searches": {
+                "type": "integer"
+              },
+              "zeroResultSearches": {
+                "type": "integer"
+              },
+              "zeroResultRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "searchAdoptionRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "browses": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "integer"
+                  },
+                  "category": {
+                    "type": "integer"
+                  },
+                  "keyword": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "root",
+                  "category",
+                  "keyword"
+                ]
+              },
+              "recentZeroResultQueries": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "reads",
+              "readsBy",
+              "searches",
+              "zeroResultSearches",
+              "zeroResultRate",
+              "searchAdoptionRate",
+              "browses",
+              "recentZeroResultQueries"
+            ]
+          },
+          "writes": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "type": "integer"
+              },
+              "updated": {
+                "type": "integer"
+              },
+              "forgotten": {
+                "type": "integer"
+              },
+              "perHundredTurns": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "created": {
+                    "type": "number"
+                  },
+                  "updated": {
+                    "type": "number"
+                  },
+                  "forgotten": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "created",
+                  "updated",
+                  "forgotten"
+                ]
+              },
+              "duplicateSuspects": {
+                "type": "integer"
+              },
+              "duplicateSuspectRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "created",
+              "updated",
+              "forgotten",
+              "perHundredTurns",
+              "duplicateSuspects",
+              "duplicateSuspectRate"
+            ]
+          },
+          "health": {
+            "type": "object",
+            "properties": {
+              "categories": {
+                "type": "integer"
+              },
+              "keywords": {
+                "type": "integer"
+              },
+              "memories": {
+                "type": "object",
+                "properties": {
+                  "active": {
+                    "type": "integer"
+                  },
+                  "archived": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "active",
+                  "archived"
+                ]
+              },
+              "singleMemoryKeywordRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "dormant": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MemorySummary"
+                }
+              },
+              "noisy": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/MemorySummary"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "recalled": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "recalled"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "categories",
+              "keywords",
+              "memories",
+              "singleMemoryKeywordRate",
+              "dormant",
+              "noisy"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "since",
+          "recall",
+          "lookup",
+          "writes",
+          "health"
+        ]
+      },
+      "MemorySummary": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "title",
+          "keywords",
+          "status",
+          "updatedAt"
+        ]
+      },
+      "MemoryView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MemorySummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "categories": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Each keyword with its category"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "related": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MemorySummary"
+                }
+              }
+            },
+            "required": [
+              "body",
+              "version",
+              "categories",
+              "createdAt",
+              "related"
+            ]
+          }
+        ]
+      },
+      "MemoryTree": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "memoryCount": {
+                  "type": "integer"
+                },
+                "aliases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "keywordCount": {
+                  "type": "integer"
+                },
+                "keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "memoryCount": {
+                        "type": "integer"
+                      },
+                      "aliases": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "description",
+                      "memoryCount",
+                      "aliases"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "memoryCount",
+                "aliases",
+                "keywordCount",
+                "keywords"
+              ]
+            }
+          },
+          "memories": {
+            "type": "object",
+            "properties": {
+              "active": {
+                "type": "integer"
+              },
+              "archived": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "active",
+              "archived"
+            ]
+          }
+        },
+        "required": [
+          "categories",
+          "memories"
         ]
       },
       "PipelineRevisionRecord": {
@@ -2930,6 +3409,110 @@
           "status"
         ]
       },
+      "MemoryRevision": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "archive",
+              "restore",
+              "delete"
+            ]
+          },
+          "snapshot": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "archived"
+                ]
+              },
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "body",
+              "status",
+              "keywords"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "originKind": {
+                "type": "string",
+                "enum": [
+                  "session",
+                  "task",
+                  "pipeline",
+                  "pipeline_cleanup",
+                  "hook",
+                  "listener",
+                  "extension"
+                ]
+              },
+              "originId": {
+                "type": "string"
+              },
+              "turnId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "originKind",
+              "originId"
+            ],
+            "description": "Who made the change; null for changes made through the API"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hash",
+          "version",
+          "op",
+          "snapshot",
+          "reason",
+          "source",
+          "createdAt"
+        ]
+      },
       "PipelineNodeLogRecord": {
         "type": "object",
         "properties": {
@@ -4496,6 +5079,93 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/memory/categories": {
+      "post": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Create a memory category",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request parameters or payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{projectId}/sessions": {
       "post": {
         "tags": [
@@ -4758,6 +5428,392 @@
                   "required": [
                     "sessions"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/memory/keywords/{name}": {
+      "delete": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Delete a category without keywords or a keyword without memories",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A category or keyword name"
+            },
+            "required": true,
+            "description": "A category or keyword name",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Rename a category or keyword, change its description, or move a keyword",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A category or keyword name"
+            },
+            "required": true,
+            "description": "A category or keyword name",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200,
+                    "description": "Null clears a keyword's description"
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Moves a keyword to this category"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated node",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request parameters or payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/memory/memories/{hash}": {
+      "delete": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Delete a memory; its hash is never reused and its revisions are kept",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7}$",
+              "description": "7 lowercase hex digits"
+            },
+            "required": true,
+            "description": "7 lowercase hex digits",
+            "name": "hash",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "version",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "A memory in full",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7}$",
+              "description": "7 lowercase hex digits"
+            },
+            "required": true,
+            "description": "7 lowercase hex digits",
+            "name": "hash",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Memory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Change a memory's content, keywords or status (archive or restore)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7}$",
+              "description": "7 lowercase hex digits"
+            },
+            "required": true,
+            "description": "7 lowercase hex digits",
+            "name": "hash",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "description": "The version edited"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 100
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "keywords": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "Existing keyword names"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "archived"
+                    ]
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated memory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request parameters or payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -5097,6 +6153,100 @@
           },
           "409": {
             "description": "Operation conflicts with current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/memory/metrics": {
+      "get": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "How well the memory served the project's agents: recall, lookup, writes, health",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "description": "The period, in days back from now (default 30)"
+            },
+            "required": false,
+            "description": "The period, in days back from now (default 30)",
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Memory metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryMetrics"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/memory/tree": {
+      "get": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "The memory directory: categories, their keywords and counts",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Memory directory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryTree"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -5619,6 +6769,183 @@
                     "hasMore",
                     "nextBeforeId"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/memory/memories": {
+      "get": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "List memories, newest first or by relevance to a query",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Full-text search; searches active memories only"
+            },
+            "required": false,
+            "description": "Full-text search; searches active memories only",
+            "name": "query",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A keyword, or a category for all its keywords"
+            },
+            "required": false,
+            "description": "A keyword, or a category for all its keywords",
+            "name": "keyword",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Default 50"
+            },
+            "required": false,
+            "description": "Default 50",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Memories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "memories": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MemorySummary"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "memories",
+                    "total"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/memory/memories/{hash}/revisions": {
+      "get": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "A memory's revisions, newest first, also after it was deleted",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7}$",
+              "description": "7 lowercase hex digits"
+            },
+            "required": true,
+            "description": "7 lowercase hex digits",
+            "name": "hash",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revisions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MemoryRevision"
+                      }
+                    }
+                  },
+                  "required": [
+                    "revisions"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -7043,6 +8370,87 @@
                   "required": [
                     "executions"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/memory/keywords/{name}/merge": {
+      "post": {
+        "tags": [
+          "Memory"
+        ],
+        "summary": "Merge a category or keyword into another of the same level",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A category or keyword name"
+            },
+            "required": true,
+            "description": "A category or keyword name",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "into": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "into"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The node merged into, with the merged names as aliases",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request parameters or payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

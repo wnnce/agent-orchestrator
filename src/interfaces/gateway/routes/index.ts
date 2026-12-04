@@ -8,3 +8,4 @@ export { createSessionsRouter, type SessionsRouteDeps } from "./sessions.ts";
 export { createPipelinesRouter, type PipelinesRouteDeps } from "./pipelines.ts";
 export { createWebhooksRouter, type WebhooksRouteDeps } from "./webhooks.ts";
 export { createHooksRouter, type HooksRouteDeps } from "./hooks.ts";
+export { createMemoryRouter, type MemoryRouteDeps } from "./memory.ts";

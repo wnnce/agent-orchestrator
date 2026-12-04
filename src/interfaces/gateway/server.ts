@@ -27,6 +27,7 @@ import {
   createPipelinesRouter,
   createWebhooksRouter,
   createHooksRouter,
+  createMemoryRouter,
 } from "./routes/index.ts";
 
 export interface GatewayDeps {
@@ -130,6 +131,7 @@ export class Gateway {
       }),
     );
     apiV1.route("/", createPipelinesRouter({ projects: this.projects }));
+    apiV1.route("/", createMemoryRouter({ projects: this.projects }));
     apiV1.route("/", createWebhooksRouter({ sessions: this.sessions, inbound: this.inbound }));
 
     app.route(API_V1_PREFIX, apiV1);
