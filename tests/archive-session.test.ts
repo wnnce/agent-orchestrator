@@ -4,7 +4,7 @@ import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
-import { MemorySessionStream } from "../src/session/stream.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
 import type { ProjectConfig, EventRecord } from "../src/domain/types.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";

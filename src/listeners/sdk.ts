@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ProjectContext } from "../context/types.ts";
+import type { ProjectContext } from "../core/context/types.ts";
 import type { ListenerOrigin } from "../domain/origin.ts";
 import {
   CUSTOM_EVENT_TYPE_RE,
@@ -8,7 +8,7 @@ import {
   type DomainEvent,
   type DomainEventType,
   type EventWhere,
-} from "../events/index.ts";
+} from "../core/events/index.ts";
 
 /** What a listener's `handle` receives: the project context acting as this event's handling. */
 export interface ListenerContext extends ProjectContext {

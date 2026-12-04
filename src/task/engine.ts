@@ -5,7 +5,7 @@ import {
   captureTraceContext,
   withSpan,
 } from "../platform/observability/tracing.ts";
-import type { EventPublisher } from "../events/index.ts";
+import type { EventPublisher } from "../core/events/index.ts";
 import type { Store } from "../platform/persistence/store.ts";
 import type { TaskExecutorRegistry } from "./registry.ts";
 import type {

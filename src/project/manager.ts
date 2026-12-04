@@ -10,11 +10,11 @@ import type { AppConfig } from "../platform/config/config.ts";
 import path from "node:path";
 import type { Logger } from "../platform/observability/logger.ts";
 import { NotificationHub, NotificationOutbox } from "../platform/notifications/index.ts";
-import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
+import { MemorySessionStream, type SessionStream } from "../core/session/stream.ts";
 import { SkillManager, type ProjectSkill } from "../agents/skill-manager.ts";
 import { createGlobalProjectConfig, ensureGlobalPrompt } from "./global.ts";
-import { SessionManager } from "../session/index.ts";
-import { MemoryEventBus, type EventBus } from "../events/index.ts";
+import { SessionManager } from "../core/session/index.ts";
+import { MemoryEventBus, type EventBus } from "../core/events/index.ts";
 import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 
 export class ProjectManager {

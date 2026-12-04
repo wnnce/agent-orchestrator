@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { toJsonSchema } from "../../src/tools/registry.ts";
+import { toJsonSchema } from "../../src/core/tools/registry.ts";
 import type { SessionTools } from "../../src/agents/runtime.ts";
 
 export interface FakeTool {

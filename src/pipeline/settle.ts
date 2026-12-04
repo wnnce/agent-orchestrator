@@ -1,4 +1,4 @@
-import type { ContextOptions, ScopedContext } from "../context/index.ts";
+import type { ContextOptions, ScopedContext } from "../core/context/index.ts";
 import type { PipelineCleanupOrigin } from "../domain/origin.ts";
 import type { Logger } from "../platform/observability/logger.ts";
 import { withSpan } from "../platform/observability/tracing.ts";

@@ -1,7 +1,7 @@
 import type { SessionRoute } from "../../domain/types.ts";
-import type { SessionStream } from "../../session/stream.ts";
+import type { SessionStream } from "../../core/session/stream.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
-import type { SessionManager } from "../../session/index.ts";
+import type { SessionManager } from "../../core/session/index.ts";
 import type {
   Channel,
   InboundCommand,

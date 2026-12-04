@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { ProjectContext } from "../context/types.ts";
+import type { ProjectContext } from "../core/context/types.ts";
 import type { PipelineCleanupOrigin, PipelineOrigin } from "../domain/origin.ts";
 import type { FieldBuilderMap, InferFieldValues } from "./input-fields.ts";
 import type {

@@ -31,7 +31,7 @@ import {
 import type { ToolCallResult } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
-import type { DomainEvent } from "../src/events/index.ts";
+import type { DomainEvent } from "../src/core/events/index.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 
 const tempDirs: string[] = [];

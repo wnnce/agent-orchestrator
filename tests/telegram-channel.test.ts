@@ -11,8 +11,8 @@ import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { RuntimeRegistry } from "../src/agents/registry.ts";
 import { FakeRuntime, type RuntimeContext } from "../src/agents/runtime.ts";
-import { SessionManager } from "../src/session/manager.ts";
-import { MemorySessionStream } from "../src/session/stream.ts";
+import { SessionManager } from "../src/core/session/manager.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { FakeTelegram, ok, telegramConfig, until, update } from "./helpers/telegram.ts";
 

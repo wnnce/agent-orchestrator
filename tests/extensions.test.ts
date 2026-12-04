@@ -6,13 +6,13 @@ import { z } from "zod";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ContextBlock, TurnInput } from "../src/domain/turn.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { defineExtension, type DefinedExtension } from "../src/extensions/index.ts";
+import { defineExtension, type DefinedExtension } from "../src/core/extensions/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
-import { defineTool } from "../src/tools/types.ts";
+import { defineTool } from "../src/core/tools/types.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 

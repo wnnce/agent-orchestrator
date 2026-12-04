@@ -4,7 +4,7 @@ import {
   createProjectContext,
   type ProjectContextServices,
   type StartSessionParams,
-} from "../src/context/index.ts";
+} from "../src/core/context/index.ts";
 import type { SessionOrigin, SessionOwner } from "../src/domain/origin.ts";
 import type { ArtifactRecord, ProjectConfig, ToolExecutionRecord } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
@@ -16,7 +16,7 @@ import {
   type TaskOwner,
   type ToolContext,
   ToolRegistry,
-} from "../src/tools/index.ts";
+} from "../src/core/tools/index.ts";
 import { testEventBus } from "./helpers/events.ts";
 
 const project: ProjectConfig = {

@@ -8,7 +8,7 @@ import {
 } from "../src/channels/wecom/card.ts";
 import { WeComSessionStreamer } from "../src/channels/wecom/streamer.ts";
 import type { EventRecord } from "../src/domain/types.ts";
-import { MemorySessionStream } from "../src/session/stream.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 

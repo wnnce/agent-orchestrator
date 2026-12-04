@@ -17,4 +17,4 @@ export {
   type PipelineStatusAlertsOptions,
   type TurnFailureAlertsOptions,
 } from "./presets.ts";
-export type { DomainEvent, DomainEventType, EventWhere } from "../events/index.ts";
+export type { DomainEvent, DomainEventType, EventWhere } from "../core/events/index.ts";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { FeishuClient } from "../src/channels/feishu/client.ts";
 import { buildFeishuCard, formatQuote } from "../src/channels/feishu/card.ts";
 import { FeishuSessionStreamer } from "../src/channels/feishu/streamer.ts";
-import { MemorySessionStream } from "../src/session/stream.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import type { EventRecord } from "../src/domain/types.ts";
 

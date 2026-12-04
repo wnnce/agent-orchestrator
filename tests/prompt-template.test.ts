@@ -15,7 +15,7 @@ import {
   extractRepoSlug,
   findMissingProjectVars,
   renderPromptTemplate,
-} from "../src/prompt/template.ts";
+} from "../src/core/prompt/template.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
 import { TaskLoader } from "../src/task/loader.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";

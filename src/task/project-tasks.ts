@@ -1,15 +1,15 @@
-import type { ContextOptions, ScopedContext } from "../context/index.ts";
+import type { ContextOptions, ScopedContext } from "../core/context/index.ts";
 import { ErrorCode, NotFoundError } from "../domain/errors.ts";
 import type { TaskOrigin } from "../domain/origin.ts";
 import type { ProjectConfig } from "../domain/types.ts";
-import type { EventPublisher } from "../events/index.ts";
+import type { EventPublisher } from "../core/events/index.ts";
 import type { Logger } from "../platform/observability/logger.ts";
 import type { Store } from "../platform/persistence/store.ts";
 import {
   buildNowPromptScope,
   buildProjectPromptScope,
   renderPromptTemplate,
-} from "../prompt/template.ts";
+} from "../core/prompt/template.ts";
 import { TaskEngine } from "./engine.ts";
 import { AgentTaskExecutor, type AgentSessionRunner } from "./executors/agent.ts";
 import { TsTaskExecutor } from "./executors/ts.ts";

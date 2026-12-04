@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import type { SessionOrigin } from "../src/domain/origin.ts";
-import type { ToolContext } from "../src/tools/index.ts";
+import type { ToolContext } from "../src/core/tools/index.ts";
 import {
   ScheduledJobStatus,
   type ProjectConfig,

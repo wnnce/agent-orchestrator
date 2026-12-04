@@ -4,9 +4,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { REASONING_EFFORTS, type ProjectVars } from "../domain/types.ts";
-import { importDefault, loadModules } from "../modules/index.ts";
+import { importDefault, loadModules } from "../core/modules/index.ts";
 import { Logger } from "../platform/observability/logger.ts";
-import { extractPromptVarRefs, findMissingProjectVars } from "../prompt/template.ts";
+import { extractPromptVarRefs, findMissingProjectVars } from "../core/prompt/template.ts";
 import {
   isCleanupSpec,
   isPipelineBlueprint,

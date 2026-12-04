@@ -3,9 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
-import { createProjectContext, type ContextOptions } from "../src/context/index.ts";
+import { createProjectContext, type ContextOptions } from "../src/core/context/index.ts";
 import type { ListenerOrigin } from "../src/domain/origin.ts";
-import type { EventCause, NewDomainEvent } from "../src/events/index.ts";
+import type { EventCause, NewDomainEvent } from "../src/core/events/index.ts";
 import {
   defineListener,
   loadListeners,
@@ -16,7 +16,7 @@ import {
   turnFailureAlerts,
   type ListenerSpec,
 } from "../src/listeners/index.ts";
-import type { DomainEventType } from "../src/events/index.ts";
+import type { DomainEventType } from "../src/core/events/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { SpanKind, withSpan } from "../src/platform/observability/tracing.ts";
 import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";

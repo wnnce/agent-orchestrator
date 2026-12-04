@@ -9,11 +9,11 @@ import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGlobalProjectConfig } from "../src/project/global.ts";
-import { MemorySessionStream } from "../src/session/stream.ts";
-import { SessionEvents } from "../src/session/events.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
+import { SessionEvents } from "../src/core/session/events.ts";
 import { NotificationHub, NotificationOutbox } from "../src/platform/notifications/index.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
-import type { DomainEvent } from "../src/events/index.ts";
+import type { DomainEvent } from "../src/core/events/index.ts";
 import { defineListener, toLoadedListener, turnFailureAlerts } from "../src/listeners/index.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 

@@ -1,8 +1,8 @@
-import type { ContextOptions, ScopedContext } from "../context/index.ts";
+import type { ContextOptions, ScopedContext } from "../core/context/index.ts";
 import type { Origin, SessionOrigin, SessionOwner } from "../domain/origin.ts";
 import type { PipelineEngine } from "../pipeline/index.ts";
-import type { ScheduledJobs } from "../session/scheduled-jobs.ts";
-import type { SessionTurns } from "../session/turns.ts";
+import type { ScheduledJobs } from "../core/session/scheduled-jobs.ts";
+import type { SessionTurns } from "../core/session/turns.ts";
 import type { TaskEngine } from "../task/index.ts";
 import type {
   PipelineOwner,
@@ -10,7 +10,7 @@ import type {
   ToolContext,
   ToolRegistry,
   ToolSession,
-} from "../tools/index.ts";
+} from "../core/tools/index.ts";
 import type { SessionTools } from "../agents/runtime.ts";
 
 export interface AgentToolsDeps {

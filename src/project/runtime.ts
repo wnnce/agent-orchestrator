@@ -6,39 +6,39 @@ import {
   type ScopedContext,
   type StartSessionParams,
   type StartedSession,
-} from "../context/index.ts";
+} from "../core/context/index.ts";
 import type { Origin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRuntimeOverride } from "../domain/types.ts";
-import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
+import { MemorySessionStream, type SessionStream } from "../core/session/stream.ts";
 import { ProjectHooks } from "../hooks/registry.ts";
 import type { McpClientFactory } from "../platform/mcp/index.ts";
 import { NotificationHub, NotificationOutbox } from "../platform/notifications/index.ts";
 import { Logger } from "../platform/observability/logger.ts";
 import type { Store } from "../platform/persistence/store.ts";
-import { ALL_PROJECTS, listenerCause, type EventBus } from "../events/index.ts";
+import { ALL_PROJECTS, listenerCause, type EventBus } from "../core/events/index.ts";
 import {
   builtinExtensions,
   ProjectExtensions,
   type DefinedExtension,
-} from "../extensions/index.ts";
+} from "../core/extensions/index.ts";
 import { ProjectListeners } from "../listeners/index.ts";
 import { PipelineEngine } from "../pipeline/index.ts";
 import type { AgentRuntime } from "../agents/runtime.ts";
-import { AgentRuntimes } from "../session/agents.ts";
-import { SessionEvents } from "../session/events.ts";
-import { SessionExtensions } from "../session/extensions.ts";
-import { SessionLifecycle } from "../session/lifecycle.ts";
-import { SessionManager } from "../session/manager.ts";
-import { ScheduledJobs } from "../session/scheduled-jobs.ts";
-import { SessionTurns, type TurnFinished } from "../session/turns.ts";
-import { SessionWorkspaces } from "../session/workspaces.ts";
+import { AgentRuntimes } from "../core/session/agents.ts";
+import { SessionEvents } from "../core/session/events.ts";
+import { SessionExtensions } from "../core/session/extensions.ts";
+import { SessionLifecycle } from "../core/session/lifecycle.ts";
+import { SessionManager } from "../core/session/manager.ts";
+import { ScheduledJobs } from "../core/session/scheduled-jobs.ts";
+import { SessionTurns, type TurnFinished } from "../core/session/turns.ts";
+import { SessionWorkspaces } from "../core/session/workspaces.ts";
 import { ProjectTasks } from "../task/index.ts";
 import {
   builtinTools,
   loadProjectTools,
   ToolRegistry,
   type ToolDefinition,
-} from "../tools/index.ts";
+} from "../core/tools/index.ts";
 import type { WorkspaceManager } from "../platform/workspace/workspace.ts";
 import { AgentTools } from "./agent-tools.ts";
 import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";

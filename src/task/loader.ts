@@ -2,9 +2,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ProjectConfig, ProjectVars } from "../domain/types.ts";
-import { importDefault, isModuleFile, readModuleDirectory } from "../modules/index.ts";
+import { importDefault, isModuleFile, readModuleDirectory } from "../core/modules/index.ts";
 import { Logger } from "../platform/observability/logger.ts";
-import { findMissingProjectVars } from "../prompt/template.ts";
+import { findMissingProjectVars } from "../core/prompt/template.ts";
 import { isDefinedTask, type TaskRun, taskSpecSchema } from "./sdk.ts";
 import { taskFrontmatterSchema, type TaskDefinition } from "./types.ts";
 

@@ -1,4 +1,4 @@
-import type { ContextOptions, ScopedContext } from "../context/index.ts";
+import type { ContextOptions, ScopedContext } from "../core/context/index.ts";
 import type { PipelineOrigin } from "../domain/origin.ts";
 import type { Logger } from "../platform/observability/logger.ts";
 import type { PipelineStore } from "../platform/persistence/types.ts";

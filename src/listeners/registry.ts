@@ -1,5 +1,5 @@
-import type { ContextOptions, ScopedContext } from "../context/index.ts";
-import { untilAborted } from "../context/abort.ts";
+import type { ContextOptions, ScopedContext } from "../core/context/index.ts";
+import { untilAborted } from "../core/context/abort.ts";
 import { originSpanAttributes, type ListenerOrigin } from "../domain/origin.ts";
 import {
   STATE_EVENT_TYPES,
@@ -8,7 +8,7 @@ import {
   type EventBus,
   type EventWhere,
   type Unsubscribe,
-} from "../events/index.ts";
+} from "../core/events/index.ts";
 import type { Logger } from "../platform/observability/logger.ts";
 import {
   SpanKind,

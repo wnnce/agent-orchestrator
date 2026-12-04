@@ -1,5 +1,5 @@
-import { untilAborted } from "../../context/abort.ts";
-import type { ContextOptions, ScopedContext } from "../../context/index.ts";
+import { untilAborted } from "../../core/context/abort.ts";
+import type { ContextOptions, ScopedContext } from "../../core/context/index.ts";
 import type { TaskOrigin } from "../../domain/origin.ts";
 import type { TaskExecutionLogRecord } from "../../domain/types.ts";
 import { Logger } from "../../platform/observability/logger.ts";

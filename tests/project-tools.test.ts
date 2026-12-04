@@ -17,7 +17,7 @@ import {
   type RuntimeContext,
   type RuntimeTurn,
 } from "../src/agents/index.ts";
-import { builtinTools, loadProjectTools, ToolRegistry } from "../src/tools/index.ts";
+import { builtinTools, loadProjectTools, ToolRegistry } from "../src/core/tools/index.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 

@@ -1,6 +1,6 @@
 import path from "node:path";
-import type { DomainEvent, DomainEventType, EventWhere } from "../events/index.ts";
-import { loadModules } from "../modules/index.ts";
+import type { DomainEvent, DomainEventType, EventWhere } from "../core/events/index.ts";
+import { loadModules } from "../core/modules/index.ts";
 import type { Logger } from "../platform/observability/logger.ts";
 import {
   LISTENER_ID_RE,

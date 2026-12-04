@@ -4,7 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { importDefault, isModuleFile, listModuleFiles, loadModules } from "../src/modules/index.ts";
+import {
+  importDefault,
+  isModuleFile,
+  listModuleFiles,
+  loadModules,
+} from "../src/core/modules/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { defineTask } from "../src/task/sdk.ts";
 

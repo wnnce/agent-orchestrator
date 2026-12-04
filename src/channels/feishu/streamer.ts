@@ -1,4 +1,4 @@
-import type { SessionStream } from "../../session/stream.ts";
+import type { SessionStream } from "../../core/session/stream.ts";
 import type { EventRecord } from "../../domain/types.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
 import { FeishuClient } from "./client.ts";

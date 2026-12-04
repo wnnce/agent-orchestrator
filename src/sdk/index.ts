@@ -27,12 +27,12 @@ export type {
   StartSessionParams,
   StartedSession,
   TaskState,
-} from "../context/types.ts";
+} from "../core/context/types.ts";
 export type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../platform/mcp/index.ts";
 export type { NotificationMessage, NotificationOptions } from "../platform/notifications/types.ts";
 
 // Agent tools: `projects/<id>/tools/`.
-export { defineTool, type ToolContext, type ToolDefinition } from "../tools/types.ts";
+export { defineTool, type ToolContext, type ToolDefinition } from "../core/tools/types.ts";
 
 // Extensions: `projects/<id>/extensions/`.
 export {
@@ -44,7 +44,7 @@ export {
   type ExtensionSession,
   type ExtensionSpec,
   type TurnContribution,
-} from "../extensions/sdk.ts";
+} from "../core/extensions/sdk.ts";
 
 // Tasks: `projects/<id>/tasks/`.
 export {
@@ -105,4 +105,4 @@ export {
   type PipelineStatusAlertsOptions,
   type TurnFailureAlertsOptions,
 } from "../listeners/presets.ts";
-export type { DomainEvent, DomainEventType, EventWhere } from "../events/index.ts";
+export type { DomainEvent, DomainEventType, EventWhere } from "../core/events/index.ts";

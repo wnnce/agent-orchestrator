@@ -3,7 +3,7 @@ import {
   createProjectContext,
   type ProjectContextServices,
   type StartSessionParams,
-} from "../src/context/index.ts";
+} from "../src/core/context/index.ts";
 import type { Origin } from "../src/domain/origin.ts";
 import type { ArtifactRecord, ProjectConfig } from "../src/domain/types.ts";
 import type { McpClientLike } from "../src/platform/mcp/index.ts";

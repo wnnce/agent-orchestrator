@@ -6,7 +6,7 @@ import {
 } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { ScheduledJobs } from "../src/session/scheduled-jobs.ts";
+import { ScheduledJobs } from "../src/core/session/scheduled-jobs.ts";
 
 const PROJECT_ID = "jobs";
 

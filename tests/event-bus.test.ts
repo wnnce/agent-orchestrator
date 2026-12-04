@@ -6,7 +6,7 @@ import {
   type DomainEvent,
   type NewDomainEvent,
   type PipelineRunView,
-} from "../src/events/index.ts";
+} from "../src/core/events/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { withSpan } from "../src/platform/observability/tracing.ts";
 import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";

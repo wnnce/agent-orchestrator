@@ -143,5 +143,5 @@ export interface TaskEngineOptions {
   readonly maxConcurrency?: number | undefined; // Maximum concurrent worker slots (default: 2)
   readonly registry?: import("./registry.ts").TaskExecutorRegistry | undefined;
   /** Where `task.execution.finished` is published once an execution is recorded. */
-  readonly events?: import("../events/index.ts").EventPublisher | undefined;
+  readonly events?: import("../core/events/index.ts").EventPublisher | undefined;
 }

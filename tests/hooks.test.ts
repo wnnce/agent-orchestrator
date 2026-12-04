@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { AppConfig } from "../src/platform/config/config.ts";
-import type { ContextOptions } from "../src/context/index.ts";
+import type { ContextOptions } from "../src/core/context/index.ts";
 import { ErrorCode, NotFoundError } from "../src/domain/errors.ts";
 import type { HookOrigin } from "../src/domain/origin.ts";
 import { deliverHook } from "../src/hooks/deliver.ts";

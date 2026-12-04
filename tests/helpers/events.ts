@@ -3,7 +3,7 @@ import {
   MemoryEventBus,
   type DomainEvent,
   type DomainEventType,
-} from "../../src/events/index.ts";
+} from "../../src/core/events/index.ts";
 import { Logger } from "../../src/platform/observability/logger.ts";
 
 /** An event bus for tests, logging nowhere. */

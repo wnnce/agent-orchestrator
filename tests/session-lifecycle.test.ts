@@ -1,8 +1,8 @@
 import { describe, expect, it, test } from "bun:test";
-import { SessionManager } from "../src/session/manager.ts";
+import { SessionManager } from "../src/core/session/manager.ts";
 import { MemoryStore, newSessionRoute } from "../src/platform/persistence/store.ts";
-import { MemorySessionStream } from "../src/session/stream.ts";
-import { SessionEntity } from "../src/session/entity.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
+import { SessionEntity } from "../src/core/session/entity.ts";
 import type { SessionRoute } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 const logger = new Logger({ sink: () => {} });

@@ -4,7 +4,7 @@ import {
   buildNowPromptScope,
   buildProjectPromptScope,
   renderPromptTemplate,
-} from "../prompt/template.ts";
+} from "../core/prompt/template.ts";
 import type { PipelineNodeConfig } from "./types.ts";
 import type {
   PipelineActionName,

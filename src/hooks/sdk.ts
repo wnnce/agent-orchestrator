@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ProjectContext } from "../context/types.ts";
+import type { ProjectContext } from "../core/context/types.ts";
 import type { HookOrigin } from "../domain/origin.ts";
 
 /** What a hook's `handle` receives: the project context acting as this delivery. */

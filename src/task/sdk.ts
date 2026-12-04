@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ProjectContext, TaskState } from "../context/types.ts";
+import type { ProjectContext, TaskState } from "../core/context/types.ts";
 import type { TaskOrigin } from "../domain/origin.ts";
 
 /**

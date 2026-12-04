@@ -1,7 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { TypedResponse } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { SessionStream } from "../../session/stream.ts";
+import type { SessionStream } from "../../core/session/stream.ts";
 import type { Store } from "../../platform/persistence/store.ts";
 import type { ProjectManager } from "../../project/manager.ts";
 import {

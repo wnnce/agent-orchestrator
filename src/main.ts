@@ -11,8 +11,8 @@ import { createChannels } from "./channels/index.ts";
 import { Gateway } from "./gateway/server.ts";
 import { Logger } from "./platform/observability/logger.ts";
 import { setupTracing } from "./platform/observability/tracing-setup.ts";
-import { MemorySessionStream } from "./session/stream.ts";
-import { SessionManager } from "./session/index.ts";
+import { MemorySessionStream } from "./core/session/stream.ts";
+import { SessionManager } from "./core/session/index.ts";
 
 const config = await loadConfig(configPathFromArgs(process.argv.slice(2)));
 const logger = new Logger({ level: config.logLevel });

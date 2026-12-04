@@ -1,5 +1,5 @@
 import path from "node:path";
-import { loadModules } from "../modules/index.ts";
+import { loadModules } from "../core/modules/index.ts";
 import type { Logger } from "../platform/observability/logger.ts";
 import { HOOK_ID_RE, hookSpecSchema, isDefinedHook, type DefinedHook } from "./sdk.ts";
 

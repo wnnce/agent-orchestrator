@@ -3,8 +3,8 @@ import type { z } from "zod";
 import { pipelineNextInput } from "./next-input.ts";
 import type { PipelineCleanupOrigin, PipelineOrigin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
-import type { ContextOptions, ScopedContext } from "../context/index.ts";
-import { readEventCause, type EventPublisher, type PipelineRunView } from "../events/index.ts";
+import type { ContextOptions, ScopedContext } from "../core/context/index.ts";
+import { readEventCause, type EventPublisher, type PipelineRunView } from "../core/events/index.ts";
 import type { Logger } from "../platform/observability/logger.ts";
 import {
   activeTraceparent,

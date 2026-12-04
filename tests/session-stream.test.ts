@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { MemorySessionStream } from "../src/session/stream.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { SessionManager } from "../src/session/manager.ts";
+import { SessionManager } from "../src/core/session/manager.ts";
 import type { EventRecord } from "../src/domain/types.ts";
 
 function createEvent(

@@ -10,9 +10,9 @@ import {
   type SpanExporter,
 } from "@opentelemetry/sdk-trace";
 import { z } from "zod";
-import { createProjectContext } from "../src/context/index.ts";
+import { createProjectContext } from "../src/core/context/index.ts";
 import type { SessionOrigin } from "../src/domain/origin.ts";
-import { defineTool, type ToolContext, ToolRegistry } from "../src/tools/index.ts";
+import { defineTool, type ToolContext, ToolRegistry } from "../src/core/tools/index.ts";
 import { testContextServices, testProject } from "./helpers/project-context.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";

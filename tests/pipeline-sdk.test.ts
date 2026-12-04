@@ -28,7 +28,7 @@ import {
   type ToolCallResult,
 } from "../src/agents/runtime.ts";
 import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
-import { toJsonSchema } from "../src/tools/index.ts";
+import { toJsonSchema } from "../src/core/tools/index.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
