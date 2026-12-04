@@ -342,7 +342,7 @@ describe("Pi Agent Native SDK Runtime", () => {
   });
 
   describe("PiRuntime End-to-End Lifecycle", () => {
-    it("sends context blocks to the model as hidden messages next to the prompt", async () => {
+    it("sends a turn's context blocks to the model as one hidden message ahead of the prompt", async () => {
       const tmpWorkspace = mkdtempSync(join(tmpdir(), "pi-rt-test-"));
       try {
         const requests: Array<{ messages: unknown[] }> = [];
@@ -360,25 +360,28 @@ describe("Pi Agent Native SDK Runtime", () => {
           },
         };
         const session = await runtime.startSession(context);
+        const rules = contextBlock("rules", "Be brief.", "instructions");
         const branch = contextBlock("branch-info", "Current branch: main");
         await runtime.startTurn(context, session.id, "turn_ctx", {
-          blocks: [branch],
+          blocks: [rules, branch],
           text: "Hello Pi",
         });
         await new Promise((resolve) => setTimeout(resolve, 80));
 
-        const texts = (requests[0]?.messages ?? []).flatMap((message) => {
-          const { role, content } = message as { role: string; content: unknown };
-          const parts = typeof content === "string" ? [{ type: "text", text: content }] : content;
-          return (parts as Array<{ type: string; text?: string }>)
-            .filter((part) => part.type === "text")
-            .map((part) => `${role}: ${part.text}`);
-        });
-        expect(texts.filter((text) => text.startsWith("user: "))).toEqual([
-          "user: Hello Pi",
-          `user: ${contextBlockText(branch)}`,
+        const userMessages = (requests[0]?.messages ?? [])
+          .map((message) => message as { role: string; content: unknown })
+          .filter((message) => message.role === "user")
+          .map((message) =>
+            (typeof message.content === "string"
+              ? [{ type: "text", text: message.content }]
+              : (message.content as Array<{ type: string; text?: string }>)
+            ).map((part) => part.text),
+          );
+        expect(userMessages).toEqual([
+          [contextBlockText(rules), contextBlockText(branch)],
+          ["Hello Pi"],
         ]);
-        // The context block is not reported as the agent's message.
+        // The context is not reported as the agent's message.
         expect(
           events.some(
             (e) =>

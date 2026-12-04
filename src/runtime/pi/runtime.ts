@@ -107,12 +107,20 @@ export class PiRuntime implements AgentRuntime {
     // Run prompt asynchronously so startTurn returns immediately with runtimeTurnId
     wrapper.activeTurnPromise = (async () => {
       try {
-        // Context blocks go in as hidden custom messages that join the next run, so the user's
-        // text stays a prompt of its own and Pi still expands the skills it names.
-        for (const block of input.blocks) {
+        // The context blocks go in first as one hidden message with a part per block, then the
+        // user's text as a prompt of its own, so Pi still expands the skills it names. Without
+        // `triggerTurn: false` a message sent while Pi is still busy would steer its run.
+        if (input.blocks.length > 0) {
           await wrapper.session.sendCustomMessage(
-            { customType: CONTEXT_MESSAGE_TYPE, content: contextBlockText(block), display: false },
-            { deliverAs: "nextTurn" },
+            {
+              customType: CONTEXT_MESSAGE_TYPE,
+              content: input.blocks.map((block) => ({
+                type: "text" as const,
+                text: contextBlockText(block),
+              })),
+              display: false,
+            },
+            { triggerTurn: false },
           );
         }
         await wrapper.session.prompt(input.text);

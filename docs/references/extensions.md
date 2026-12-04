@@ -144,7 +144,7 @@ Current branch: agent/ses_x
 | Codex | `turn/start` 的 `input` 中每块一个 `text` 项，原文在最后 |
 | Claude | 用户消息的 content 数组中每块一个 `text` block，原文在最后 |
 | ACP | `session/prompt` 的 `prompt` 中每块一个 `ContentBlock`，原文在最后 |
-| Pi | 每块作为一条隐藏的 custom message（`orchestrator-context`）随下一次运行发送，原文仍作为 prompt，因此 `/skill:` 展开不受影响 |
+| Pi | 所有块合成一条隐藏的 custom message（`orchestrator-context`，每块一段 content），先追加进会话，再把原文作为 prompt 发送，因此 `/skill:` 展开不受影响 |
 
 回合记录（`TurnRecord.input`）始终只保存用户原文。
 

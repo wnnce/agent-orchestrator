@@ -100,7 +100,7 @@ sequenceDiagram
 | **`acp`（`agy`）** | 每项目一个懒启动的 ACP 子进程（NDJSON stdio） | 本地回环 HTTP MCP 桥（`127.0.0.1:0` + 随机 Bearer Token，自动放行审批） | `agy` 不支持 `steer` / `structuredOutput` / `sandbox`；只读模式切到 `plan` 并只放行 `read/search/think` 权限 |
 | **`fake`** | 内存模拟（仅测试，标记为 `internal`） | 不调用工具 | 用于无网络/无登录单测 |
 
-**回合输入**：`startTurn` 接收结构化的 `TurnInput`，适配器把每个上下文块作为独立的一段原生输入发送（Codex 的 `input` 项、Claude 的 content block、ACP 的 `ContentBlock`、Pi 的隐藏 custom message），不在任何一层拼成一个字符串。
+**回合输入**：`startTurn` 接收结构化的 `TurnInput`，适配器把每个上下文块作为独立的一段原生输入发送（Codex 的 `input` 项、Claude 的 content block、ACP 的 `ContentBlock`、Pi 的一条隐藏 custom message、每块一段 content），块在原文之前，不在任何一层拼成一个字符串。
 
 ### 3.5 Agent 延迟唤醒（`ScheduledJobs`）
 

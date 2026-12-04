@@ -214,7 +214,7 @@ interface ContextBlock {
   | Codex | `turn/start` 的 `input: [{ type: "text", text }]` | 每个块一个 `text` 项，再加原文 |
   | Claude | `SDKUserMessage.message.content` 是字符串 | content 数组，每段一个 `text` block |
   | ACP | `session/prompt` 的 `prompt: [{ type: "text", text }]` | 每个块一个 `ContentBlock` |
-  | Pi | `session.prompt(text)` | 每个块用 `sendCustomMessage(..., { deliverAs: "nextTurn" })` 作为隐藏消息随下一次运行发送，原文仍走 `prompt(text)`（见 §7） |
+  | Pi | `session.prompt(text)` | 所有块合成一条隐藏的 custom message（每块一段 content），用 `sendCustomMessage(..., { triggerTurn: false })` 先追加进会话，原文仍走 `prompt(text)`（见 §7） |
   | Fake | 记录字符串 | 记录 `TurnInput`，测试可直接断言块 |
 
 - 每段的文本由 `src/runtime/` 里的 `contextBlockText(block)` 给出：用标签标明来源，并说明它的地位，让模型知道这不是用户说的话、也不是用户的要求。它只描述单个块，不负责拼接：
@@ -367,7 +367,7 @@ extensions:
 ## 7. 实现说明
 
 - **与原提案的差异**：
-  - **Pi 的输入方式**：Pi 的 `sendUserMessage(parts)` 只是把多段文本用换行拼接后调用 `prompt`，并关闭了模板展开，会让用户的 `/skill:` 失效，不是真正的多段入口。改为把每个块作为 `orchestrator-context` 类型的隐藏 custom message（`display: false`、`deliverAs: "nextTurn"`）随下一次运行发送，原文仍走 `prompt(text)`。因此在 Pi 里，块排在原文之后，作为独立的 user 消息到达模型。
+  - **Pi 的输入方式**：Pi 的 `sendUserMessage(parts)` 只是把多段文本用换行拼接后调用 `prompt`，并关闭了模板展开，会让用户的 `/skill:` 失效，不是真正的多段入口。改为把一轮的所有块合成一条 `orchestrator-context` 类型的隐藏 custom message（`display: false`，每块一段 content），用 `triggerTurn: false` 先追加进会话，再把原文作为 `prompt(text)` 发送。这样块排在原文之前、每轮最多多一条消息，与其他运行时一致；`triggerTurn: false` 保证 Pi 仍在忙时消息只排到本轮之后，不会变成 steer。
   - **指令按扩展判断**：原稿写的是“纪元内有任一指令块即视为已有指令”。实现改为按扩展分别判断，使返回空的扩展和纪元中途通过重载新加入的扩展能在下一轮给出指令（已改入 §3.5）。
   - **`turn.context` 只在有块时写入**：所有扩展都返回空时不写空事件；`epoch.fresh` 相应定义为“当前纪元里还没有任何扩展贡献过上下文”（已改入 §3.6）。
   - **阶段函数声明为方法**：`instructions` / `beforeTurn` / `afterTurn` 在 `ExtensionSpec` 里是方法签名，使声明了不同 `options` 类型的扩展可以放进同一个列表（参数双变）。
