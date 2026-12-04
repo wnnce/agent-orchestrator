@@ -1403,7 +1403,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions";
+                    kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions" | "memory";
                     projectId: string;
                 };
                 cookie?: never;
@@ -1418,7 +1418,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions";
+                            kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions" | "memory";
                             loadedCount: number;
                             projectId: string;
                         };

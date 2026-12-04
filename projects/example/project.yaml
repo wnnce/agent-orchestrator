@@ -40,3 +40,9 @@ repository:
 extensions:
   branch-info:
     includeStatus: true
+  # The built-in project memory (these are its defaults): recall offers the titles of up to
+  # `limit` relevant memories before each turn.
+  memory:
+    recall:
+      enabled: true
+      limit: 3

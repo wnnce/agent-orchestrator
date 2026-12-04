@@ -7257,7 +7257,8 @@
                 "hooks",
                 "listeners",
                 "pipelines",
-                "extensions"
+                "extensions",
+                "memory"
               ]
             },
             "required": true,
@@ -7283,7 +7284,8 @@
                         "hooks",
                         "listeners",
                         "pipelines",
-                        "extensions"
+                        "extensions",
+                        "memory"
                       ]
                     },
                     "loadedCount": {

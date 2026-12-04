@@ -17,6 +17,7 @@ import {
   ToolRegistry,
 } from "../src/core/tools/index.ts";
 import { testEventBus } from "./helpers/events.ts";
+import { testMemory } from "./helpers/memory.ts";
 import { builtinTools } from "../src/application/agent-tools/builtin/index.ts";
 
 const project: ProjectConfig = {
@@ -58,6 +59,7 @@ function harness(owner?: SessionOwner): Harness {
   const services: ProjectContextServices = {
     project,
     events: testEventBus(),
+    memory: testMemory(project.id).memory,
     logger: new Logger({ sink: () => {} }),
     notifications: {
       queue: async (...args: unknown[]) => {
