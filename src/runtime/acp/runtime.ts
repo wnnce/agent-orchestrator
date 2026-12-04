@@ -12,7 +12,7 @@ import {
 import type { ApprovalRequestedPayload } from "../../domain/events.ts";
 import type { ProjectConfig } from "../../domain/types.ts";
 import type { TurnInput } from "../../domain/turn.ts";
-import { Logger } from "../../observability/logger.ts";
+import { Logger } from "../../platform/observability/logger.ts";
 import {
   RuntimeSessionNotFoundError,
   type AgentRuntime,

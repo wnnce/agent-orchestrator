@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { EventRecord } from "../domain/types.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import type { SessionManager } from "./manager.ts";
 
 export type EventCallback = (event: EventRecord) => void;

@@ -3,7 +3,7 @@ import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 
 const DEFAULT_IMPORT_TIMEOUT_MS = 10_000;
 

@@ -7,15 +7,15 @@ import {
   ValidationError,
 } from "../domain/errors.ts";
 import type { EventRecord, ProjectConfig, SessionRoute, TurnRecord } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import {
   captureTraceContext,
   detached,
   withSpan,
   withTraceContext,
   type Context,
-} from "../observability/tracing.ts";
-import type { Store } from "../persistence/store.ts";
+} from "../platform/observability/tracing.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import type { ContextBlock, TurnInput } from "../domain/turn.ts";
 import type {
   AgentRuntime,

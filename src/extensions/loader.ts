@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { z } from "zod";
 import { loadModules } from "../modules/index.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import { validateToolDefinition } from "../tools/loader.ts";
 import type { ToolDefinition } from "../tools/types.ts";
 import {

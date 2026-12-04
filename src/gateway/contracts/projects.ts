@@ -3,7 +3,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
 import { DOMAIN_EVENT_TYPES } from "../../events/types.ts";
 import { PROJECT_RELOAD_KINDS } from "../../project/reload.ts";
-import { isValidTimeZone } from "../../persistence/stats-helpers.ts";
+import { isValidTimeZone } from "../../platform/persistence/stats-helpers.ts";
 import {
   badRequestResponse,
   errorResponseSchema,

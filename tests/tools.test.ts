@@ -7,7 +7,7 @@ import {
 } from "../src/context/index.ts";
 import type { SessionOrigin, SessionOwner } from "../src/domain/origin.ts";
 import type { ArtifactRecord, ProjectConfig, ToolExecutionRecord } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import type { PipelineRunRecord } from "../src/domain/pipeline.ts";
 import {
   builtinTools,

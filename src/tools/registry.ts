@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ToolExecutionRecord } from "../domain/types.ts";
 import { originRef } from "../domain/origin.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import { sanitizeAuditPayload } from "./audit.ts";
-import { type Context, SpanStatusCode, withSpan } from "../observability/tracing.ts";
+import { type Context, SpanStatusCode, withSpan } from "../platform/observability/tracing.ts";
 import type { ToolContext, ToolDefinition, ToolSite, ToolSource } from "./types.ts";
 import type { ToolCallResult, ToolSpec } from "../runtime/runtime.ts";
 

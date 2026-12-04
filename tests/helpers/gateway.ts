@@ -1,8 +1,8 @@
 import { createAppServices } from "../../src/app/index.ts";
-import type { AppConfig } from "../../src/config/config.ts";
+import type { AppConfig } from "../../src/platform/config/config.ts";
 import { Gateway } from "../../src/gateway/server.ts";
-import type { Logger } from "../../src/observability/logger.ts";
-import type { Store } from "../../src/persistence/store.ts";
+import type { Logger } from "../../src/platform/observability/logger.ts";
+import type { Store } from "../../src/platform/persistence/store.ts";
 import type { ProjectManager } from "../../src/project/manager.ts";
 
 /** A gateway wired the way `src/main.ts` wires it, without chat channels. */

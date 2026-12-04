@@ -4,7 +4,7 @@ import type {
   EventRecord,
   TurnCompletedPayload,
 } from "../../domain/events.ts";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import type { SessionStream, Unsubscribe } from "../../session/stream.ts";
 import { apiErrorFields } from "./client.ts";
 import type { TelegramAddress, TelegramOutbound } from "./outbound.ts";

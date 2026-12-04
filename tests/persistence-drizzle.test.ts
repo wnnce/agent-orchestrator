@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { Pool } from "pg";
 import { NOT_DELETED, ScheduledJobStatus } from "../src/domain/types.ts";
-import { createDrizzleDb } from "../src/persistence/db.ts";
-import { PostgresStore, MemoryStore, newSessionRoute } from "../src/persistence/store.ts";
+import { createDrizzleDb } from "../src/platform/persistence/db.ts";
+import { PostgresStore, MemoryStore, newSessionRoute } from "../src/platform/persistence/store.ts";
 import {
   toToolExecutionRecord,
   toSessionRoute,
   toTurnRecord,
-} from "../src/persistence/postgres/mappers.ts";
+} from "../src/platform/persistence/postgres/mappers.ts";
 
 interface CapturedQuery {
   sql: string;

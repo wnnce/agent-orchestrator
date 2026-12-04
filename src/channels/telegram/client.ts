@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { SpanKind, withSpan } from "../../observability/tracing.ts";
+import { SpanKind, withSpan } from "../../platform/observability/tracing.ts";
 
 const envelope = z.object({
   ok: z.boolean(),

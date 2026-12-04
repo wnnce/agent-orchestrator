@@ -1,7 +1,7 @@
 import { untilAborted } from "../context/abort.ts";
 import type { ContextOptions, ScopedContext } from "../context/index.ts";
 import { originSpanAttributes, type HookOrigin } from "../domain/origin.ts";
-import { annotateActiveSpan } from "../observability/tracing.ts";
+import { annotateActiveSpan } from "../platform/observability/tracing.ts";
 import type { LoadedHook } from "./loader.ts";
 import type { HookContext } from "./sdk.ts";
 

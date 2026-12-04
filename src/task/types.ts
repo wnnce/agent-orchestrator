@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { REASONING_EFFORTS, type ReasoningEffort } from "../domain/types.ts";
-import type { Context } from "../observability/tracing.ts";
+import type { Context } from "../platform/observability/tracing.ts";
 
 /**
  * Optional per-task runtime override schema (mirrors project.yaml `runtime:` shape).

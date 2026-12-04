@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { FeishuWSAdapter } from "../src/channels/feishu/ws.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import type { InboundEnvelope } from "../src/app/channels.ts";
 
 describe("FeishuWSAdapter", () => {

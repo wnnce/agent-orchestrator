@@ -3,7 +3,7 @@ import { mkdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { query as sdkQuery, type SdkPluginConfig } from "@anthropic-ai/claude-agent-sdk";
 import type { ProjectConfig } from "../../domain/types.ts";
 import type { TurnInput } from "../../domain/turn.ts";
-import { Logger } from "../../observability/logger.ts";
+import { Logger } from "../../platform/observability/logger.ts";
 import type {
   AgentRuntime,
   ApprovalDecision,

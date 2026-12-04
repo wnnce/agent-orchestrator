@@ -1,6 +1,6 @@
 import { ErrorCode, ForbiddenError } from "../domain/errors.ts";
 import type { SessionRoute, TurnRecord } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import type { ProjectManager } from "../project/manager.ts";
 import type { ProjectRouter } from "../router/project-router.ts";
 import type { SessionTitleGenerator } from "./titles.ts";

@@ -5,10 +5,15 @@ import type { PipelineCleanupOrigin, PipelineOrigin } from "../domain/origin.ts"
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
 import type { ContextOptions, ScopedContext } from "../context/index.ts";
 import { readEventCause, type EventPublisher, type PipelineRunView } from "../events/index.ts";
-import type { Logger } from "../observability/logger.ts";
-import { activeTraceparent, detached, linksTo, withSpan } from "../observability/tracing.ts";
-import type { PipelineStore } from "../persistence/types.ts";
-import type { WorkspaceManager } from "../workspace/workspace.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import {
+  activeTraceparent,
+  detached,
+  linksTo,
+  withSpan,
+} from "../platform/observability/tracing.ts";
+import type { PipelineStore } from "../platform/persistence/types.ts";
+import type { WorkspaceManager } from "../platform/workspace/workspace.ts";
 import {
   buildAgentNodePrompt,
   buildGlobalContext,

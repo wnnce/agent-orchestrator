@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { DomainEvent } from "../src/events/index.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import {
   PipelineEngine,
   PipelineSettler,
@@ -15,7 +15,7 @@ import {
   z,
   type PipelineBlueprint,
 } from "../src/pipeline/index.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";
 import { type PipelineCleanupRecord, type PipelineRunRecord } from "../src/domain/pipeline.ts";

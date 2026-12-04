@@ -4,8 +4,8 @@ import {
   type ScheduledJobRecord,
   type ScheduledJobStatusCode,
 } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import type { SessionTurns } from "./turns.ts";
 
 export interface ScheduleJobRequest {

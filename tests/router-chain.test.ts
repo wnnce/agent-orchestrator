@@ -13,12 +13,12 @@ import {
   createGlobalProjectConfig,
   ensureGlobalPrompt,
 } from "../src/project/global.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { SessionService } from "../src/app/sessions.ts";
 import { SessionTitleGenerator } from "../src/app/titles.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
 import { mkdir, rm, writeFile, readFile } from "node:fs/promises";

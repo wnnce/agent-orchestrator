@@ -1,10 +1,10 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { MemoryStore, newSessionRoute } from "../src/persistence/store.ts";
+import { MemoryStore, newSessionRoute } from "../src/platform/persistence/store.ts";
 import { ProjectRouter } from "../src/router/project-router.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";

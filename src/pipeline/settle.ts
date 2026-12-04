@@ -1,8 +1,8 @@
 import type { ContextOptions, ScopedContext } from "../context/index.ts";
 import type { PipelineCleanupOrigin } from "../domain/origin.ts";
-import type { Logger } from "../observability/logger.ts";
-import { withSpan } from "../observability/tracing.ts";
-import type { PipelineStore } from "../persistence/types.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import { withSpan } from "../platform/observability/tracing.ts";
+import type { PipelineStore } from "../platform/persistence/types.ts";
 import { PipelineConflictError, PipelineNotFoundError } from "./errors.ts";
 import { validateCleanupData } from "./sdk.ts";
 import { type CleanupContext, type PipelineCleanupSpec, type PipelineDefinition } from "./types.ts";

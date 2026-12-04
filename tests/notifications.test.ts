@@ -11,11 +11,11 @@ import {
   type NotificationMessage,
   formatFeishuMarkdown,
   formatWeComMarkdown,
-} from "../src/notifications/index.ts";
+} from "../src/platform/notifications/index.ts";
 import type { NotificationConfig } from "../src/domain/types.ts";
 import { notificationConfigSchema } from "../src/domain/schemas.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { mergeNotifications } from "../src/project/manager.ts";
 
 describe("NotificationRegistry", () => {

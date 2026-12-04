@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { CodexRuntime } from "../src/runtime/codex/index.ts";
 import type { RuntimeContext, RuntimeEvent } from "../src/runtime/runtime.ts";
 import { textInput } from "./helpers/turn-input.ts";

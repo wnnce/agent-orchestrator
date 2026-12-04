@@ -11,7 +11,7 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { fakeSessionTools } from "./helpers/session-tools.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { createGlobalProjectConfig } from "../src/project/global.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { ClaudeRuntime, type ClaudeQuery } from "../src/runtime/claude/index.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { WorkspaceManager, resolveGitAuthEnv } from "../src/workspace/workspace.ts";
+import { WorkspaceManager, resolveGitAuthEnv } from "../src/platform/workspace/workspace.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";

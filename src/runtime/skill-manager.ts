@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { ProjectConfig } from "../domain/types.ts";
-import { Logger } from "../observability/logger.ts";
+import { Logger } from "../platform/observability/logger.ts";
 
 export interface ProjectSkill {
   id: string;

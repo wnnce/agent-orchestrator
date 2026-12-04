@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { ArtifactRecord, ProjectConfig } from "../domain/types.ts";
 import { type Origin, originLabel, originLogFields, originRef } from "../domain/origin.ts";
 import { CUSTOM_EVENT_TYPE_RE, listenerCause, type EventPublisher } from "../events/index.ts";
-import type { ArtifactStore } from "../artifacts/store.ts";
-import { type McpClientFactory, ProjectMcpClientPool } from "../mcp/index.ts";
-import type { NotificationOutbox } from "../notifications/index.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { ArtifactStore } from "../platform/artifacts/store.ts";
+import { type McpClientFactory, ProjectMcpClientPool } from "../platform/mcp/index.ts";
+import type { NotificationOutbox } from "../platform/notifications/index.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import type {
   PipelineCleanupRecord,
   PipelineHistoryEntrySummary,

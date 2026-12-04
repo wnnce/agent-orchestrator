@@ -1,5 +1,5 @@
 import type { ProjectConfig } from "../domain/types.ts";
-import type { PipelineStore } from "../persistence/types.ts";
+import type { PipelineStore } from "../platform/persistence/types.ts";
 import {
   buildNowPromptScope,
   buildProjectPromptScope,

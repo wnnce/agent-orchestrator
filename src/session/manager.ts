@@ -1,13 +1,13 @@
 import { ErrorCode, NotFoundError } from "../domain/errors.ts";
 import type { SessionRoute } from "../domain/types.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import { SessionEntity } from "./entity.ts";
 import {
   PersistenceCheckpointHook,
   type SessionLifecycleHook,
   type SessionObserver,
 } from "./hooks.ts";
-import { Logger } from "../observability/logger.ts";
+import { Logger } from "../platform/observability/logger.ts";
 
 export class SessionManager {
   private readonly entities = new Map<string, SessionEntity>();

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { MemorySessionStream } from "../src/session/stream.ts";
 import type { ProjectConfig, EventRecord } from "../src/domain/types.ts";
 import { mkdir, writeFile } from "node:fs/promises";

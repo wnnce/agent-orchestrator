@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { PI_CAPABILITIES, PiNormalizer, PiRuntime, piToolsFor } from "../src/runtime/pi/index.ts";
 import { defaultRuntimeRegistry } from "../src/runtime/registry.ts";
 import type { RuntimeContext, RuntimeEvent } from "../src/runtime/runtime.ts";

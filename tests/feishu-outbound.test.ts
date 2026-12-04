@@ -3,7 +3,7 @@ import { FeishuClient } from "../src/channels/feishu/client.ts";
 import { buildFeishuCard, formatQuote } from "../src/channels/feishu/card.ts";
 import { FeishuSessionStreamer } from "../src/channels/feishu/streamer.ts";
 import { MemorySessionStream } from "../src/session/stream.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import type { EventRecord } from "../src/domain/types.ts";
 
 describe("Feishu Card Builder", () => {
@@ -770,7 +770,7 @@ describe("Feishu /close Command", () => {
       },
     };
 
-    const { Logger } = await import("../src/observability/logger.ts");
+    const { Logger } = await import("../src/platform/observability/logger.ts");
     const { ProjectManager } = await import("../src/project/manager.ts");
     const { createAppServices } = await import("../src/app/index.ts");
     const { FeishuChannel } = await import("../src/channels/feishu/channel.ts");

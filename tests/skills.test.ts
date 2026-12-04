@@ -5,8 +5,8 @@ import { SkillManager } from "../src/runtime/skill-manager.ts";
 import { projectSkillSources } from "../src/runtime/skills.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { ProjectManager } from "../src/project/manager.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { createGateway } from "./helpers/gateway.ts";
 
 const testBaseDir = path.resolve("/tmp/orchestrator-skills-test-" + Date.now());

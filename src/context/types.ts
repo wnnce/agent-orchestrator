@@ -1,9 +1,9 @@
 import type { ArtifactRecord, ProjectVarValue } from "../domain/types.ts";
 import type { Origin } from "../domain/origin.ts";
 import type { CustomEventType } from "../events/types.ts";
-import type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../mcp/index.ts";
-import type { NotificationMessage, NotificationOptions } from "../notifications/index.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../platform/mcp/index.ts";
+import type { NotificationMessage, NotificationOptions } from "../platform/notifications/index.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import type {
   PipelineCleanupRecord,
   PipelineHistoryEntrySummary,

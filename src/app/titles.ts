@@ -1,5 +1,5 @@
-import type { TitlesConfig } from "../config/service.ts";
-import { Logger } from "../observability/logger.ts";
+import type { TitlesConfig } from "../platform/config/service.ts";
+import { Logger } from "../platform/observability/logger.ts";
 
 const TITLE_PROMPT =
   "你是一个会话标题生成器。根据用户的第一句话或问题，提炼一个极其精炼的中文标题（4到10个字）。" +

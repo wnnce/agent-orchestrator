@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ServiceUnavailableError, TooManyRequestsError } from "../../domain/errors.ts";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import { apiErrorFields, TelegramApiError, type TelegramClient, type Wait } from "./client.ts";
 
 const botSchema = z.object({

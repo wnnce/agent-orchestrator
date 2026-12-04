@@ -1,6 +1,6 @@
 import type { SessionEntity } from "./entity.ts";
 import type { SessionStatus } from "../domain/types.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Store } from "../platform/persistence/store.ts";
 
 /** Optional observers; required state writes are explicitly awaited by the owner. */
 export interface SessionLifecycleHook {

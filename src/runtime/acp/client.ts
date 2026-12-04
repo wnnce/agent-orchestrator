@@ -23,7 +23,7 @@ import {
   type SetSessionConfigOptionResponse,
 } from "@agentclientprotocol/sdk";
 import type { FileSink, Subprocess } from "bun";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 
 const EXIT_GRACE_MS = 5_000;
 

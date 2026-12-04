@@ -1,8 +1,8 @@
 import { ConflictError, ErrorCode } from "../domain/errors.ts";
 import type { SessionRoute, SessionStatus } from "../domain/types.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import type { SessionLifecycleHook } from "./hooks.ts";
-import { Logger } from "../observability/logger.ts";
+import { Logger } from "../platform/observability/logger.ts";
 
 /** The single mutable session state. Consumers receive detached snapshots. */
 export class SessionEntity {

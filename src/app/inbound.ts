@@ -8,9 +8,9 @@ import type {
 } from "./channels.ts";
 import { ConflictError, ValidationError } from "../domain/errors.ts";
 import type { SessionRoute } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
-import { SpanKind, withSpan } from "../observability/tracing.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import { SpanKind, withSpan } from "../platform/observability/tracing.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import type { ProjectManager } from "../project/manager.ts";
 import { MemoryInbox } from "./inbox.ts";
 import type { SessionService } from "./sessions.ts";

@@ -1,6 +1,6 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { AppError, ErrorCode } from "../../domain/errors.ts";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import type { ProjectManager } from "../../project/manager.ts";
 import { createOpenAPIApp } from "../openapi.ts";
 

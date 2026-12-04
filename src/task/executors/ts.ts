@@ -2,7 +2,7 @@ import { untilAborted } from "../../context/abort.ts";
 import type { ContextOptions, ScopedContext } from "../../context/index.ts";
 import type { TaskOrigin } from "../../domain/origin.ts";
 import type { TaskExecutionLogRecord } from "../../domain/types.ts";
-import { Logger } from "../../observability/logger.ts";
+import { Logger } from "../../platform/observability/logger.ts";
 import { TaskLogBuffer } from "../log-buffer.ts";
 import type { TaskContext, TaskRun } from "../sdk.ts";
 import type {

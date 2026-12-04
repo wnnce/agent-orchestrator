@@ -4,7 +4,7 @@ import type { ContextBlock, ContextStage, TurnInput, TurnOutcome } from "../doma
 import type { EventRecord, SessionRoute, TurnRecord } from "../domain/types.ts";
 import type { ActiveExtension } from "../extensions/registry.ts";
 import type { AfterTurnContext, BeforeTurnContext, ExtensionContext } from "../extensions/sdk.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import type { SessionEvents } from "./events.ts";
 
 /** The events after which the agent no longer has the context it was given before. */

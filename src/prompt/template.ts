@@ -1,5 +1,5 @@
 import type { ProjectConfig, ProjectVars } from "../domain/types.ts";
-import { resolveCommitter } from "../workspace/workspace.ts";
+import { resolveCommitter } from "../platform/workspace/workspace.ts";
 
 export interface PromptTemplateVarRef {
   /** Full dot-delimited path, e.g. "vars.githubAuthor". */

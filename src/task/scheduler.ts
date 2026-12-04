@@ -1,6 +1,6 @@
 import { Cron } from "croner";
-import { Logger } from "../observability/logger.ts";
-import { detached } from "../observability/tracing.ts";
+import { Logger } from "../platform/observability/logger.ts";
+import { detached } from "../platform/observability/tracing.ts";
 import type { TaskDefinition } from "./types.ts";
 import type { TaskEngine } from "./engine.ts";
 

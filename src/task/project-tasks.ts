@@ -3,8 +3,8 @@ import { ErrorCode, NotFoundError } from "../domain/errors.ts";
 import type { TaskOrigin } from "../domain/origin.ts";
 import type { ProjectConfig } from "../domain/types.ts";
 import type { EventPublisher } from "../events/index.ts";
-import type { Logger } from "../observability/logger.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import {
   buildNowPromptScope,
   buildProjectPromptScope,

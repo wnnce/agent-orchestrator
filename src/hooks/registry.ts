@@ -1,5 +1,5 @@
 import { ErrorCode, NotFoundError } from "../domain/errors.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import { deliverHook, type HookContextFactory } from "./deliver.ts";
 import { loadProjectHooks, type LoadedHook } from "./loader.ts";
 

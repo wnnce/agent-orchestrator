@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
-import type { AppConfig } from "../config/config.ts";
+import type { AppConfig } from "../platform/config/config.ts";
 import type { ProjectConfig } from "../domain/types.ts";
-import { Logger } from "../observability/logger.ts";
+import { Logger } from "../platform/observability/logger.ts";
 import type { AgentRuntime, RuntimeCapabilities } from "./runtime.ts";
 import { FAKE_CAPABILITIES, FakeRuntime } from "./runtime.ts";
 import type { RuntimeModelLister, RuntimeModelOption } from "./models.ts";

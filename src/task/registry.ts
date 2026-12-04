@@ -1,4 +1,4 @@
-import { Logger } from "../observability/logger.ts";
+import { Logger } from "../platform/observability/logger.ts";
 import type { ITaskExecutor, TaskDefinition } from "./types.ts";
 
 export class TaskExecutorRegistry {

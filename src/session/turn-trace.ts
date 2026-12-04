@@ -1,6 +1,11 @@
 import type { TurnOutcome } from "../domain/turn.ts";
 import type { TurnUsage } from "../domain/types.ts";
-import { SpanStatusCode, startSpan, type Context, type Span } from "../observability/tracing.ts";
+import {
+  SpanStatusCode,
+  startSpan,
+  type Context,
+  type Span,
+} from "../platform/observability/tracing.ts";
 import type { RuntimeEvent } from "../runtime/runtime.ts";
 
 /**

@@ -3,10 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import {
   PipelineValidationError,
   compilePipelineBlueprint,
@@ -29,7 +29,7 @@ import {
 } from "../src/runtime/runtime.ts";
 import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
 import { toJsonSchema } from "../src/tools/index.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 

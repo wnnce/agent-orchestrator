@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { AppConfig } from "../src/config/config.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import type { Gateway } from "../src/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { RuntimeRegistry } from "../src/runtime/registry.ts";
 import {

@@ -14,21 +14,21 @@ import { createProjectContext } from "../src/context/index.ts";
 import type { SessionOrigin } from "../src/domain/origin.ts";
 import { defineTool, type ToolContext, ToolRegistry } from "../src/tools/index.ts";
 import { testContextServices, testProject } from "./helpers/project-context.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import type { AppConfig } from "../src/config/config.ts";
-import { loadConfig } from "../src/config/service.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
+import { loadConfig } from "../src/platform/config/service.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import type { Gateway } from "../src/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import {
   activeTraceIds,
   activeTraceparent,
   detached,
   withSpan,
-} from "../src/observability/tracing.ts";
-import { setupTracing, type TracingHandle } from "../src/observability/tracing-setup.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+} from "../src/platform/observability/tracing.ts";
+import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import {
@@ -39,7 +39,7 @@ import {
 } from "../src/runtime/runtime.ts";
 import { TaskEngine } from "../src/task/engine.ts";
 import type { TaskDefinition } from "../src/task/types.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
 const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");

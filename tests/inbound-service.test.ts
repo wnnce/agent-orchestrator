@@ -6,10 +6,10 @@ import type {
   InboundCommandReply,
   InboundEnvelope,
 } from "../src/app/channels.ts";
-import type { AppConfig } from "../src/config/config.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 
 const project: ProjectConfig = {

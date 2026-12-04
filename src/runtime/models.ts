@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { z } from "zod";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 
 /** Lenient optional trimmed string: coerces null/blank/invalid values to `undefined`. */
 export const optionalTrimmedString = z

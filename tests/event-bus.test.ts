@@ -7,9 +7,9 @@ import {
   type NewDomainEvent,
   type PipelineRunView,
 } from "../src/events/index.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { withSpan } from "../src/observability/tracing.ts";
-import { setupTracing, type TracingHandle } from "../src/observability/tracing-setup.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { withSpan } from "../src/platform/observability/tracing.ts";
+import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";
 
 function bus(warnings: string[] = []): MemoryEventBus {
   return new MemoryEventBus(new Logger({ sink: (line) => warnings.push(line) }));

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createRuntimesRouter } from "../src/gateway/routes/system.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { AGY_PROFILE, createACPAdapter } from "../src/runtime/acp/index.ts";
 import {
   RuntimeModelCatalog,

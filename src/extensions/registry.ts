@@ -1,7 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
 import type { ProjectConfig } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import type { ToolRegistry } from "../tools/registry.ts";
 import { loadExtensions, toLoadedExtension, type LoadedExtension } from "./loader.ts";
 import type { DefinedExtension } from "./sdk.ts";

@@ -1,5 +1,5 @@
 import type { InboundEnvelope } from "../../app/channels.ts";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import { WeComClient } from "./client.ts";
 
 type EnvelopeHandler = (envelope: InboundEnvelope) => Promise<unknown>;

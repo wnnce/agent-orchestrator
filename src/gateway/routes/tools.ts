@@ -1,5 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import type { Store } from "../../persistence/store.ts";
+import type { Store } from "../../platform/persistence/store.ts";
 import { listToolExecutionsRoute } from "../contracts/tools.ts";
 import { createOpenAPIApp } from "../openapi.ts";
 

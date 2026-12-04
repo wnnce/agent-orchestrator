@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 
 test("logger emits structured redacted JSON", () => {
   const lines: string[] = [];

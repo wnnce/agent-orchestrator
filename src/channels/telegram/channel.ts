@@ -1,8 +1,8 @@
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import type { TelegramConfig } from "../../config/config.ts";
+import type { TelegramConfig } from "../../platform/config/config.ts";
 import type { SessionRoute } from "../../domain/types.ts";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import type { SessionManager } from "../../session/manager.ts";
 import type { SessionStream } from "../../session/stream.ts";
 import type {

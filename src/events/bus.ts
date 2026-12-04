@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Logger } from "../observability/logger.ts";
-import { activeTraceparent } from "../observability/tracing.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import { activeTraceparent } from "../platform/observability/tracing.ts";
 import {
   STATE_EVENT_TYPES,
   type DomainEvent,

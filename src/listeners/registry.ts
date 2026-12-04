@@ -9,8 +9,14 @@ import {
   type EventWhere,
   type Unsubscribe,
 } from "../events/index.ts";
-import type { Logger } from "../observability/logger.ts";
-import { SpanKind, detached, linksTo, markSpanFailed, withSpan } from "../observability/tracing.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import {
+  SpanKind,
+  detached,
+  linksTo,
+  markSpanFailed,
+  withSpan,
+} from "../platform/observability/tracing.ts";
 import { loadListeners, type LoadedListener } from "./loader.ts";
 import type { ListenerContext } from "./sdk.ts";
 

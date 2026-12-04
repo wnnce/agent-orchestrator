@@ -1,7 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { loadModules } from "../modules/index.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import type { ToolDefinition } from "./types.ts";
 
 const TOOL_NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;

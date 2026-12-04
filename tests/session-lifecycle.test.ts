@@ -1,10 +1,10 @@
 import { describe, expect, it, test } from "bun:test";
 import { SessionManager } from "../src/session/manager.ts";
-import { MemoryStore, newSessionRoute } from "../src/persistence/store.ts";
+import { MemoryStore, newSessionRoute } from "../src/platform/persistence/store.ts";
 import { MemorySessionStream } from "../src/session/stream.ts";
 import { SessionEntity } from "../src/session/entity.ts";
 import type { SessionRoute } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 const logger = new Logger({ sink: () => {} });
 
 describe("single-owner session state", () => {

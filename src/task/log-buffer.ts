@@ -1,5 +1,5 @@
 import type { TaskExecutionLogRecord } from "../domain/types.ts";
-import type { LogEntry, Logger } from "../observability/logger.ts";
+import type { LogEntry, Logger } from "../platform/observability/logger.ts";
 
 export interface TaskLogBufferOptions {
   readonly executionId: string;

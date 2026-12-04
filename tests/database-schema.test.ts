@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { NOT_DELETED, type BaseEntity, type BaseLogRecord } from "../src/domain/types.ts";
-import { schema } from "../src/persistence/schema.ts";
+import { schema } from "../src/platform/persistence/schema.ts";
 
 describe("database schema definition", () => {
   test("defines the 16 active tables in Drizzle schema without legacy unused tables", () => {
@@ -109,7 +109,7 @@ describe("database schema definition", () => {
   test("keeps schema initialization outside the runtime Store", async () => {
     const [mainSource, storeSource, initSource] = await Promise.all([
       readFile(path.resolve(import.meta.dir, "../src/main.ts"), "utf8"),
-      readFile(path.resolve(import.meta.dir, "../src/persistence/store.ts"), "utf8"),
+      readFile(path.resolve(import.meta.dir, "../src/platform/persistence/store.ts"), "utf8"),
       readFile(path.resolve(import.meta.dir, "../scripts/init-database.ts"), "utf8"),
     ]);
 

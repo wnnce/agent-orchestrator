@@ -6,7 +6,7 @@ import {
   unwrapMcpToolResult,
   type McpClientFactory,
   type McpClientLike,
-} from "../src/mcp/index.ts";
+} from "../src/platform/mcp/index.ts";
 import { TsTaskExecutor } from "../src/task/executors/ts.ts";
 import type { TaskDefinition } from "../src/task/types.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";

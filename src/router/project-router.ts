@@ -1,5 +1,5 @@
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
-import { Logger } from "../observability/logger.ts";
+import { Logger } from "../platform/observability/logger.ts";
 import {
   RoutingPipeline,
   SessionStickyHandler,

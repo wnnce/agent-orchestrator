@@ -7,7 +7,7 @@ import {
   type NewDomainEvent,
   type SessionView,
 } from "../events/index.ts";
-import type { EventQuery, Store } from "../persistence/store.ts";
+import type { EventQuery, Store } from "../platform/persistence/store.ts";
 import type { SessionStream } from "./stream.ts";
 
 const OUTPUT_PREVIEW_LENGTH = 500;

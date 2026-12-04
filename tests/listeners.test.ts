@@ -17,15 +17,15 @@ import {
   type ListenerSpec,
 } from "../src/listeners/index.ts";
 import type { DomainEventType } from "../src/events/index.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { SpanKind, withSpan } from "../src/observability/tracing.ts";
-import { setupTracing, type TracingHandle } from "../src/observability/tracing-setup.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { SpanKind, withSpan } from "../src/platform/observability/tracing.ts";
+import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";
 import type { PipelineRunStatus } from "../src/domain/pipeline.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import { testContextServices, testProject } from "./helpers/project-context.ts";
 

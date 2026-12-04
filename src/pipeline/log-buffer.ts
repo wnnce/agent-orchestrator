@@ -1,4 +1,4 @@
-import type { LogEntry, Logger } from "../observability/logger.ts";
+import type { LogEntry, Logger } from "../platform/observability/logger.ts";
 import type { PipelineNodeLogRecord } from "../domain/pipeline.ts";
 
 export interface PipelineNodeLogBufferOptions {

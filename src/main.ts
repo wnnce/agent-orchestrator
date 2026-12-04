@@ -3,14 +3,14 @@ import {
   loadConfig,
   loadProjects,
   prepareDirectories,
-} from "./config/config.ts";
-import { MemoryStore, PostgresStore, type Store } from "./persistence/store.ts";
+} from "./platform/config/config.ts";
+import { MemoryStore, PostgresStore, type Store } from "./platform/persistence/store.ts";
 import { ProjectManager } from "./project/manager.ts";
 import { createAppServices } from "./app/index.ts";
 import { createChannels } from "./channels/index.ts";
 import { Gateway } from "./gateway/server.ts";
-import { Logger } from "./observability/logger.ts";
-import { setupTracing } from "./observability/tracing-setup.ts";
+import { Logger } from "./platform/observability/logger.ts";
+import { setupTracing } from "./platform/observability/tracing-setup.ts";
 import { MemorySessionStream } from "./session/stream.ts";
 import { SessionManager } from "./session/index.ts";
 

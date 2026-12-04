@@ -7,7 +7,7 @@ import {
 } from "@opentelemetry/api";
 import type { MiddlewareHandler } from "hono";
 import { routePath } from "hono/route";
-import { activeTraceIds, withSpan } from "../observability/tracing.ts";
+import { activeTraceIds, withSpan } from "../platform/observability/tracing.ts";
 
 const headerGetter: TextMapGetter<Headers> = {
   get: (headers, key) => headers.get(key) ?? undefined,

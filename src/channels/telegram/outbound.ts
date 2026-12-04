@@ -1,5 +1,5 @@
-import { markdownToTelegramHtml } from "../../format/telegram.ts";
-import type { Logger } from "../../observability/logger.ts";
+import { markdownToTelegramHtml } from "../../platform/format/telegram.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import { apiErrorFields, TelegramApiError, type TelegramClient, type Wait } from "./client.ts";
 
 const MAX_TEXT_LENGTH = 4096;

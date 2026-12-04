@@ -1,5 +1,5 @@
 import { WSClient, type WSClientOptions } from "@wecom/aibot-node-sdk";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 
 export interface WeComClientConfig {
   botId: string;

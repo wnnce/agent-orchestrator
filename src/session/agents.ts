@@ -6,7 +6,7 @@ import type {
   SessionRoute,
   SessionRuntimeOverride,
 } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
+import type { Logger } from "../platform/observability/logger.ts";
 import {
   RuntimeSessionNotFoundError,
   type AgentRuntime,

@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import type { AppConfig } from "../src/config/config.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import { ErrorCode, NotFoundError } from "../src/domain/errors.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { fetchPage } from "../src/persistence/pagination.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { fetchPage } from "../src/platform/persistence/pagination.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 
 const project: ProjectConfig = {

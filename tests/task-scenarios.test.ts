@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import {
   TaskEngine,
   TaskExecutorRegistry,
@@ -14,12 +14,12 @@ import {
 import { MockTaskExecutor } from "./helpers/mock-executor.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import type { AppConfig } from "../src/config/config.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import { testEventBus } from "./helpers/events.ts";
 
 describe("Task Real-World Scenarios Simulation", () => {

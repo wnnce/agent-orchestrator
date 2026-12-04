@@ -1,5 +1,5 @@
 import type { Subprocess } from "bun";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import type { RequestId } from "./generated/RequestId.ts";
 import type { ServerNotification } from "./generated/ServerNotification.ts";
 import type { ServerRequest } from "./generated/ServerRequest.ts";

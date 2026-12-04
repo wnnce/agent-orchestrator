@@ -13,9 +13,9 @@ import {
   type RuntimeSession,
 } from "../src/runtime/runtime.ts";
 import { ProjectManager } from "../src/project/manager.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { Logger } from "../src/observability/logger.ts";
-import type { AppConfig } from "../src/config/config.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import path from "node:path";

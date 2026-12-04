@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { projectConfigSchema } from "../src/domain/schemas.ts";
-import { loadProjects } from "../src/config/config.ts";
+import { loadProjects } from "../src/platform/config/config.ts";
 import path from "node:path";
 import YAML from "yaml";
 

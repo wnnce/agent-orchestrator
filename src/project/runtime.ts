@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { ArtifactStore } from "../artifacts/store.ts";
+import type { ArtifactStore } from "../platform/artifacts/store.ts";
 import {
   createProjectContext,
   type ContextOptions,
@@ -11,10 +11,10 @@ import type { Origin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRuntimeOverride } from "../domain/types.ts";
 import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
 import { ProjectHooks } from "../hooks/registry.ts";
-import type { McpClientFactory } from "../mcp/index.ts";
-import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
-import { Logger } from "../observability/logger.ts";
-import type { Store } from "../persistence/store.ts";
+import type { McpClientFactory } from "../platform/mcp/index.ts";
+import { NotificationHub, NotificationOutbox } from "../platform/notifications/index.ts";
+import { Logger } from "../platform/observability/logger.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import { ALL_PROJECTS, listenerCause, type EventBus } from "../events/index.ts";
 import {
   builtinExtensions,
@@ -39,7 +39,7 @@ import {
   ToolRegistry,
   type ToolDefinition,
 } from "../tools/index.ts";
-import type { WorkspaceManager } from "../workspace/workspace.ts";
+import type { WorkspaceManager } from "../platform/workspace/workspace.ts";
 import { AgentTools } from "./agent-tools.ts";
 import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 import { ProjectReload } from "./reload.ts";

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ArtifactStore } from "../artifacts/store.ts";
+import type { ArtifactStore } from "../platform/artifacts/store.ts";
 import { ErrorCode, NotFoundError } from "../domain/errors.ts";
 import type { ArtifactCreatedPayload } from "../domain/events.ts";
 import type { SessionOwner } from "../domain/origin.ts";
@@ -10,8 +10,8 @@ import type {
   SessionRoute,
   SessionRuntimeOverride,
 } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
-import type { Store } from "../persistence/store.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import type { Store } from "../platform/persistence/store.ts";
 import type { AgentRuntimes } from "./agents.ts";
 import type { SessionEntity } from "./entity.ts";
 import type { SessionEvents } from "./events.ts";

@@ -1,7 +1,7 @@
 import { access } from "node:fs/promises";
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
-import type { Logger } from "../observability/logger.ts";
-import type { WorkspaceManager } from "../workspace/workspace.ts";
+import type { Logger } from "../platform/observability/logger.ts";
+import type { WorkspaceManager } from "../platform/workspace/workspace.ts";
 
 /** The working directories of one project's sessions. */
 export class SessionWorkspaces {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { MemoryInbox } from "../src/app/inbox.ts";
-import { newSessionRoute } from "../src/persistence/store.ts";
+import { newSessionRoute } from "../src/platform/persistence/store.ts";
 import type { InboundEnvelope } from "../src/app/channels.ts";
 const msg = (id: string, text = id): InboundEnvelope => ({
   messageId: id,

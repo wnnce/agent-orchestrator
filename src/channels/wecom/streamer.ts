@@ -1,6 +1,6 @@
 import type { SessionStream } from "../../session/stream.ts";
 import type { EventRecord } from "../../domain/types.ts";
-import type { Logger } from "../../observability/logger.ts";
+import type { Logger } from "../../platform/observability/logger.ts";
 import { WeComClient } from "./client.ts";
 import { buildWeComMarkdown } from "./card.ts";
 import { GLOBAL_PROJECT_ID } from "../../domain/ids.ts";

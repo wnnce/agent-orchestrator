@@ -4,8 +4,8 @@ import {
   resolveEnvString,
   interpolateEnv,
   loadProjects,
-} from "../src/config/config.ts";
-import { resolveCommitter, WorkspaceManager } from "../src/workspace/workspace.ts";
+} from "../src/platform/config/config.ts";
+import { resolveCommitter, WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { mkdir, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";

@@ -28,8 +28,8 @@ export type {
   StartedSession,
   TaskState,
 } from "../context/types.ts";
-export type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../mcp/index.ts";
-export type { NotificationMessage, NotificationOptions } from "../notifications/types.ts";
+export type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../platform/mcp/index.ts";
+export type { NotificationMessage, NotificationOptions } from "../platform/notifications/types.ts";
 
 // Agent tools: `projects/<id>/tools/`.
 export { defineTool, type ToolContext, type ToolDefinition } from "../tools/types.ts";
