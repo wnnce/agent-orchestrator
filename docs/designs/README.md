@@ -45,5 +45,6 @@
 | 21 | [Pipeline 人工停靠建模与结构化问询（`approval` / `input`）](21-pipeline-human-wait/README.md) | Accepted | 2026-12-01 |
 | 22 | [Web Studio 移动端优先重构与前端规范化](22-web-ui-system/README.md) | Implemented | 2026-12-02 |
 | 23 | [Agent 扩展（Extensions）与结构化回合输入](23-agent-extensions/README.md) | Implemented | 2026-12-04 |
+| 24 | [后端源码分层目录与统一 SDK 入口](24-source-layout/README.md) | Draft | 2026-12-04 |
 
 返回 [文档首页](../README.md)。
