@@ -10,7 +10,8 @@ import {
   type RoutingResult,
   type RoutingContext,
 } from "./chain.ts";
-import { GLOBAL_PROJECT_ID, createGlobalProjectConfig } from "../project/global.ts";
+import { createGlobalProjectConfig } from "../project/global.ts";
+import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 
 export interface ProjectRouterOptions {
   existingSession?: SessionRoute | null;

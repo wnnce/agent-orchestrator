@@ -1,8 +1,7 @@
+import type { TurnOutcome } from "../domain/turn.ts";
 import type { TurnUsage } from "../domain/types.ts";
 import { SpanStatusCode, startSpan, type Context, type Span } from "../observability/tracing.ts";
 import type { RuntimeEvent } from "../runtime/runtime.ts";
-
-export type TurnOutcome = "completed" | "failed" | "interrupted";
 
 /**
  * The trace of one agent turn: an `invoke_agent` span with a child span for each tool call, MCP

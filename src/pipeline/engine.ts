@@ -16,7 +16,6 @@ import {
   humanReplyMessage,
   listHistory,
   missingActionReminder,
-  type PipelineHistoryQuery,
 } from "./context.ts";
 import { PipelineConflictError, PipelineNotFoundError, PipelineValidationError } from "./errors.ts";
 import { loadProjectPipelines, toNodesSnapshot } from "./loader.ts";
@@ -32,7 +31,9 @@ import { PipelineScheduler, type PipelineClaimResult } from "./scheduler.ts";
 import { PipelineSettler } from "./settle.ts";
 import { validateNodeInputData } from "./sdk.ts";
 import { runTsNode } from "./ts-node.ts";
+import { type PipelineDefinition, type PipelineNodeConfig } from "./types.ts";
 import {
+  type PipelineHistoryQuery,
   isFinal,
   type ListPipelineActionsFilter,
   type ListPipelineNodeLogsFilter,
@@ -43,12 +44,10 @@ import {
   type PipelineHistoryFilter,
   type PipelineActionRecord,
   type PipelineCleanupRecord,
-  type PipelineDefinition,
   type PipelineFlowActionName,
   type PipelineGlobalContextView,
   type PipelineHistoryEntrySummary,
   type PipelineHumanReply,
-  type PipelineNodeConfig,
   type PipelineNodeLogRecord,
   type PipelineNodeRunRecord,
   type PipelineNodeRuntimeConfig,
@@ -59,7 +58,7 @@ import {
   type PipelineSummaryWithVersions,
   type StartPipelineRunParams,
   type StartPipelineRunResult,
-} from "./types.ts";
+} from "../domain/pipeline.ts";
 
 /** The session operations the engine needs from the project runtime. */
 export interface PipelineSessionPort {

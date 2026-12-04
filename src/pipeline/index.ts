@@ -5,14 +5,11 @@ export {
   DEFAULT_REPLY_FIELDS,
   buildFieldsFromMap,
   field,
-  pipelineInputFieldSchema,
-  pipelineInputFieldsSchema,
   resolveInputFields,
   validateFieldValues,
   type FieldBuilder,
   type FieldBuilderMap,
   type InferFieldValues,
-  type PipelineInputField,
 } from "./input-fields.ts";
 export {
   defineCleanup,
@@ -61,3 +58,8 @@ export {
 export { runTsNode, type TsNodeExecution, type TsNodeOutcome } from "./ts-node.ts";
 export { PipelineSettler, type PipelineSettlerDeps } from "./settle.ts";
 export { PipelineEngine, type PipelineEngineDeps, type PipelineSessionPort } from "./engine.ts";
+export {
+  pipelineInputFieldSchema,
+  pipelineInputFieldsSchema,
+  type PipelineInputField,
+} from "../domain/pipeline.ts";

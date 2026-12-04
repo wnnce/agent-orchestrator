@@ -1,6 +1,6 @@
 import type { Logger } from "../observability/logger.ts";
 import type { PipelineStore } from "../persistence/types.ts";
-import type { PipelineNodeRunRecord } from "./types.ts";
+import type { PipelineNodeRunRecord } from "../domain/pipeline.ts";
 
 /** `skipped`: the node run was no longer queued, e.g. its run was cancelled meanwhile. */
 export type PipelineClaimResult = "started" | "no_capacity" | "skipped";

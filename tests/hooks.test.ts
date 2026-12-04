@@ -12,7 +12,7 @@ import { loadProjectHooks, type LoadedHook } from "../src/hooks/loader.ts";
 import { defineHook, type HookContext, type HookSpec } from "../src/hooks/sdk.ts";
 import { Logger } from "../src/observability/logger.ts";
 import { setupTracing } from "../src/observability/tracing-setup.ts";
-import type { StartPipelineRunParams } from "../src/pipeline/types.ts";
+import type { StartPipelineRunParams } from "../src/domain/pipeline.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";

@@ -12,9 +12,10 @@ import type { Logger } from "../observability/logger.ts";
 import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
 import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
 import { SkillManager, type ProjectSkill } from "./skills.ts";
-import { GLOBAL_PROJECT_ID, createGlobalProjectConfig } from "./global.ts";
+import { createGlobalProjectConfig } from "./global.ts";
 import { SessionManager } from "../session/index.ts";
 import { MemoryEventBus, type EventBus } from "../events/index.ts";
+import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 
 export class ProjectManager {
   private readonly runtimes = new Map<string, ProjectRuntime>();

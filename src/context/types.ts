@@ -12,7 +12,7 @@ import type {
   PipelineSummaryWithVersions,
   StartPipelineRunParams,
   StartPipelineRunResult,
-} from "../pipeline/types.ts";
+} from "../domain/pipeline.ts";
 
 /**
  * What code acting for a project can do. Tasks, pipeline code nodes, agent tools and hooks all

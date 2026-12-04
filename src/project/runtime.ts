@@ -41,7 +41,7 @@ import {
 } from "../tools/index.ts";
 import type { WorkspaceManager } from "../workspace/workspace.ts";
 import { AgentTools } from "./agent-tools.ts";
-import { GLOBAL_PROJECT_ID } from "./global.ts";
+import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 import { ProjectReload } from "./reload.ts";
 import { SkillManager, type ProjectSkill } from "./skills.ts";
 

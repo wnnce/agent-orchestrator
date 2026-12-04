@@ -1,3 +1,6 @@
+/** How a turn ended. */
+export type TurnOutcome = "completed" | "failed" | "interrupted";
+
 /** The stage of a turn an extension contributes a context block in. */
 export type ContextStage = "instructions" | "beforeTurn";
 

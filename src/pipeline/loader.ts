@@ -19,8 +19,8 @@ import type {
   PipelineDefinition,
   PipelineInputSchema,
   PipelineNodeConfig,
-  PipelineNodeSnapshot,
 } from "./types.ts";
+import type { PipelineNodeSnapshot } from "../domain/pipeline.ts";
 
 const IDENTIFIER_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/;
 

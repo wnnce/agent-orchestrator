@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PIPELINE_RUN_STATUSES, type PipelineRunRecord } from "../../pipeline/types.ts";
+import { PIPELINE_RUN_STATUSES, type PipelineRunRecord } from "../../domain/pipeline.ts";
 import { defineTool, type ToolSite } from "../types.ts";
 
 const nonEmptyText = z.string().trim().min(1);

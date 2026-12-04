@@ -29,7 +29,7 @@ import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
 import { toJsonSchema, type SessionTools, type ToolCallResult } from "../src/tools/index.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
-import type { TurnInput } from "../src/domain/turn-input.ts";
+import type { TurnInput } from "../src/domain/turn.ts";
 
 const tempDirs: string[] = [];
 const SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");

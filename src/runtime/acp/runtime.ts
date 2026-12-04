@@ -11,7 +11,7 @@ import {
 } from "@agentclientprotocol/sdk";
 import type { ApprovalRequestedPayload } from "../../domain/events.ts";
 import type { ProjectConfig } from "../../domain/types.ts";
-import type { TurnInput } from "../../domain/turn-input.ts";
+import type { TurnInput } from "../../domain/turn.ts";
 import { Logger } from "../../observability/logger.ts";
 import {
   RuntimeSessionNotFoundError,

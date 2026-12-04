@@ -5,18 +5,19 @@ import {
   buildProjectPromptScope,
   renderPromptTemplate,
 } from "../prompt/template.ts";
+import type { PipelineNodeConfig } from "./types.ts";
 import type {
-  PipelineActionContextPayload,
   PipelineActionName,
   PipelineActionRecord,
   PipelineGlobalContextView,
   PipelineHistoryEntrySummary,
+  PipelineHistoryQuery,
   PipelineHumanReply,
-  PipelineNodeConfig,
   PipelineNodeRunRecord,
   PipelineNodeSnapshot,
   PipelineRunRecord,
-} from "./types.ts";
+  PipelineActionContextPayload,
+} from "../domain/pipeline.ts";
 
 /** What agents and TS handlers can read about their run. Reads only; never changes state. */
 
@@ -50,13 +51,6 @@ export function nodePromptScopes(
       metadata,
     },
   };
-}
-
-export interface PipelineHistoryQuery {
-  readonly recordId?: string | undefined;
-  readonly sequence?: number | undefined;
-  readonly nodeId?: string | undefined;
-  readonly attempt?: number | undefined;
 }
 
 export async function buildGlobalContext(

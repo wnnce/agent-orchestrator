@@ -1,4 +1,4 @@
-import type { ContextBlock, ContextStage } from "../domain/turn-input.ts";
+import type { ContextBlock, ContextStage } from "../domain/turn.ts";
 
 /** How each kind of block introduces itself, so the agent knows who wrote it and what it is. */
 const BLOCK_FORMATS: Readonly<Record<ContextStage, { tag: string; preamble: string }>> = {

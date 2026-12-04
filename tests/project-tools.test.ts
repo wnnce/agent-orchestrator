@@ -8,7 +8,7 @@ import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/observability/logger.ts";
 import { MemoryStore } from "../src/persistence/store.ts";
-import { GLOBAL_PROJECT_ID } from "../src/project/global.ts";
+import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import {

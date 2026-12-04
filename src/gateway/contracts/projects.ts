@@ -1,4 +1,4 @@
-import { PIPELINE_RUN_STATUSES } from "../../pipeline/types.ts";
+import { PIPELINE_RUN_STATUSES } from "../../domain/pipeline.ts";
 import { createRoute, z } from "@hono/zod-openapi";
 import { REASONING_EFFORTS } from "../../domain/types.ts";
 import { DOMAIN_EVENT_TYPES } from "../../events/types.ts";

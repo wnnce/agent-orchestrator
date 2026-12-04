@@ -14,12 +14,11 @@ import {
   node,
   z,
   type PipelineBlueprint,
-  type PipelineCleanupRecord,
-  type PipelineRunRecord,
 } from "../src/pipeline/index.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";
+import { type PipelineCleanupRecord, type PipelineRunRecord } from "../src/domain/pipeline.ts";
 
 const tempDirs: string[] = [];
 const logger = new Logger({ sink: () => {} });

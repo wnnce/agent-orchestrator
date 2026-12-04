@@ -32,7 +32,7 @@ import type { ToolCallResult } from "../src/tools/types.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 import type { DomainEvent } from "../src/events/index.ts";
-import type { TurnInput } from "../src/domain/turn-input.ts";
+import type { TurnInput } from "../src/domain/turn.ts";
 
 const tempDirs: string[] = [];
 const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");

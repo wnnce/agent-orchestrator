@@ -1,7 +1,6 @@
+import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 import path from "node:path";
 import type { ProjectConfig } from "../domain/types.ts";
-
-export const GLOBAL_PROJECT_ID = "_global_";
 
 export const DEFAULT_GLOBAL_PROMPT = `# Global Overview Assistant & Analysis Persona
 

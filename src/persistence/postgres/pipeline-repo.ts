@@ -34,7 +34,7 @@ import type {
   PipelineTransitionResult,
   PipelineTransitionWrite,
   PipelineVersionRunCounts,
-} from "../../pipeline/types.ts";
+} from "../../domain/pipeline.ts";
 import type { DrizzleDatabase, DrizzleExecutor } from "../db.ts";
 import {
   pipelineActionRecords,

@@ -7,7 +7,7 @@ import type {
   SDKResultMessage,
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { TurnInput } from "../../domain/turn-input.ts";
+import type { TurnInput } from "../../domain/turn.ts";
 import type { Logger } from "../../observability/logger.ts";
 import type { ApprovalDecision, RuntimeContext, RuntimeEvent } from "../runtime.ts";
 import { RuntimeSessionNotFoundError } from "../runtime.ts";

@@ -1,6 +1,6 @@
 import { Logger } from "../../observability/logger.ts";
 import type { ProjectConfig } from "../../domain/types.ts";
-import type { TurnInput } from "../../domain/turn-input.ts";
+import type { TurnInput } from "../../domain/turn.ts";
 import type {
   AgentRuntime,
   ApprovalDecision,

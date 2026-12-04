@@ -16,4 +16,4 @@ export {
 } from "./loader.ts";
 export { ProjectExtensions, type ActiveExtension } from "./registry.ts";
 export { builtinExtensions } from "./builtin/index.ts";
-export type { ContextBlock } from "../domain/turn-input.ts";
+export type { ContextBlock } from "../domain/turn.ts";

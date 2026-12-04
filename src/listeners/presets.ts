@@ -1,5 +1,5 @@
 import type { PipelineRunView } from "../events/index.ts";
-import type { PipelineRunStatus } from "../pipeline/types.ts";
+import type { PipelineRunStatus } from "../domain/pipeline.ts";
 import { defineListener, type DefinedListener } from "./sdk.ts";
 
 export interface PipelineStatusAlertsOptions {

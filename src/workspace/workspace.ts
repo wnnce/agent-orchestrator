@@ -2,8 +2,9 @@ import path from "node:path";
 import { mkdir, rm, chmod } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import type { ProjectConfig, RepositoryConfig, RepoAuthConfig } from "../domain/types.ts";
-import { GLOBAL_PROJECT_ID, DEFAULT_GLOBAL_PROMPT } from "../project/global.ts";
+import { DEFAULT_GLOBAL_PROMPT } from "../project/global.ts";
 import { Logger } from "../observability/logger.ts";
+import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 
 function safe(value: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/.test(value))

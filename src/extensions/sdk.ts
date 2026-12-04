@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { ProjectContext } from "../context/types.ts";
 import type { ExtensionOrigin, SessionOwner } from "../domain/origin.ts";
-import type { ContextBlock } from "../domain/turn-input.ts";
-import type { TurnOutcome } from "../session/turn-trace.ts";
+import type { ContextBlock, TurnOutcome } from "../domain/turn.ts";
 import type { ToolDefinition } from "../tools/types.ts";
 
 /** The session an extension is called for. */

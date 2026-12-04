@@ -16,7 +16,7 @@ import {
   type Context,
 } from "../observability/tracing.ts";
 import type { Store } from "../persistence/store.ts";
-import type { ContextBlock, TurnInput } from "../domain/turn-input.ts";
+import type { ContextBlock, TurnInput } from "../domain/turn.ts";
 import type {
   AgentRuntime,
   ApprovalDecision,
@@ -29,8 +29,9 @@ import type { SessionEntity } from "./entity.ts";
 import type { SessionEvents } from "./events.ts";
 import type { ExtensionTurn, SessionExtensions } from "./extensions.ts";
 import type { SessionManager } from "./manager.ts";
-import { TurnTrace, type TurnOutcome } from "./turn-trace.ts";
+import { TurnTrace } from "./turn-trace.ts";
 import type { SessionWorkspaces } from "./workspaces.ts";
+import { type TurnOutcome } from "../domain/turn.ts";
 
 /** A turn that has finished, as reported to `onTurnFinished`. */
 export interface TurnFinished {

@@ -1,12 +1,11 @@
 import type { ContextOptions, ScopedContext } from "../context/project-context.ts";
 import type { ExtensionOrigin, Origin } from "../domain/origin.ts";
-import type { ContextBlock, ContextStage, TurnInput } from "../domain/turn-input.ts";
+import type { ContextBlock, ContextStage, TurnInput, TurnOutcome } from "../domain/turn.ts";
 import type { EventRecord, SessionRoute, TurnRecord } from "../domain/types.ts";
 import type { ActiveExtension } from "../extensions/registry.ts";
 import type { AfterTurnContext, BeforeTurnContext, ExtensionContext } from "../extensions/sdk.ts";
 import type { Logger } from "../observability/logger.ts";
 import type { SessionEvents } from "./events.ts";
-import type { TurnOutcome } from "./turn-trace.ts";
 
 /** The events after which the agent no longer has the context it was given before. */
 export const CONTEXT_EPOCH_BOUNDARIES = [

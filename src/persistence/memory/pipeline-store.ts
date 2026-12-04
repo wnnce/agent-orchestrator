@@ -17,8 +17,8 @@ import type {
   PipelineTransitionResult,
   PipelineTransitionWrite,
   PipelineVersionRunCounts,
-} from "../../pipeline/types.ts";
-import { isFinal, isFlowOpen } from "../../pipeline/types.ts";
+} from "../../domain/pipeline.ts";
+import { isFinal, isFlowOpen } from "../../domain/pipeline.ts";
 import { clampLimit, type PipelineStore } from "../types.ts";
 
 /**

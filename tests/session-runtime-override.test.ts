@@ -19,7 +19,7 @@ import {
   type RuntimeSession,
   type RuntimeTurn,
 } from "../src/runtime/runtime.ts";
-import type { TurnInput } from "../src/domain/turn-input.ts";
+import type { TurnInput } from "../src/domain/turn.ts";
 
 class CapturingRuntime implements AgentRuntime {
   readonly name: string;

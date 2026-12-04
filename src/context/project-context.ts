@@ -13,7 +13,7 @@ import type {
   PipelineSummaryWithVersions,
   StartPipelineRunParams,
   StartPipelineRunResult,
-} from "../pipeline/types.ts";
+} from "../domain/pipeline.ts";
 import {
   buildNowPromptScope,
   buildProjectPromptScope,

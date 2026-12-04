@@ -5,16 +5,14 @@ import { withSpan } from "../observability/tracing.ts";
 import type { PipelineStore } from "../persistence/types.ts";
 import { PipelineConflictError, PipelineNotFoundError } from "./errors.ts";
 import { validateCleanupData } from "./sdk.ts";
+import { type CleanupContext, type PipelineCleanupSpec, type PipelineDefinition } from "./types.ts";
 import {
   isFinal,
-  type CleanupContext,
   type PipelineCleanupLogEntry,
   type PipelineCleanupRecord,
-  type PipelineCleanupSpec,
-  type PipelineDefinition,
   type PipelineRunOutcome,
   type PipelineRunRecord,
-} from "./types.ts";
+} from "../domain/pipeline.ts";
 
 /** Logs kept of one cleanup attempt. */
 const MAX_CLEANUP_LOGS = 200;

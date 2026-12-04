@@ -44,7 +44,7 @@ import type {
   PipelineRunStatus,
   PipelineStepState,
   PipelineWorkspaceStatus,
-} from "../pipeline/types.ts";
+} from "../domain/pipeline.ts";
 
 export const sessions = pgTable(
   "sessions",

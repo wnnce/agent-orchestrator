@@ -8,11 +8,7 @@ import {
   type RoutingContext,
 } from "../src/router/chain.ts";
 import { ProjectRouter } from "../src/router/project-router.ts";
-import {
-  GLOBAL_PROJECT_ID,
-  DEFAULT_GLOBAL_PROMPT,
-  createGlobalProjectConfig,
-} from "../src/project/global.ts";
+import { DEFAULT_GLOBAL_PROMPT, createGlobalProjectConfig } from "../src/project/global.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { SessionService } from "../src/app/sessions.ts";
 import { SessionTitleGenerator } from "../src/app/titles.ts";
@@ -20,6 +16,7 @@ import { MemoryStore } from "../src/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { Logger } from "../src/observability/logger.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
+import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
 import { mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";

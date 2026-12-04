@@ -4,7 +4,7 @@ import type {
   PipelineActionName,
   PipelineRunOutcome,
   PipelineRunStatus,
-} from "../pipeline/types.ts";
+} from "../domain/pipeline.ts";
 
 /**
  * Domain events: the discrete state changes of sessions, turns, pipeline runs and task

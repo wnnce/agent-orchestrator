@@ -3,7 +3,7 @@ import type { EventRecord } from "../../domain/types.ts";
 import type { Logger } from "../../observability/logger.ts";
 import { FeishuClient } from "./client.ts";
 import { buildFeishuCard, type CardHeaderTemplate } from "./card.ts";
-import { GLOBAL_PROJECT_ID } from "../../project/global.ts";
+import { GLOBAL_PROJECT_ID } from "../../domain/ids.ts";
 
 export interface FeishuStreamerConfig {
   throttleMs?: number;

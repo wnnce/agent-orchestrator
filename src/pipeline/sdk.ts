@@ -1,20 +1,15 @@
 import { z } from "zod";
 import { PipelineValidationError } from "./errors.ts";
-import {
-  buildFieldsFromMap,
-  resolveInputFields,
-  type FieldBuilderMap,
-  type PipelineInputField,
-} from "./input-fields.ts";
+import { buildFieldsFromMap, resolveInputFields, type FieldBuilderMap } from "./input-fields.ts";
 import type {
   CleanupContext,
   InferNodeData,
   PipelineCleanupSpec,
   PipelineInputSchema,
-  PipelineNodeGate,
-  PipelineNodeRuntimeConfig,
   PipelineTsHandler,
 } from "./types.ts";
+import { type PipelineInputField } from "../domain/pipeline.ts";
+import type { PipelineNodeGate, PipelineNodeRuntimeConfig } from "../domain/pipeline.ts";
 
 // =====================================================================
 // Typed Pipeline Authoring SDK (`definePipeline`, `defineHandler`, `defineCleanup`, `node.*`)

@@ -1,4 +1,4 @@
-import type { ContextBlock } from "./turn-input.ts";
+import type { ContextBlock } from "./turn.ts";
 import type { BaseLogRecord, TurnUsage } from "./types.ts";
 
 /**

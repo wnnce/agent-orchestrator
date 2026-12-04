@@ -1,4 +1,4 @@
-import type { ContextBlock, ContextStage, TurnInput } from "../../src/domain/turn-input.ts";
+import type { ContextBlock, ContextStage, TurnInput } from "../../src/domain/turn.ts";
 
 /** A turn input with no context blocks. */
 export function textInput(text: string): TurnInput {

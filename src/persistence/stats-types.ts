@@ -3,7 +3,7 @@ import type {
   PipelineNodeExecutorType,
   PipelineNodeRunStatus,
   PipelineRunStatus,
-} from "../pipeline/types.ts";
+} from "../domain/pipeline.ts";
 
 export type ProjectMetricsRange = "7d" | "14d" | "30d";
 

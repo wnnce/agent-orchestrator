@@ -36,7 +36,7 @@ import type {
   PipelineTransitionResult,
   PipelineTransitionWrite,
   PipelineVersionRunCounts,
-} from "../pipeline/types.ts";
+} from "../domain/pipeline.ts";
 import type {
   ProjectMetricsData,
   ProjectMetricsQueryOptions,

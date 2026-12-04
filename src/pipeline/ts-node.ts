@@ -8,25 +8,27 @@ import {
   resolveInputFields,
   validateFieldValues,
   type FieldBuilderMap,
-  type PipelineInputField,
 } from "./input-fields.ts";
 import { PipelineNodeLogBuffer } from "./log-buffer.ts";
 import { validateCleanupData } from "./sdk.ts";
 import type {
   NodeContext,
-  PipelineAskAnswer,
   PipelineCleanupSpec,
   PipelineNodeConfig,
+  PipelineTsResult,
+} from "./types.ts";
+import { type PipelineInputField } from "../domain/pipeline.ts";
+import type {
+  PipelineAskAnswer,
   PipelineNodeRunRecord,
   PipelineNodeSnapshot,
   PipelineReworkInfo,
   PipelineRunRecord,
   PipelineStepCacheEntry,
   PipelineStepState,
-  PipelineTsResult,
   PipelineWaitStateEntry,
   PipelineWaitUntilOptions,
-} from "./types.ts";
+} from "../domain/pipeline.ts";
 
 /** How one execution of a TS node ended. */
 export type TsNodeOutcome =

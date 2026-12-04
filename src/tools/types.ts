@@ -3,14 +3,14 @@ import type { ProjectContext, TaskState } from "../context/types.ts";
 import type { PipelineOrigin, SessionOrigin, SessionOwner, TaskOrigin } from "../domain/origin.ts";
 import type { ScheduledJobRecord } from "../domain/types.ts";
 import type {
+  PipelineHistoryQuery,
   PipelineActionContextPayload,
   PipelineActionRecord,
   PipelineFlowActionName,
   PipelineGlobalContextView,
   PipelineHistoryEntrySummary,
   PipelineHistoryFilter,
-} from "../pipeline/types.ts";
-import type { PipelineHistoryQuery } from "../pipeline/context.ts";
+} from "../domain/pipeline.ts";
 
 export type ToolSource = "builtin" | "project" | "extension";
 

@@ -12,7 +12,7 @@ import {
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { Model } from "@earendil-works/pi-ai/compat";
-import type { TurnInput } from "../../domain/turn-input.ts";
+import type { TurnInput } from "../../domain/turn.ts";
 import type { ProjectConfig, TurnUsage } from "../../domain/types.ts";
 import { Logger } from "../../observability/logger.ts";
 import type {

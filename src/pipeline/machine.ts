@@ -1,11 +1,8 @@
 import { PipelineConflictError, PipelineValidationError } from "./errors.ts";
+import { DEFAULT_REPLY_FIELDS, resolveInputFields, validateFieldValues } from "./input-fields.ts";
+import { type PipelineTsResult } from "./types.ts";
 import {
-  DEFAULT_REPLY_FIELDS,
-  resolveInputFields,
-  validateFieldValues,
   type PipelineInputField,
-} from "./input-fields.ts";
-import {
   isFlowOpen,
   type NewPipelineActionRecord,
   type NewPipelineNodeRun,
@@ -26,8 +23,7 @@ import {
   type PipelineRunStatePatch,
   type PipelineRunStatus,
   type PipelineStepState,
-  type PipelineTsResult,
-} from "./types.ts";
+} from "../domain/pipeline.ts";
 
 /**
  * The pipeline state machine: given a run, its active node run and the revision the run is bound

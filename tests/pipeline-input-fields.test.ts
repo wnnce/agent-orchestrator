@@ -6,8 +6,8 @@ import {
   field,
   resolveInputFields,
   validateFieldValues,
-  type PipelineInputField,
 } from "../src/pipeline/input-fields.ts";
+import { type PipelineInputField } from "../src/domain/pipeline.ts";
 
 describe("pipeline input fields schema and validation", () => {
   it("falls back to DEFAULT_REPLY_FIELDS when fields are omitted or empty", () => {

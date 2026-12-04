@@ -1,10 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { pipelineInputFieldSchema } from "../../pipeline/input-fields.ts";
 import {
+  pipelineInputFieldSchema,
   PIPELINE_ACTION_NAMES,
   PIPELINE_OUTCOME_KINDS,
   PIPELINE_RUN_STATUSES,
-} from "../../pipeline/types.ts";
+} from "../../domain/pipeline.ts";
 import {
   badRequestResponse,
   conflictResponse,

@@ -9,7 +9,7 @@ import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime, type RuntimeContext, type RuntimeTurn } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
-import type { TurnInput } from "../src/domain/turn-input.ts";
+import type { TurnInput } from "../src/domain/turn.ts";
 
 class StreamingFakeRuntime extends FakeRuntime {
   override async startTurn(

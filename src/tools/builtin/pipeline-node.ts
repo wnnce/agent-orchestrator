@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { pipelineInputFieldsSchema } from "../../pipeline/input-fields.ts";
-import { PIPELINE_ACTION_NAMES, type PipelineInputSchema } from "../../pipeline/types.ts";
+import { pipelineInputFieldsSchema, PIPELINE_ACTION_NAMES } from "../../domain/pipeline.ts";
+import { type PipelineInputSchema } from "../../pipeline/types.ts";
 import { defineTool, type PipelineOwner, type ToolContext, type ToolSite } from "../types.ts";
 
 const nonEmptyText = z.string().trim().min(1);

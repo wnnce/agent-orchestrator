@@ -1,5 +1,5 @@
 import type { ProjectConfig } from "../domain/types.ts";
-import type { TurnInput } from "../domain/turn-input.ts";
+import type { TurnInput } from "../domain/turn.ts";
 import type { SessionTools } from "../tools/types.ts";
 import type { CanonicalEventType, CanonicalEventPayloadMap } from "../domain/events.ts";
 
