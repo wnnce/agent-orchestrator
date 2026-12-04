@@ -42,6 +42,7 @@
 | [Session 与 Agent Runtime](architecture/session-and-runtime.md) | `src/core/session/`, `src/agents/` | 会话生命周期、单会话队列、扩展与结构化回合输入、实时流回放、运行时适配与延迟唤醒 |
 | [Project、Context、模块加载与工具系统](architecture/project-and-context.md) | `src/application/project/`, `src/core/context/`, `src/core/modules/`, `src/core/tools/`, `src/core/extensions/` | `ProjectRuntime`、`Origin` 与 `ProjectContext`、快照热重载与工具审计 |
 | [Tasks、Hooks、EventBus 与 Listeners](architecture/tasks-hooks-listeners.md) | `src/features/tasks/`, `src/features/hooks/`, `src/core/events/`, `src/features/listeners/` | 定时任务调度、HTTP Hook、领域事件总线与监听器隔离 |
+| [项目记忆](architecture/project-memory.md) | `src/core/memory/`, `src/core/extensions/builtin/memory.ts` | 两级目录与 BM25 检索、数据库为准的快照与写入队列、召回与事件指标 |
 | [Workspace 与持久化层](architecture/workspace-and-persistence.md) | `src/platform/workspace/`, `src/platform/persistence/` | Git worktree 隔离、`_global_` 只读空间、双 Store 与 Drizzle 迁移 |
 | [Gateway、应用服务、聊天通道与通知](architecture/gateway-and-channels.md) | `src/interfaces/gateway/`, `src/application/services/`, `src/application/router/`, `src/interfaces/channels/`, `src/platform/notifications/` | HTTP/OpenAPI、入站编排、项目路由、飞书/企微长连接与 Outbox 通知 |
 
@@ -65,13 +66,14 @@
 | [Tasks 与 Hooks SDK 参考](references/tasks-and-hooks-sdk.md) | Markdown / TS 定时任务与 HTTP Hook 接口契约 |
 | [Listeners](references/listeners.md) | EventBus 事件、`defineListener` 与内置通知预设 |
 | [Extensions](references/extensions.md) | `defineExtension`、三个回合阶段、上下文纪元、`turn.context` 与 `project.yaml` 配置 |
-| [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines / extensions）热重载 API 与加载规则 |
+| [项目记忆](references/project-memory.md) | `ctx.memory`、`memory_*` 工具、内置扩展 `memory` 配置、记忆 REST API 与召回指标 |
+| [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines / extensions / memory）热重载 API 与加载规则 |
 | [运行时与项目配置](references/runtime-setup.md) | Codex / Claude Code / Pi / ACP 原生配置与项目级覆写边界 |
 | [Web Studio 前端约定](references/web-ui.md) | `web/` 的目录分工、数据层、样式 token、组件清单与强制规则 |
 
 ## 设计与决策（`designs/`）
 
-- 设计提案索引（`01`–`22`）：[designs/README.md](designs/README.md)
+- 设计提案索引（`01`–`25`）：[designs/README.md](designs/README.md)
 - 架构决策记录（ADR）索引：[designs/adrs/README.md](designs/adrs/README.md)
 
 ## 模板（`templates/`）

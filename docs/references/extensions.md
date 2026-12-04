@@ -12,7 +12,7 @@
 ## 1. 放在哪里
 
 ```text
-src/core/extensions/builtin/      # 内置扩展：所有项目默认运行
+src/core/extensions/builtin/      # 内置扩展：所有项目默认运行（目前是 memory，见项目记忆参考）
 projects/
   .extensions/*.ts           # 共享扩展：所有项目都运行
   <projectId>/
