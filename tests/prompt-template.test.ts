@@ -227,7 +227,7 @@ Repo={{project.id}} Branch={{project.repo.baseBranch}} Author={{vars.githubAutho
       await writeFile(
         path.join(tasksDir, "feeder.ts"),
         `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/features/tasks/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default defineTask({
   id: "feeder",
   name: "Feeder Task",

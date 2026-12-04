@@ -1174,7 +1174,7 @@ export default definePipeline({
 });
 `;
     const tsTaskCode = `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/features/tasks/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default defineTask({
   id: "scan",
   name: "Scan & Trigger",

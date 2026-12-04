@@ -243,7 +243,7 @@ describe("TS task execution logs end-to-end persistence and API", () => {
     await writeFile(
       path.join(projectDir, "tasks", "loggy.ts"),
       `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/features/tasks/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default [
   defineTask({
     id: "bulk-log",
