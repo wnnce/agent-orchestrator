@@ -3,22 +3,22 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/project/`, `src/context/`, `src/domain/origin.ts`, `src/modules/`, `src/tools/`, `src/prompt/`, `src/mcp/`, `src/artifacts/` |
-| **最后更新** | `2026-12-04`（`Base Commit: 94fbd69`） |
+| **对应源码** | `src/application/project/`, `src/core/context/`, `src/domain/origin.ts`, `src/core/modules/`, `src/core/tools/`, `src/core/prompt/`, `src/platform/mcp/`, `src/platform/artifacts/` |
+| **最后更新** | `2026-12-04`（`Base Commit: aec9805`） |
 | **相关文档** | [ProjectContext 与工具参考](../references/project-context-and-tools.md) · [Project Reload 参考](../references/project-reload.md) · [ADR-0003](../designs/adrs/ADR-0003-explicit-origin-and-project-context.md) |
 
-这一组模块构成了整个编排器的“项目容器与插件底座”：`ProjectManager` 管理所有托管项目的启停与跨项目定位，`ProjectRuntime` 负责组装单个项目的全部部件并提供统一的 `ProjectContext`，`src/modules/` 支撑项目代码的容错加载与热重载，`src/tools/` 则负责把内置工具和项目自定义工具统一暴露给 Agent 并记录审计。
+这一组模块构成了整个编排器的“项目容器与插件底座”：`ProjectManager` 管理所有托管项目的启停与跨项目定位，`ProjectRuntime` 负责组装单个项目的全部部件并提供统一的 `ProjectContext`，`src/core/modules/` 支撑项目代码的容错加载与热重载，`src/core/tools/` 则负责把内置工具和项目自定义工具统一暴露给 Agent 并记录审计。
 
 ## 1. 职责与边界
 
 - **负责**：
   - `ProjectManager`：维护全部 `ProjectRuntime`、全局共享的 `SessionManager` / `SessionStream` / `EventBus`、全局通知配置合并，以及按 `sessionId` / `runId` / `nodeRunId` 反查所属项目。
   - `ProjectRuntime`：只做部件组装、生命周期编排（`start` / `stop`）和 `createContext()` 工厂，**不提供转发方法**，调用方直接访问其公开部件（`sessions`、`turns`、`scheduledJobs`、`tasks`、`pipelines`、`hooks`、`listeners`、`extensions`、`reloads`、`tools`、`agentTools`）。
-  - `src/context/`：基于显式 `Origin` 构造统一能力上下文 `ProjectContext`（通知、产物、MCP、拉起会话、流水线、自定义事件、模板渲染、日志、取消信号）。
-  - `src/modules/`：六类项目代码（tools、hooks、listeners、extensions、pipelines、tasks）共用的文件扫描、隔离打包导入和容错加载。
-  - `src/extensions/`：扩展 SDK（`defineExtension`）、加载与 `ProjectExtensions` 注册表；按内置 → 共享 → 项目的顺序加载，按 `project.yaml` 的 `extensions` 配置启停和校验选项，并整组替换扩展带来的工具。每轮的调用由 `src/session/extensions.ts` 负责，见 [Session 与 Agent Runtime](session-and-runtime.md)。
-  - `src/tools/`：工具注册表、按场景可见性过滤（`when`）、JSON Schema 生成、统一执行与审计脱敏。
-- **不负责**：具体任务/流水线/Hook/Listener 的业务调度细节（在各自目录）；HTTP 路由映射（在 `src/gateway/`）。
+  - `src/core/context/`：基于显式 `Origin` 构造统一能力上下文 `ProjectContext`（通知、产物、MCP、拉起会话、流水线、自定义事件、模板渲染、日志、取消信号）。
+  - `src/core/modules/`：六类项目代码（tools、hooks、listeners、extensions、pipelines、tasks）共用的文件扫描、隔离打包导入和容错加载。
+  - `src/core/extensions/`：扩展 SDK（`defineExtension`）、加载与 `ProjectExtensions` 注册表；按内置 → 共享 → 项目的顺序加载，按 `project.yaml` 的 `extensions` 配置启停和校验选项，并整组替换扩展带来的工具。每轮的调用由 `src/core/session/extensions.ts` 负责，见 [Session 与 Agent Runtime](session-and-runtime.md)。
+  - `src/core/tools/`：工具注册表、按场景可见性过滤（`when`）、JSON Schema 生成、统一执行与审计脱敏。
+- **不负责**：具体任务/流水线/Hook/Listener 的业务调度细节（在各自目录）；HTTP 路由映射（在 `src/interfaces/gateway/`）。
 - **依赖方向**：核心能力均为必选构造依赖，缺失时构造即失败，不静默降级。
 
 ## 2. 核心概念与状态
@@ -27,11 +27,11 @@
 | --- | --- | --- | --- |
 | `Origin` | 标识“当前操作是谁发起的”，共 7 种：`session`、`task`、`pipeline`、`pipeline_cleanup`、`hook`、`listener`、`extension`。`extension` 的归属（`originRef`）记在会话上 | 运行期传递 | `src/domain/origin.ts` |
 | `ProjectContext` | 所有项目代码共享的能力对象，按 `Origin` 自动绑定日志字段、OTel span 属性、审计归属和 `createdBy` 标签 | 单次执行作用域（`ScopedContext`） | `ProjectRuntime.createContext` |
-| `ProjectReload` | 控制单个项目 `tasks` / `hooks` / `listeners` / `pipelines` / `extensions` 的热重载排队与去重 | 进程内存 | `src/project/reload.ts` |
-| `ProjectExtensions` | 项目当前运行的扩展列表（含已校验的选项），每次加载整体替换 | 进程内存 | `src/extensions/registry.ts` |
-| `ToolRegistry` | 注册 18 个内置工具、项目自定义工具和扩展带来的工具（来源 `builtin` / `project` / `extension`），执行时做校验、span 埋点与审计落库 | 内存注册表 + `tool_executions` 表 | `src/tools/registry.ts` |
-| `ProjectMcpClientPool` | 单个 `ProjectContext` 内的懒连接 MCP 客户端池（支持 HTTP Streamable 与 Stdio），作用域结束时统一 `dispose()` | 挂在 `ScopedContext` 内 | `src/mcp/client.ts` |
-| `ArtifactStore` | 按 `<artifactDir>/<projectId>/<origin.kind>/<origin.id>/<art_id>.bin` 落盘并写元数据 | 本地磁盘 + `artifacts` 表 | `src/artifacts/store.ts` |
+| `ProjectReload` | 控制单个项目 `tasks` / `hooks` / `listeners` / `pipelines` / `extensions` 的热重载排队与去重 | 进程内存 | `src/application/project/reload.ts` |
+| `ProjectExtensions` | 项目当前运行的扩展列表（含已校验的选项），每次加载整体替换 | 进程内存 | `src/core/extensions/registry.ts` |
+| `ToolRegistry` | 注册 18 个内置工具、项目自定义工具和扩展带来的工具（来源 `builtin` / `project` / `extension`），执行时做校验、span 埋点与审计落库 | 内存注册表 + `tool_executions` 表 | `src/core/tools/registry.ts` |
+| `ProjectMcpClientPool` | 单个 `ProjectContext` 内的懒连接 MCP 客户端池（支持 HTTP Streamable 与 Stdio），作用域结束时统一 `dispose()` | 挂在 `ScopedContext` 内 | `src/platform/mcp/client.ts` |
+| `ArtifactStore` | 按 `<artifactDir>/<projectId>/<origin.kind>/<origin.id>/<art_id>.bin` 落盘并写元数据 | 本地磁盘 + `artifacts` 表 | `src/platform/artifacts/store.ts` |
 
 ## 3. 运行流程
 
@@ -63,9 +63,9 @@ flowchart TB
 - `TaskContext`、`NodeContext`、`CleanupContext`、`ToolContext`、`HookContext`、`ListenerContext` 全部通过**对象展开**（`{ ...scoped.context, ... }`）扩展，因此用户代码可以安全地解构 `const { notify, logger, mcp } = ctx`。
 - 执行结束时在 `finally` 中调用 `scoped.dispose()`，关闭该次执行期间懒建立的 MCP 连接。
 
-### 3.3 模块加载与热重载机制（`src/modules/` + `ProjectReload`）
+### 3.3 模块加载与热重载机制（`src/core/modules/` + `ProjectReload`）
 
-为了解决 Bun 动态 `import()` 的模块缓存导致修改文件后热重载不生效的问题，`src/modules/loader.ts` 采用**临时快照打包导入**：
+为了解决 Bun 动态 `import()` 的模块缓存导致修改文件后热重载不生效的问题，`src/core/modules/loader.ts` 采用**临时快照打包导入**：
 
 1. **文件筛选**：按文件名排序扫描 `.ts` 文件，自动跳过 `_*.ts`（共享辅助模块）、`*.d.ts`、`*.test.ts`、`*.spec.ts`；目录不存在视为 0 个模块。
 2. **隔离打包**：每次加载都在系统临时目录创建独立快照，使用 `Bun.build` 打包：
@@ -94,8 +94,8 @@ flowchart LR
 
 ### 3.5 Prompt 模板与 MCP 客户端
 
-- **Prompt 模板（`src/prompt/template.ts`）**：单遍 $O(n)$ 替换 `{{ path }}` 与 `{{ path | default }}`。采用**根命名空间白名单**策略——只替换 `scopes` 中存在的根（如 `project.*`、`vars.*`、`now.*`、`task.*`、`data.*`），未识别的 `{{ ... }}`（例如代码片段里的 Helm/Jinja 模板）原样保留。`project.*` 会自动剥离 `env`、`credentials` 和仓库认证字段，防止凭据泄漏到提示词。
-- **MCP 客户端池（`src/mcp/client.ts`）**：支持 `StreamableHTTPClientTransport`（`url`）和 `StdioClientTransport`（`command`），按 `disabledTools`（黑名单优先）和 `enabledTools`（白名单）过滤，失败连接自动从池中剔除以便重试，并自动将返回内容解包为 `{ data, text, content, structuredContent? }`。
+- **Prompt 模板（`src/core/prompt/template.ts`）**：单遍 $O(n)$ 替换 `{{ path }}` 与 `{{ path | default }}`。采用**根命名空间白名单**策略——只替换 `scopes` 中存在的根（如 `project.*`、`vars.*`、`now.*`、`task.*`、`data.*`），未识别的 `{{ ... }}`（例如代码片段里的 Helm/Jinja 模板）原样保留。`project.*` 会自动剥离 `env`、`credentials` 和仓库认证字段，防止凭据泄漏到提示词。
+- **MCP 客户端池（`src/platform/mcp/client.ts`）**：支持 `StreamableHTTPClientTransport`（`url`）和 `StdioClientTransport`（`command`），按 `disabledTools`（黑名单优先）和 `enabledTools`（白名单）过滤，失败连接自动从池中剔除以便重试，并自动将返回内容解包为 `{ data, text, content, structuredContent? }`。
 
 ## 4. 关键约束
 

@@ -3,8 +3,8 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/session/`, `src/runtime/` |
-| **最后更新** | `2026-12-04`（`Base Commit: 94fbd69`） |
+| **对应源码** | `src/core/session/`, `src/agents/` |
+| **最后更新** | `2026-12-04`（`Base Commit: aec9805`） |
 | **相关文档** | [运行时与项目配置](../references/runtime-setup.md) · [Extensions](../references/extensions.md) · [ADR-0002](../designs/adrs/ADR-0002-native-runtime-config-boundary.md) |
 
 Session 子系统负责把“一个长期存活的对话会话”拆解成持久化状态、进程内回合队列、运行时绑定和实时事件流；Runtime 层则把 Codex、Claude Code、Pi、ACP（`agy`）四种差异很大的底层编码 Agent 统一成同一套接口和规范事件，使上层的 Web Studio、聊天通道、任务和流水线无需关心具体运行时。
@@ -12,7 +12,7 @@ Session 子系统负责把“一个长期存活的对话会话”拆解成持久
 ## 1. 职责与边界
 
 - **负责**：会话生命周期（创建、重命名、外部会话绑定、空闲挂起与归档、关闭、启动对账）；单会话串行回合队列与控制（`submit`、`steer`、`interrupt`、`compact`、`approve`）；每轮调用项目扩展、组装结构化回合输入；运行时实例懒加载、会话恢复与事件归一化；实时流回放与游标管理；Token 用量统计；Agent 延迟唤醒任务（`ScheduledJobs`）。
-- **不负责**：用户权限守卫（如禁止手工往 `source === "task"` 会话发消息，由 `src/app/sessions.ts` 拦截）；工具定义、权限过滤与审计（在 `src/tools/` 和 `src/project/agent-tools.ts`，适配器只拿 `RuntimeContext.tools` 回调）；Git worktree 的底层命令细节（在 `src/workspace/`）。
+- **不负责**：用户权限守卫（如禁止手工往 `source === "task"` 会话发消息，由 `src/application/services/sessions.ts` 拦截）；工具定义、权限过滤与审计（在 `src/core/tools/` 和 `src/application/agent-tools/agent-tools.ts`，适配器只拿 `RuntimeContext.tools` 回调）；Git worktree 的底层命令细节（在 `src/platform/workspace/`）。
 - **依赖方向**：严格单向——`SessionLifecycle` → `SessionTurns` → `SessionExtensions` / `AgentRuntimes` → `SessionEvents` → `SessionStream / Store / EventBus`。少量反向调用（如运行时事件回推、回合结束通知流水线、空闲归档检查是否有待执行定时唤醒）全部通过构造函数显式注入回调，不引入内部事件总线。
 
 ## 2. 核心概念与状态

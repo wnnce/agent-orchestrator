@@ -4,9 +4,9 @@ import {
   type ScheduledJobRecord,
   type TurnRecord,
 } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ScheduledJobs } from "../src/session/scheduled-jobs.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ScheduledJobs } from "../src/core/session/scheduled-jobs.ts";
 
 const PROJECT_ID = "jobs";
 

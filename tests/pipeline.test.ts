@@ -3,12 +3,12 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import type { AppConfig } from "../src/config/config.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGateway } from "./helpers/gateway.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import {
   PipelineConflictError,
   PipelineEngine,
@@ -16,10 +16,10 @@ import {
   loadProjectPipelines,
   loadSinglePipelineFile,
   toNodesSnapshot,
-} from "../src/pipeline/index.ts";
-import { PipelineScheduler } from "../src/pipeline/scheduler.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+} from "../src/features/pipelines/index.ts";
+import { PipelineScheduler } from "../src/features/pipelines/scheduler.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import {
   FAKE_CAPABILITIES,
   type AgentRuntime,
@@ -27,15 +27,15 @@ import {
   type RuntimeContext,
   type RuntimeSession,
   type RuntimeTurn,
-} from "../src/runtime/runtime.ts";
-import type { ToolCallResult } from "../src/tools/types.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+} from "../src/agents/runtime.ts";
+import type { ToolCallResult } from "../src/agents/runtime.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
-import type { DomainEvent } from "../src/events/index.ts";
-import type { TurnInput } from "../src/domain/turn-input.ts";
+import type { DomainEvent } from "../src/core/events/index.ts";
+import type { TurnInput } from "../src/domain/turn.ts";
 
 const tempDirs: string[] = [];
-const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
+const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
@@ -1174,7 +1174,7 @@ export default definePipeline({
 });
 `;
     const tsTaskCode = `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default defineTask({
   id: "scan",
   name: "Scan & Trigger",

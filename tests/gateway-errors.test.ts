@@ -9,12 +9,12 @@ import {
   UnauthorizedError,
   ValidationError,
 } from "../src/domain/errors.ts";
-import { createOpenAPIApp } from "../src/gateway/openapi.ts";
+import { createOpenAPIApp } from "../src/interfaces/gateway/openapi.ts";
 import {
   PipelineConflictError,
   PipelineNotFoundError,
   PipelineValidationError,
-} from "../src/pipeline/errors.ts";
+} from "../src/features/pipelines/errors.ts";
 
 describe("Gateway global onError & AppError HTTP status mapping", () => {
   const cases = [

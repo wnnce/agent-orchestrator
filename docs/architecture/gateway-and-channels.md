@@ -3,20 +3,20 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/gateway/`, `src/app/`, `src/router/`, `src/channels/`, `src/notifications/` |
-| **最后更新** | `2026-12-02`（`Base Commit: 31dcfdd`） |
+| **对应源码** | `src/interfaces/gateway/`, `src/application/services/`, `src/application/router/`, `src/interfaces/channels/`, `src/platform/notifications/` |
+| **最后更新** | `2026-12-04`（`Base Commit: aec9805`） |
 | **相关文档** | [配置参考](../references/config-and-project-yaml.md) · [快速开始](../guides/getting-started.md) |
 
-这一层承接所有外部流量与对外输出：`Gateway` 提供 HTTP / OpenAPI / SSE API 并托管 Web Studio 静态产物，`src/app/` 沉淀多入口共用的用例编排，`ProjectRouter` 负责在未指定项目时为新会话选出归属项目，`src/channels/` 提供飞书和企业微信双向流式对话，而 `src/notifications/` 独立负责任务、流水线和监听器的单向消息通知。
+这一层承接所有外部流量与对外输出：`Gateway` 提供 HTTP / OpenAPI / SSE API 并托管 Web Studio 静态产物，`src/application/services/` 沉淀多入口共用的用例编排，`ProjectRouter` 负责在未指定项目时为新会话选出归属项目，`src/interfaces/channels/` 提供飞书和企业微信双向流式对话，而 `src/platform/notifications/` 独立负责任务、流水线和监听器的单向消息通知。
 
 ## 1. 职责与边界
 
 - **负责**：
-  - `src/gateway/`：HTTP 接入、OpenAPI 契约（`@hono/zod-openapi`）、Bearer 鉴权、请求日志、HTTP 链路追踪、错误码映射，以及直接从磁盘托管 `web/dist`。
-  - `src/app/`：`SessionService`（建会话路由、标题生成、任务会话只读守卫）与 `InboundService` + `MemoryInbox`（聊天入站去重、队列限流、控制命令 `/cancel` `/close`、回合投递）。
-  - `src/router/`：四级责任链为新会话匹配目标项目。
-  - `src/channels/`：飞书、企业微信长连接双向对话，含流式卡片 / Markdown 节流渲染。
-  - `src/notifications/`：面向 `ctx.notify` 的单向出站通知注册表与 Outbox 异步派发队列。
+  - `src/interfaces/gateway/`：HTTP 接入、OpenAPI 契约（`@hono/zod-openapi`）、Bearer 鉴权、请求日志、HTTP 链路追踪、错误码映射，以及直接从磁盘托管 `web/dist`。
+  - `src/application/services/`：`SessionService`（建会话路由、标题生成、任务会话只读守卫）与 `InboundService` + `MemoryInbox`（聊天入站去重、队列限流、控制命令 `/cancel` `/close`、回合投递）。
+  - `src/application/router/`：四级责任链为新会话匹配目标项目。
+  - `src/interfaces/channels/`：飞书、企业微信长连接双向对话，含流式卡片 / Markdown 节流渲染。
+  - `src/platform/notifications/`：面向 `ctx.notify` 的单向出站通知注册表与 Outbox 异步派发队列。
 - **不负责**：HTTP 路由里不写业务分支和组合逻辑（每条路由只调一个 service / runtime 部件 / store 方法并映射响应）；双向聊天通道与单向通知互不复用，避免把交互状态机混进简单推送里。
 - **依赖方向**：`Gateway` / `Channels` → `App Services` / `ProjectManager` → 各 `ProjectRuntime` 部件。
 
@@ -24,11 +24,11 @@
 
 | 概念 | 说明 | 存储位置 | 维护方 |
 | --- | --- | --- | --- |
-| `Gateway` | 基于 Hono + `Bun.serve({ idleTimeout: 0 })` 的 HTTP 服务，保持 SSE 长连接不断开 | 进程内 | `src/gateway/server.ts` |
-| `MemoryInbox` | 入站聊天缓冲队列（活跃上限 256、历史记录保留 4096），按会话串行、支持控制命令插队 | 进程内存 | `src/app/inbox.ts` |
+| `Gateway` | 基于 Hono + `Bun.serve({ idleTimeout: 0 })` 的 HTTP 服务，保持 SSE 长连接不断开 | 进程内 | `src/interfaces/gateway/server.ts` |
+| `MemoryInbox` | 入站聊天缓冲队列（活跃上限 256、历史记录保留 4096），按会话串行、支持控制命令插队 | 进程内存 | `src/application/services/inbox.ts` |
 | `inbound_messages` | 跨重启的入站 `messageId` 去重表，靠数据库唯一约束原子占位 | `inbound_messages` 表 | `InboundService` |
-| `RoutingPipeline` | 4 级项目路由链：粘性会话 → 关键词打分 → LLM 决策 → `_global_` 兜底 | 无状态 | `src/router/` |
-| `NotificationOutbox` | 每项目独立的单向通知异步队列（并发 5，即时派发，无重试） | 内存队列 + `notification_deliveries` 表 | `src/notifications/outbox.ts` |
+| `RoutingPipeline` | 4 级项目路由链：粘性会话 → 关键词打分 → LLM 决策 → `_global_` 兜底 | 无状态 | `src/application/router/` |
+| `NotificationOutbox` | 每项目独立的单向通知异步队列（并发 5，即时派发，无重试） | 内存队列 + `notification_deliveries` 表 | `src/platform/notifications/outbox.ts` |
 
 ## 3. 运行流程
 
@@ -89,8 +89,8 @@ sequenceDiagram
   end
 ```
 
-- **飞书（`src/channels/feishu/`）**：通过 `@larksuiteoapi/node-sdk` 的 `WSClient` 建立持久长连接接收 `im.message.receive_v1`（无需公网回调 URL），忽略机器人消息、剥离 `@_user_N` 提及、以 `root_id ?? parent_id` 作为线程 ID；出站由 `FeishuSessionStreamer` 按默认 600ms 节流刷新交互卡片。
-- **企业微信（`src/channels/wecom/`）**：通过 `@wecom/aibot-node-sdk` 建立 WebSocket 长连接，支持群聊（`chatid`）与单聊（`from.userid`），剥离前导 `@Bot`；出站由 `WeComSessionStreamer` 按默认 250ms 节流调用 `replyStream` 流式更新 Markdown。
+- **飞书（`src/interfaces/channels/feishu/`）**：通过 `@larksuiteoapi/node-sdk` 的 `WSClient` 建立持久长连接接收 `im.message.receive_v1`（无需公网回调 URL），忽略机器人消息、剥离 `@_user_N` 提及、以 `root_id ?? parent_id` 作为线程 ID；出站由 `FeishuSessionStreamer` 按默认 600ms 节流刷新交互卡片。
+- **企业微信（`src/interfaces/channels/wecom/`）**：通过 `@wecom/aibot-node-sdk` 建立 WebSocket 长连接，支持群聊（`chatid`）与单聊（`from.userid`），剥离前导 `@Bot`；出站由 `WeComSessionStreamer` 按默认 250ms 节流调用 `replyStream` 流式更新 Markdown。
 - **控制命令优先**：`/cancel [turnId]` 和 `/close` 不受入站队列上限拦截，且直接排在当前正在处理的单条消息之后（`/close` 还会取消该会话队列里尚未开始的积压消息）。
 
 #### Telegram 私聊
@@ -103,7 +103,7 @@ Telegram 通道只接收白名单内的人类用户发来的私聊文本。普�
 
 `/cancel` 请求中断当前回合，草稿上的停止按钮只中断与草稿匹配的回合。Telegram 发起的回合通过最终回复报告中断。若 `/cancel` 成功中断同一会话中从 Studio 等入口发起的回合，通道会发送一次中断提示。`/close` 或 Studio 关闭会话后，通道在该会话已收到的最终回复之后发送一次关闭提示。`/cancel` 和 `/close` 在找不到会话时会提示用户。上述消息通过出站队列发送，即使 Telegram 限流，同一会话仍可继续处理后续命令。
 
-### 3.4 单向出站通知（`src/notifications/`）
+### 3.4 单向出站通知（`src/platform/notifications/`）
 
 - **配置合并**：`config.yaml` 中的全局 `notifications` 与 `project.yaml` 中的项目级 `notifications` 按 `name`（不区分大小写）合并，项目级同名条目覆盖全局配置。
 - **支持的通道**：
@@ -116,7 +116,7 @@ Telegram 通道只接收白名单内的人类用户发来的私聊文本。普�
 
 ## 4. 关键约束
 
-1. **薄路由原则**：`src/gateway/routes/` 只负责参数验证、调用单个下游方法与响应映射，不放业务编排，保证所有业务规则都可以脱离 Hono 单独测试。
+1. **薄路由原则**：`src/interfaces/gateway/routes/` 只负责参数验证、调用单个下游方法与响应映射，不放业务编排，保证所有业务规则都可以脱离 Hono 单独测试。
 2. **双层入站去重且可失败重试**：`MemoryInbox` 做进程内去重，`Store.claimInboundMessage` 做跨重启去重；一旦投递回合前失败，立即释放去重占位，允许平台重推成功。
 3. **双向通道与单向通知解耦**：`channels/` 维护长连接、线程绑定和流式渲染；`notifications/` 只管一次性消息推送与审计记录。
 4. **错误统一通过 `AppError` 映射**：底层抛出 `src/domain/errors.ts` 子类，`Gateway` 统一转成标准 HTTP 状态码与 `{ error, message }`。

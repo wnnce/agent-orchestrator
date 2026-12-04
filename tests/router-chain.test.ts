@@ -6,20 +6,21 @@ import {
   JevDecisionHandler,
   GlobalWorkspaceFallbackHandler,
   type RoutingContext,
-} from "../src/router/chain.ts";
-import { ProjectRouter } from "../src/router/project-router.ts";
+} from "../src/application/router/chain.ts";
+import { ProjectRouter } from "../src/application/router/project-router.ts";
 import {
-  GLOBAL_PROJECT_ID,
   DEFAULT_GLOBAL_PROMPT,
   createGlobalProjectConfig,
-} from "../src/project/global.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
-import { SessionService } from "../src/app/sessions.ts";
-import { SessionTitleGenerator } from "../src/app/titles.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { Logger } from "../src/observability/logger.ts";
+  ensureGlobalPrompt,
+} from "../src/application/project/global.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
+import { SessionService } from "../src/application/services/sessions.ts";
+import { SessionTitleGenerator } from "../src/application/services/titles.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
+import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
 import { mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -405,7 +406,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
   describe("Global Workspace & Prompts", () => {
     const testDir = path.join(os.tmpdir(), `global-workspace-test-${Date.now()}`);
 
-    test("WorkspaceManager creates global workspace without git worktree and generates default AGENTS.md", async () => {
+    test("WorkspaceManager uses the projects directory as the global workspace, without git", async () => {
       const globalProjectsDir = path.join(testDir, "projects");
       const globalProject = createGlobalProjectConfig(globalProjectsDir);
       const workspaces = new WorkspaceManager(
@@ -415,17 +416,24 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
 
       const workspace = await workspaces.ensureSessionWorkspace(globalProject, "ses_global_test");
       expect(workspace).toBe(globalProjectsDir);
-
-      // Check AGENTS.md was created in global workspace
-      const agentsMdPath = path.join(globalProjectsDir, "AGENTS.md");
-      expect(existsSync(agentsMdPath)).toBe(true);
-      const content = await readFile(agentsMdPath, "utf-8");
-      expect(content).toContain("Global Overview Assistant");
-      expect(content).toContain("Strict Read-Only Constraint");
+      expect(existsSync(path.join(globalProjectsDir, ".git"))).toBe(false);
 
       // removeSession should not delete the projects directory
       await workspaces.removeSession(globalProject, "ses_global_test");
       expect(existsSync(globalProjectsDir)).toBe(true);
+    });
+
+    test("the global prompt is written when missing and an existing one is kept", async () => {
+      const globalProjectsDir = path.join(testDir, "projects-prompt");
+      await ensureGlobalPrompt(globalProjectsDir);
+      const agentsMdPath = path.join(globalProjectsDir, "AGENTS.md");
+      const content = await readFile(agentsMdPath, "utf-8");
+      expect(content).toBe(DEFAULT_GLOBAL_PROMPT);
+      expect(content).toContain("Strict Read-Only Constraint");
+
+      await Bun.write(agentsMdPath, "# Custom prompt\n");
+      await ensureGlobalPrompt(globalProjectsDir);
+      expect(await readFile(agentsMdPath, "utf-8")).toBe("# Custom prompt\n");
     });
 
     test("SessionService routes unmatched user query to _global_ workspace in read-only mode", async () => {

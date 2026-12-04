@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import { loadProjects } from "../src/config/config.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import { loadProjects } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import {
   buildNowPromptScope,
   buildProjectPromptScope,
@@ -15,10 +15,10 @@ import {
   extractRepoSlug,
   findMissingProjectVars,
   renderPromptTemplate,
-} from "../src/prompt/template.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { TaskLoader } from "../src/task/loader.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+} from "../src/core/prompt/template.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
+import { TaskLoader } from "../src/features/tasks/loader.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
 describe("Prompt template variable engine", () => {
@@ -227,7 +227,7 @@ Repo={{project.id}} Branch={{project.repo.baseBranch}} Author={{vars.githubAutho
       await writeFile(
         path.join(tasksDir, "feeder.ts"),
         `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default defineTask({
   id: "feeder",
   name: "Feeder Task",

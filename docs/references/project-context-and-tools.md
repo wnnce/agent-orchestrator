@@ -3,7 +3,7 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/domain/origin.ts`, `src/context/`, `src/tools/` |
+| **对应源码** | `src/domain/origin.ts`, `src/core/context/`, `src/core/tools/` |
 | **最后更新** | `2026-12-02` |
 
 本文定义所有项目代码共享的 `ProjectContext` 能力、`Origin` 类型、`defineTool` 自定义工具接口，以及编排器内置的 18 个 Agent 工具清单。如与源码存在差异，以源码为准并同步更新本文。
@@ -64,7 +64,7 @@
 
 ```ts
 import { z } from "zod";
-import { defineTool } from "../../../src/tools/index.ts";
+import { defineTool } from "../../../src/sdk/index.ts";
 ```
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -83,7 +83,7 @@ import { defineTool } from "../../../src/tools/index.ts";
 
 ```ts
 import { z } from "zod";
-import { defineTool } from "../../../src/tools/index.ts";
+import { defineTool } from "../../../src/sdk/index.ts";
 
 export default defineTool({
   name: "current_time",

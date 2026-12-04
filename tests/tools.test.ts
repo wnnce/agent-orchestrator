@@ -4,20 +4,20 @@ import {
   createProjectContext,
   type ProjectContextServices,
   type StartSessionParams,
-} from "../src/context/index.ts";
+} from "../src/core/context/index.ts";
 import type { SessionOrigin, SessionOwner } from "../src/domain/origin.ts";
 import type { ArtifactRecord, ProjectConfig, ToolExecutionRecord } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import type { PipelineRunRecord } from "../src/pipeline/types.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import type { PipelineRunRecord } from "../src/domain/pipeline.ts";
 import {
-  builtinTools,
   defineTool,
   type PipelineOwner,
   type TaskOwner,
   type ToolContext,
   ToolRegistry,
-} from "../src/tools/index.ts";
+} from "../src/core/tools/index.ts";
 import { testEventBus } from "./helpers/events.ts";
+import { builtinTools } from "../src/application/agent-tools/builtin/index.ts";
 
 const project: ProjectConfig = {
   id: "shop",

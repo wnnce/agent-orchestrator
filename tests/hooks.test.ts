@@ -3,22 +3,22 @@ import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-tr
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { AppConfig } from "../src/config/config.ts";
-import type { ContextOptions } from "../src/context/index.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
+import type { ContextOptions } from "../src/core/context/index.ts";
 import { ErrorCode, NotFoundError } from "../src/domain/errors.ts";
 import type { HookOrigin } from "../src/domain/origin.ts";
-import { deliverHook } from "../src/hooks/deliver.ts";
-import { loadProjectHooks, type LoadedHook } from "../src/hooks/loader.ts";
-import { defineHook, type HookContext, type HookSpec } from "../src/hooks/sdk.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { setupTracing } from "../src/observability/tracing-setup.ts";
-import type { StartPipelineRunParams } from "../src/pipeline/types.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { deliverHook } from "../src/features/hooks/deliver.ts";
+import { loadProjectHooks, type LoadedHook } from "../src/features/hooks/loader.ts";
+import { defineHook, type HookContext, type HookSpec } from "../src/features/hooks/sdk.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { setupTracing } from "../src/platform/observability/tracing-setup.ts";
+import type { StartPipelineRunParams } from "../src/domain/pipeline.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";
 
-const SDK = path.resolve("src/hooks/sdk.ts");
+const SDK = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 function hookFile(spec: string): string {
   return `import { defineHook } from ${JSON.stringify(SDK)};

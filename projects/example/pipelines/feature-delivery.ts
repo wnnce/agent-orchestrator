@@ -1,4 +1,4 @@
-import { definePipeline, field, node } from "../../../src/pipeline/index.ts";
+import { definePipeline, field, node } from "../../../src/sdk/index.ts";
 import { releaseVerifyEnv, verifyHandler } from "./handlers/verify.ts";
 
 const designPrompt = await Bun.file(new URL("./prompts/design.md", import.meta.url)).text();

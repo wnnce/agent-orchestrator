@@ -3,8 +3,8 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/pipeline/`（入口：`src/pipeline/engine.ts`、`src/pipeline/machine.ts`） |
-| **最后更新** | `2026-12-02`（`Base Commit: 31dcfdd`） |
+| **对应源码** | `src/features/pipelines/`（入口：`src/features/pipelines/engine.ts`、`src/features/pipelines/machine.ts`） |
+| **最后更新** | `2026-12-04`（`Base Commit: aec9805`） |
 | **相关文档** | [Pipeline SDK 参考](../references/pipeline-sdk.md) · [ADR-0004](../designs/adrs/ADR-0004-pipeline-human-wait-model.md) |
 
 Pipeline 是面向托管项目的可编排工作流引擎，用来把“调研 → 设计 → 实现 → 审查 → 提 PR → 等待合并 → 清理资源”这类多阶段任务串成一条可中断、可人工介入、可重启恢复的线性流水线。引擎把所有状态迁移收口在一个无 I/O 的纯状态机 `decide()` 中，再通过数据库乐观锁提交并执行副作用。
@@ -12,7 +12,7 @@ Pipeline 是面向托管项目的可编排工作流引擎，用来把“调研 �
 ## 1. 职责与边界
 
 - **负责**：加载并校验项目流水线定义；维护不可变的拓扑快照版本（`pipeline_revisions`）；按状态机推进节点、控制单节点并发、处理打回循环熔断与人工停靠；支持代码节点的持久化步骤缓存与轮询等待；在流水线结束后执行 LIFO 清理并回收共享 worktree。
-- **不负责**：Agent 会话的底层 turn 调度和运行时协议（交给 `src/session/` 和 `src/runtime/`）；跨项目事件通知和外部系统联动（只向 `EventBus` 发布事件，由 `src/listeners/` 处理）；HTTP 鉴权与路由参数解析（在 `src/gateway/`）。
+- **不负责**：Agent 会话的底层 turn 调度和运行时协议（交给 `src/core/session/` 和 `src/agents/`）；跨项目事件通知和外部系统联动（只向 `EventBus` 发布事件，由 `src/features/listeners/` 处理）；HTTP 鉴权与路由参数解析（在 `src/interfaces/gateway/`）。
 - **依赖方向**：`PipelineEngine` 通过注入的 `PipelineSessionPort`、`PipelineStore`、`WorkspaceManager`、`EventPublisher` 和 `ProjectRuntime.createContext` 与外界协作。Agent 回合结束由 `ProjectRuntime.reportTurnFinished` 显式回调 `pipelines.onSessionTurnFinished`，引擎**不订阅** `EventBus`。内置 `_global_` 项目不启动 `PipelineEngine`。
 
 ## 2. 核心概念与状态

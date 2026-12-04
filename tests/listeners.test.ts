@@ -3,9 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
-import { createProjectContext, type ContextOptions } from "../src/context/index.ts";
+import { createProjectContext, type ContextOptions } from "../src/core/context/index.ts";
 import type { ListenerOrigin } from "../src/domain/origin.ts";
-import type { EventCause, NewDomainEvent } from "../src/events/index.ts";
+import type { EventCause, NewDomainEvent } from "../src/core/events/index.ts";
 import {
   defineListener,
   loadListeners,
@@ -15,21 +15,21 @@ import {
   toLoadedListener,
   turnFailureAlerts,
   type ListenerSpec,
-} from "../src/listeners/index.ts";
-import type { DomainEventType } from "../src/events/index.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { SpanKind, withSpan } from "../src/observability/tracing.ts";
-import { setupTracing, type TracingHandle } from "../src/observability/tracing-setup.ts";
-import type { PipelineRunStatus } from "../src/pipeline/types.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+} from "../src/features/listeners/index.ts";
+import type { DomainEventType } from "../src/core/events/index.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { SpanKind, withSpan } from "../src/platform/observability/tracing.ts";
+import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";
+import type { PipelineRunStatus } from "../src/domain/pipeline.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import { testContextServices, testProject } from "./helpers/project-context.ts";
 
-const SDK_PATH = path.resolve(import.meta.dir, "../src/listeners/index.ts");
+const SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();

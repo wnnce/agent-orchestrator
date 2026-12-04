@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { FeishuWSAdapter } from "../src/channels/feishu/ws.ts";
-import { Logger } from "../src/observability/logger.ts";
-import type { InboundEnvelope } from "../src/channels/types.ts";
+import { FeishuWSAdapter } from "../src/interfaces/channels/feishu/ws.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import type { InboundEnvelope } from "../src/application/services/channels.ts";
 
 describe("FeishuWSAdapter", () => {
   const logger = new Logger({ level: "error" });

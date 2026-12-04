@@ -1,4 +1,4 @@
-import { defineTask } from "../../../src/task/sdk.ts";
+import { defineTask } from "../../../src/sdk/index.ts";
 
 /**
  * Example TypeScript task module.

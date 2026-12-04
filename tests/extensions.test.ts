@@ -3,20 +3,20 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import type { ContextBlock, TurnInput } from "../src/domain/turn-input.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import type { ContextBlock, TurnInput } from "../src/domain/turn.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { defineExtension, type DefinedExtension } from "../src/extensions/index.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { GLOBAL_PROJECT_ID } from "../src/project/global.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { defineTool } from "../src/tools/types.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { defineExtension, type DefinedExtension } from "../src/core/extensions/index.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
+import { defineTool } from "../src/core/tools/types.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
-const SDK_PATH = path.resolve(import.meta.dir, "../src/extensions/index.ts");
+const SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 interface Harness {
   readonly runtime: ProjectRuntime;

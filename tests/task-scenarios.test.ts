@@ -3,23 +3,23 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import {
   TaskEngine,
   TaskExecutorRegistry,
   AgentTaskExecutor,
   type AgentSessionRunner,
   type TaskDefinition,
-} from "../src/task/index.ts";
+} from "../src/features/tasks/index.ts";
 import { MockTaskExecutor } from "./helpers/mock-executor.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import type { AppConfig } from "../src/config/config.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import { testEventBus } from "./helpers/events.ts";
 
 describe("Task Real-World Scenarios Simulation", () => {
@@ -531,7 +531,7 @@ describe("Task Real-World Scenarios Simulation", () => {
       // Task 1: TypeScript task
       await writeFile(
         path.join(tasksDir, "sync.ts"),
-        `import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+        `import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default defineTask({
   id: "sync",
   name: "TS Sync Task",

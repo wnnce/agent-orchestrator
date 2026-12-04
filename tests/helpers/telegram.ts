@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { TelegramFetch } from "../../src/channels/telegram/client.ts";
+import type { TelegramFetch } from "../../src/interfaces/channels/telegram/client.ts";
 
 export const telegramConfig = {
   enabled: true,

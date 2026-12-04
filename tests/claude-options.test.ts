@@ -5,7 +5,7 @@ import {
   buildQueryOptions,
   createToolServer,
   type QueryOptionsParams,
-} from "../src/runtime/claude/index.ts";
+} from "../src/agents/claude/index.ts";
 import { fakeSessionTools } from "./helpers/session-tools.ts";
 
 const project = (runtime: ProjectRuntimeConfig = {}): ProjectConfig => ({

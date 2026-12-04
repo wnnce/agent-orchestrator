@@ -1,12 +1,12 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { SkillManager } from "../src/project/skills.ts";
-import { projectSkillSources } from "../src/runtime/skills.ts";
+import { SkillManager } from "../src/agents/skill-manager.ts";
+import { projectSkillSources } from "../src/agents/skills.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { createGateway } from "./helpers/gateway.ts";
 
 const testBaseDir = path.resolve("/tmp/orchestrator-skills-test-" + Date.now());

@@ -2,26 +2,27 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { ArtifactStore } from "../src/artifacts/store.ts";
-import type { AppConfig } from "../src/config/config.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGateway } from "./helpers/gateway.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { GLOBAL_PROJECT_ID } from "../src/project/global.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { GLOBAL_PROJECT_ID } from "../src/domain/ids.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import {
   FakeRuntime,
   RuntimeRegistry,
   type RuntimeContext,
   type RuntimeTurn,
-} from "../src/runtime/index.ts";
-import { builtinTools, loadProjectTools, ToolRegistry } from "../src/tools/index.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+} from "../src/agents/index.ts";
+import { loadProjectTools, ToolRegistry } from "../src/core/tools/index.ts";
+import { builtinTools } from "../src/application/agent-tools/builtin/index.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
-const TOOLS_SDK_PATH = path.resolve(import.meta.dir, "../src/tools/index.ts");
+const TOOLS_SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 const cleanups: Array<() => Promise<void>> = [];
 
 async function tempDir(prefix: string): Promise<string> {

@@ -1,4 +1,4 @@
-import { pipelineStatusAlerts } from "../../../src/listeners/index.ts";
+import { pipelineStatusAlerts } from "../../../src/sdk/index.ts";
 
 /**
  * Notifies when one of this project's pipeline runs waits for confirmation, fails or completes.

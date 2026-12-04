@@ -4,9 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { importDefault, isModuleFile, listModuleFiles, loadModules } from "../src/modules/index.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { defineTask } from "../src/task/sdk.ts";
+import {
+  importDefault,
+  isModuleFile,
+  listModuleFiles,
+  loadModules,
+} from "../src/core/modules/index.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { defineTask } from "../src/features/tasks/sdk.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -70,7 +75,7 @@ describe("importDefault", () => {
       path.join(project, "helpers", "_prompt.ts"),
       `export const prompt = await Bun.file(new URL("./prompt.md", import.meta.url)).text();`,
     );
-    const sdk = path.resolve(import.meta.dir, "../src/task/sdk.ts");
+    const sdk = path.resolve(import.meta.dir, "../src/sdk/index.ts");
     await symlink(sdk, path.join(dir, "sdk.ts"));
     await writeFile(
       path.join(project, "main.ts"),

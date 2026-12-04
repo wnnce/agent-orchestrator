@@ -28,34 +28,64 @@ It is a personal project. That shapes how changes should be made:
 
 ## Architecture
 
-`src/main.ts` is the composition root: it loads config and projects, creates the `Store`,
-`SessionManager`, `SessionStream`, `ProjectManager`, chat channels, the application services, and the
-HTTP `Gateway`, and owns startup and shutdown order.
+`src/` is organized in layers. A file may import from its own layer or a lower one, never from a
+higher one; `tests/architecture.test.ts` enforces this.
 
-### Entry points
+| # | Directory | What lives there |
+| --- | --- | --- |
+| 1 | `src/domain/` | Shared types and rules: IDs, `AppError`s, `Origin`, canonical events, turn input, pipeline records. Imports nothing from `src/` |
+| 2 | `src/platform/` | Infrastructure: `config`, `observability`, `persistence`, `workspace`, `artifacts`, `mcp`, `notifications`, `format` |
+| 3 | `src/agents/` | Agent runtime adapters, the runtime and tool contracts they implement, skill mounting |
+| 4 | `src/core/` | The orchestration core: `session`, `context`, `events`, `modules`, `prompt`, `tools`, `extensions` |
+| 5 | `src/features/` | Project code with its own engine: `tasks`, `pipelines`, `hooks`, `listeners` |
+| 6 | `src/application/` | Assembly and use cases: `project`, `services`, `router`, `agent-tools` |
+| 7 | `src/interfaces/` | Entry points: `gateway`, `channels` |
 
-- `src/gateway/`: HTTP only. Hono app with OpenAPI contracts (`contracts/`, zod via
+- Modules inside a layer may depend on each other but never in a cycle. The modules under
+  `src/features/` do not import each other at all; what they share belongs in `core` or `domain`.
+- A module goes in the lowest layer its users need: the core runs turns with tools and extensions,
+  so those are in `core`; nothing in the core needs tasks or pipelines, so they are features.
+- `src/sdk/index.ts` is the only module project code imports. Nothing in `src/` imports it; add
+  every new project-code API there.
+- `src/main.ts` is the composition root: it loads config and projects, creates the `Store`,
+  `SessionManager`, `SessionStream`, `ProjectManager`, chat channels, the application services,
+  and the HTTP `Gateway`, and owns startup and shutdown order.
+
+### Interfaces
+
+- `src/interfaces/gateway/`: HTTP only. Hono app with OpenAPI contracts (`contracts/`, zod via
   `@hono/zod-openapi`) and routes (`routes/`) under `/api/v1`, plus `/hooks/:projectId/:hookId`,
   health and docs. A route may call **one** method on `ProjectManager`, `ProjectRuntime` (or one of
-  its parts), `Store`, or an application service, and map the result to its contract. Anything with
-  branching, composition, or business rules lives outside the route where it can be tested
+  its parts), `Store`, or an application service, and map the result to its contract. Anything
+  with branching, composition, or business rules lives outside the route where it can be tested
   without Hono.
-- `src/channels/`: two-way chat channels (Feishu WebSocket/webhook, WeCom bot WebSocket). Each one
-  implements `Channel`; channel-specific streaming and card rendering stay inside its directory.
-- `src/app/`: application services shared by every external entry point. `SessionService`
-  (create with routing, runtime override and title; submit a user turn with the read-only guard for
-  task sessions) and `InboundService` (dedupe, `/cancel`, `/close`, delivery to sessions). Add a
-  service only for a use case that spans several objects and has rules, never for pure forwarding.
-- `src/router/`: picks a project for a new session (sticky, keyword, optional LLM, `_global_`).
+- `src/interfaces/channels/`: two-way chat channels (Feishu, WeCom, Telegram). Each one
+  implements the `Channel` contract from `application/services/channels.ts`; channel-specific
+  streaming and card rendering stay inside its directory.
 
-### Projects and sessions
+### Application
 
-- `src/project/manager.ts`: `ProjectManager` owns all `ProjectRuntime`s and cross-project lookup
-  (`runtimeForSession`, `runtimeForPipelineRun`, `runtimeForNodeRun`).
-- `src/project/runtime.ts`: `ProjectRuntime` only assembles a project's parts, builds contexts
-  (`createContext`), and starts/stops them. Callers use the parts directly:
-  `sessions`, `turns`, `scheduledJobs`, `tasks`, `pipelines`, `hooks`, `tools`, `agentTools`. Do not add forwarding methods back onto it.
-- `src/session/`:
+- `src/application/project/manager.ts`: `ProjectManager` owns all `ProjectRuntime`s and
+  cross-project lookup (`runtimeForSession`, `runtimeForPipelineRun`, `runtimeForNodeRun`).
+- `src/application/project/runtime.ts`: `ProjectRuntime` only assembles a project's parts, builds
+  contexts (`createContext`), and starts/stops them. Callers use the parts directly: `sessions`,
+  `turns`, `scheduledJobs`, `tasks`, `pipelines`, `hooks`, `listeners`, `extensions`, `tools`,
+  `agentTools`. Do not add forwarding methods back onto it.
+- `src/application/services/`: application services shared by every external entry point.
+  `SessionService` (create with routing, runtime override and title; submit a user turn with the
+  read-only guard for task sessions) and `InboundService` (dedupe, `/cancel`, `/close`, delivery
+  to sessions). Add a service only for a use case that spans several objects and has rules, never
+  for pure forwarding.
+- `src/application/router/`: picks a project for a new session (sticky, keyword, optional LLM,
+  `_global_`).
+- `src/application/agent-tools/`: the built-in agent tools (`builtin/`) that adapt pipelines,
+  tasks and sessions for agents, and `AgentTools`, which binds the project's tools to a session.
+  Built-in tool names and parameters are referenced by project prompts; do not rename them
+  casually.
+
+### Core
+
+- `src/core/session/`:
   - `SessionManager` / `SessionEntity`: the persisted session state, observed by channels and the
     event hub. Process-local execution state does not go here.
   - `SessionLifecycle`: create, get, rename, close, archive, idle sweep, startup reconcile.
@@ -65,80 +95,85 @@ HTTP `Gateway`, and owns startup and shutdown order.
   - `SessionExtensions`: calls the project's extensions for each turn and builds its `TurnInput`
     (context blocks plus the submitted text); what the agent already has is read from the
     session's events (context epochs), never cached.
-  - `AgentRuntimes`: the single place that resolves runtime, model, and reasoning effort, and binds
-    or releases runtime sessions.
-  - `SessionEvents` (ordered event writes), `SessionStream` (each session's live event stream
-    with replay and cursors, read by SSE and the chat channels), `SessionWorkspaces`,
-    `ScheduledJobs` (agent-scheduled wake-ups), `TurnTrace`.
-- Dependencies point one way: lifecycle → turns → extensions / agent runtimes → events. The few reverse calls
-  are explicit callbacks injected at construction. Do not introduce an event bus between parts.
-- `src/workspace/`: base repository sync and one worktree per session on branch
-  `agent/<sessionId>`. The built-in `_global_` project shares the `projects/` directory read-only.
-
-### Agent runtimes
-
-- `src/runtime/`: `RuntimeRegistry` with adapters `codex` (`codex app-server` JSON-RPC), `claude`
-  (Claude Agent SDK), `pi` (Pi SDK, in-process), ACP via profiles (`acp/profiles/agy.ts`), and
-  `fake` for tests.
-- Every adapter normalizes vendor events into the canonical events in `src/domain/events.ts`.
-  Transient deltas (`agent.message.delta`, `agent.reasoning.delta`, `command.output`) are published
-  live but not persisted.
-- Runtimes read their own native config (`~/.codex`, `~/.claude`, `~/.pi/agent`,
-  `~/.gemini/antigravity-cli`); projects override only `type`, `model`, `reasoningEffort`,
-  `mcpServers`. See `docs/references/runtime-setup.md`.
-- Adapters receive tools as `RuntimeContext.tools` (`specs` + `call`) and never touch the tool
-  registry.
-- `src/runtime/codex/generated/` is generated. Regenerate with `bun run generate:codex`; never edit
-  it by hand.
-
-### Project context and project code
-
-- `src/context/`: an explicit `Origin` (`session` | `task` | `pipeline` | `pipeline_cleanup` |
-  `hook` | `listener` | `extension`)
-  and the `ProjectContext` that acts for it: `notify`, `artifacts`, `mcp`, `sessions`,
-  `pipelines`, `events` (custom `x.*` events), `render`, `logger`, `signal`. `ProjectRuntime.createContext` is the only factory. Origin decides
+  - `AgentRuntimes`: the single place that resolves runtime, model, and reasoning effort, and
+    binds or releases runtime sessions.
+  - `SessionEvents` (ordered event writes), `SessionStream` (each session's live event stream with
+    replay and cursors, read by SSE and the chat channels), `SessionWorkspaces`, `ScheduledJobs`
+    (agent-scheduled wake-ups), `TurnTrace`.
+  - Dependencies point one way: lifecycle → turns → extensions / agent runtimes → events. The few
+    reverse calls are explicit callbacks injected at construction. Do not introduce an event bus
+    between parts.
+- `src/core/context/`: an explicit `Origin` (`session` | `task` | `pipeline` | `pipeline_cleanup`
+  | `hook` | `listener` | `extension`) and the `ProjectContext` that acts for it: `notify`,
+  `artifacts`, `mcp`, `sessions`, `pipelines`, `events` (custom `x.*` events), `render`,
+  `logger`, `signal`. `ProjectRuntime.createContext` is the only factory. Origin decides
   ownership, audit fields, log fields, and span attributes; never fake a session ID to attribute
   something.
-- Specialized contexts (`TaskContext`, `NodeContext`, `ToolContext`, `HookContext`,
-  `ListenerContext`) extend it by
-  object spread, not class inheritance, so user code can destructure them safely.
-- Capabilities are required dependencies. A missing dependency is a construction error, not a
-  silent "log and pretend it worked" branch.
-- Project-code SDKs, imported by `projects/*` through relative paths into `src/`, are a contract:
-  - `src/tools/`: `defineTool`; built-in agent tools in `tools/builtin/`; `ToolRegistry` handles
-    schemas, audit (`tool_executions`), and spans. Built-in tool names and parameters are referenced
-    by project prompts; do not rename them casually.
-  - `src/task/`: `defineTask` TypeScript tasks and Markdown agent tasks; `ProjectTasks` wires the
-    engine, scheduler, and executors.
-  - `src/pipeline/`: `definePipeline` / `node.*`, the engine and state machine.
-  - `src/hooks/`: `defineHook`; `ProjectHooks` loads and dispatches them.
-  - `src/listeners/`: `defineListener` and the ready-made `pipelineStatusAlerts` /
-    `turnFailureAlerts`; `ProjectListeners` loads them and hands them their events. See
-    `docs/references/listeners.md`.
-  - `src/extensions/`: `defineExtension` (`instructions`, `beforeTurn`, `afterTurn`, tools);
-    `ProjectExtensions` loads built-in, shared and project extensions. See
-    `docs/references/extensions.md`.
-
-### Cross-cutting
-
-- `src/persistence/`: the `Store` interface with `MemoryStore` and `PostgresStore` (Drizzle).
-  Schema in `schema.ts`, SQL migrations in `database/migrations/`.
-- `src/events/`: the domain event bus (`EventBus`): discrete state changes of sessions, turns,
+  - Specialized contexts (`TaskContext`, `NodeContext`, `ToolContext`, `HookContext`,
+    `ListenerContext`, `ExtensionContext`) extend it by object spread, not class inheritance, so
+    user code can destructure them safely.
+  - Capabilities are required dependencies. A missing dependency is a construction error, not a
+    silent "log and pretend it worked" branch.
+- `src/core/events/`: the domain event bus (`EventBus`): discrete state changes of sessions, turns,
   pipeline runs and task executions, published from one place each, for the pipeline SSE stream
   and listeners. Engines publish but never react to it; their coordination stays in explicit
   callbacks.
-- `src/notifications/`: one-way outbound notifications (provider registry + outbox). Keep it
-  separate from two-way `channels/`.
-- `src/domain/`: shared types, canonical events, IDs, origins, and the `AppError` hierarchy.
-- `src/observability/`: `Logger` and OpenTelemetry tracing.
-- `src/modules/`: how project code files are loaded, shared by pipelines, tools, tasks, hooks,
-  listeners and extensions: which files count, import with a timeout and change detection, and skipping a broken
-  file or a duplicate id without affecting the rest.
-- `src/config/`, `src/mcp/`, `src/prompt/`, `src/artifacts/`: config loading, MCP client, prompt
-  templates, artifact storage.
-- `web/`: React 19 + Vite + Tailwind v4 Web Studio, a separate project with its own `package.json`,
-  `bun.lock`, Biome and Prettier config, and a looser `tsconfig.json` than the backend's. Its types
-  are generated from the gateway's OpenAPI contract. See `docs/references/web-ui.md`.
+- `src/core/modules/`: how project code files are loaded, shared by pipelines, tools, tasks, hooks,
+  listeners and extensions: which files count, import with a timeout and change detection, and
+  skipping a broken file or a duplicate id without affecting the rest.
+- `src/core/tools/`: `defineTool` and `ToolRegistry` (schemas, audit in `tool_executions`, spans).
+- `src/core/extensions/`: `defineExtension` (`instructions`, `beforeTurn`, `afterTurn`, tools);
+  `ProjectExtensions` loads built-in, shared and project extensions. See
+  `docs/references/extensions.md`.
+- `src/core/prompt/`: prompt templates.
+
+### Features
+
+- `src/features/tasks/`: `defineTask` TypeScript tasks and Markdown agent tasks; `ProjectTasks`
+  wires the engine, scheduler, and executors.
+- `src/features/pipelines/`: `definePipeline` / `node.*`, the engine and state machine. Run records
+  and statuses are domain types in `src/domain/pipeline.ts`.
+- `src/features/hooks/`: `defineHook`; `ProjectHooks` loads and dispatches them.
+- `src/features/listeners/`: `defineListener` and the ready-made `pipelineStatusAlerts` /
+  `turnFailureAlerts`; `ProjectListeners` loads them and hands them their events. See
+  `docs/references/listeners.md`.
+
+### Agents
+
+- `src/agents/`: `RuntimeRegistry` with adapters `codex` (`codex app-server` JSON-RPC), `claude`
+  (Claude Agent SDK), `pi` (Pi SDK, in-process), ACP via profiles (`acp/profiles/agy.ts`), and
+  `fake` for tests. Adapters implement the contract in `adapter.ts` and `runtime.ts`.
+- Every adapter normalizes vendor events into the canonical events in `src/domain/events.ts`.
+  Transient deltas (`agent.message.delta`, `agent.reasoning.delta`, `command.output`) are
+  published live but not persisted.
+- Runtimes read their own native config (`~/.codex`, `~/.claude`, `~/.pi/agent`,
+  `~/.gemini/antigravity-cli`); projects override only `type`, `model`, `reasoningEffort`,
+  `mcpServers`. See `docs/references/runtime-setup.md`.
+- Adapters receive tools as `RuntimeContext.tools` (`specs` + `call`, typed in `runtime.ts`) and
+  never touch the tool registry.
+- `src/agents/codex/generated/` is generated. Regenerate with `bun run generate:codex`; never edit
+  it by hand.
+
+### Platform and domain
+
+- `src/platform/persistence/`: the `Store` interface with `MemoryStore` and `PostgresStore`
+  (Drizzle). Schema in `schema.ts`, SQL migrations in `database/migrations/`.
+- `src/platform/notifications/`: one-way outbound notifications (provider registry + outbox).
+  Keep it separate from the two-way `interfaces/channels/`.
+- `src/platform/workspace/`: base repository sync and one worktree per session on branch
+  `agent/<sessionId>`. The built-in `_global_` project shares the `projects/` directory read-only.
+- `src/platform/observability/`: `Logger` and OpenTelemetry tracing.
+- `src/platform/config/`, `src/platform/mcp/`, `src/platform/artifacts/`,
+  `src/platform/format/`: config loading, MCP client, artifact storage, message formatting.
+- `src/domain/`: shared types, canonical events, IDs, origins, turn input, pipeline records, and
+  the `AppError` hierarchy.
+
+### Outside `src/`
+
+- `web/`: React 19 + Vite + Tailwind v4 Web Studio, a separate project with its own
+  `package.json`, `bun.lock`, Biome and Prettier config, and a looser `tsconfig.json` than the
+  backend's. Its types are generated from the gateway's OpenAPI contract. See
+  `docs/references/web-ui.md`.
 - `infra/agent-runtime-base/`, `docker-compose.yaml`: container images for deployment.
 
 When behavior and a design document disagree, the code wins; most designs end with an
@@ -154,7 +189,7 @@ implementation-notes section that records where the implementation diverged.
   `projects/*.example.*` are tracked. Other project directories are the user's local projects; do
   not commit them.
 - `projects/example/` is the reference for every project-code SDK. Update it whenever an SDK or
-  project convention changes.
+  project convention changes. Project code imports the orchestrator only from `src/sdk/index.ts`.
 - `projects/AGENTS.md` is not development guidance. It is the prompt that agents in the read-only
   `_global_` workspace receive; edit it only to change that runtime behavior.
 
@@ -172,7 +207,7 @@ sync when dependencies change; do not add npm, pnpm, or Yarn lockfiles.
 
 ### Database changes
 
-1. Edit `src/persistence/schema.ts`.
+1. Edit `src/platform/persistence/schema.ts`.
 2. Run `bun run db:generate` and commit the new migration and its `meta/` snapshot together with
    the schema change. Do not hand-edit generated snapshots.
 3. Implement the change in both `MemoryStore` and `PostgresStore`, and cover it in tests.

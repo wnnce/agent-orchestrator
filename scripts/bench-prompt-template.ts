@@ -10,7 +10,7 @@ import {
   buildProjectPromptScope,
   findMissingProjectVars,
   renderPromptTemplate,
-} from "../src/prompt/template.ts";
+} from "../src/core/prompt/template.ts";
 
 interface BenchStats {
   readonly name: string;

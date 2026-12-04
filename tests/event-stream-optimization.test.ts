@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { EventRecord, ProjectConfig } from "../src/domain/types.ts";
-import { MemorySessionStream } from "../src/session/stream.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime, type RuntimeContext, type RuntimeTurn } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { MemorySessionStream } from "../src/core/session/stream.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
+import { FakeRuntime, type RuntimeContext, type RuntimeTurn } from "../src/agents/runtime.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
-import type { TurnInput } from "../src/domain/turn-input.ts";
+import type { TurnInput } from "../src/domain/turn.ts";
 
 class StreamingFakeRuntime extends FakeRuntime {
   override async startTurn(

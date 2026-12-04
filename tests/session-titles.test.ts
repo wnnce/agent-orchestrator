@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { SessionTitleGenerator } from "../src/app/titles.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { SessionTitleGenerator } from "../src/application/services/titles.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
 const quiet = new Logger({ sink: () => {} });

@@ -2,7 +2,7 @@ import { describe, expect, it, jest, spyOn } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import {
   parseTaskMarkdown,
   TaskEngine,
@@ -12,17 +12,17 @@ import {
   AgentTaskExecutor,
   type AgentSessionRunner,
   type TaskDefinition,
-} from "../src/task/index.ts";
+} from "../src/features/tasks/index.ts";
 import { MockTaskExecutor } from "./helpers/mock-executor.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import type { AppConfig } from "../src/config/config.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 
 describe("TaskLoader", () => {

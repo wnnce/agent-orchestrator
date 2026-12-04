@@ -1,5 +1,4 @@
-import { z } from "../../../src/tools/index.ts";
-import { defineExtension } from "../../../src/extensions/index.ts";
+import { defineExtension, z } from "../../../src/sdk/index.ts";
 
 /** Runs git in the session's worktree and returns its output, or undefined when git fails. */
 async function git(workspace: string, args: string[], signal: AbortSignal) {

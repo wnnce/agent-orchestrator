@@ -1,9 +1,9 @@
-import { createProjectContext, type ProjectContextServices } from "../../src/context/index.ts";
+import { createProjectContext, type ProjectContextServices } from "../../src/core/context/index.ts";
 import type { Origin } from "../../src/domain/origin.ts";
 import type { ArtifactRecord, ProjectConfig } from "../../src/domain/types.ts";
-import { Logger } from "../../src/observability/logger.ts";
-import type { PipelineRunRecord } from "../../src/pipeline/types.ts";
-import type { ContextOptions, ScopedContext } from "../../src/context/index.ts";
+import { Logger } from "../../src/platform/observability/logger.ts";
+import type { PipelineRunRecord } from "../../src/domain/pipeline.ts";
+import type { ContextOptions, ScopedContext } from "../../src/core/context/index.ts";
 import { testEventBus } from "./events.ts";
 
 export function testProject(overrides: Partial<ProjectConfig> = {}): ProjectConfig {

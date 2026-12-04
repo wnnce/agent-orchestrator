@@ -2,16 +2,16 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { AppConfig } from "../src/config/config.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig, TaskExecutionLogRecord } from "../src/domain/types.ts";
-import type { Gateway } from "../src/gateway/server.ts";
+import type { Gateway } from "../src/interfaces/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
-import { Logger, type LogEntry } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { RuntimeRegistry } from "../src/runtime/registry.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
-import { TaskLogBuffer } from "../src/task/index.ts";
+import { Logger, type LogEntry } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { RuntimeRegistry } from "../src/agents/registry.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
+import { TaskLogBuffer } from "../src/features/tasks/index.ts";
 
 function makeEntry(message: string, level: LogEntry["level"] = "info"): LogEntry {
   return {
@@ -243,7 +243,7 @@ describe("TS task execution logs end-to-end persistence and API", () => {
     await writeFile(
       path.join(projectDir, "tasks", "loggy.ts"),
       `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default [
   defineTask({
     id: "bulk-log",

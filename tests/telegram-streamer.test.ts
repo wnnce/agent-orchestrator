@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { TelegramClient } from "../src/channels/telegram/client.ts";
-import { TelegramOutbound } from "../src/channels/telegram/outbound.ts";
-import { TelegramReply } from "../src/channels/telegram/streamer.ts";
+import { TelegramClient } from "../src/interfaces/channels/telegram/client.ts";
+import { TelegramOutbound } from "../src/interfaces/channels/telegram/outbound.ts";
+import { TelegramReply } from "../src/interfaces/channels/telegram/streamer.ts";
 import type { EventRecord } from "../src/domain/events.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { FakeTelegram, ok, telegramConfig, until } from "./helpers/telegram.ts";
 
 const address = { chat_id: 34, message_thread_id: 7 };

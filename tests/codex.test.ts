@@ -3,12 +3,12 @@ import { mkdir, mkdtemp, writeFile, chmod, rm, realpath } from "node:fs/promises
 import path from "node:path";
 import { z } from "zod";
 import { fakeSessionTools } from "./helpers/session-tools.ts";
-import { CodexRuntime } from "../src/runtime/codex/index.ts";
-import type { RuntimeEvent } from "../src/runtime/runtime.ts";
+import { CodexRuntime } from "../src/agents/codex/index.ts";
+import type { RuntimeEvent } from "../src/agents/runtime.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
 import { contextBlock, textInput } from "./helpers/turn-input.ts";
-import { contextBlockText } from "../src/runtime/turn-input.ts";
+import { contextBlockText } from "../src/agents/turn-input.ts";
 
 const project: ProjectConfig = {
   id: "codex-test",

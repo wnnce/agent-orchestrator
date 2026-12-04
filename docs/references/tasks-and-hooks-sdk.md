@@ -3,7 +3,7 @@
 | 字段 | 值 |
 | --- | --- |
 | **状态** | `Stable` |
-| **对应源码** | `src/task/sdk.ts`, `src/task/types.ts`, `src/task/loader.ts`, `src/hooks/sdk.ts`, `src/hooks/deliver.ts` |
+| **对应源码** | `src/features/tasks/sdk.ts`, `src/features/tasks/types.ts`, `src/features/tasks/loader.ts`, `src/features/hooks/sdk.ts`, `src/features/hooks/deliver.ts` |
 | **最后更新** | `2026-12-02` |
 
 本文定义项目定时任务（Markdown Agent 任务与 TypeScript 任务）和 HTTP Hook 的文件约定、字段契约与运行语义。如与源码存在差异，以源码为准并同步更新本文。
@@ -58,7 +58,7 @@ timezone: Asia/Shanghai
 ### 1.2 TypeScript 任务（`tasks/*.ts`）
 
 ```ts
-import { defineTask } from "../../../src/task/sdk.ts";
+import { defineTask } from "../../../src/sdk/index.ts";
 ```
 
 默认导出单个 `defineTask(...)` 或非空数组（导出多于 1 个任务时，每个任务都必须显式写 `id`）。
@@ -86,7 +86,7 @@ import { defineTask } from "../../../src/task/sdk.ts";
 **示例（`tasks/poll-issues.ts`）**：
 
 ```ts
-import { defineTask } from "../../../src/task/sdk.ts";
+import { defineTask } from "../../../src/sdk/index.ts";
 
 interface PollState {
   lastCheckedAt?: string;
@@ -113,7 +113,7 @@ export default defineTask<PollState>({
 ## 2. HTTP Hooks（`projects/<projectId>/hooks/*.ts`）
 
 ```ts
-import { defineHook } from "../../../src/hooks/index.ts";
+import { defineHook } from "../../../src/sdk/index.ts";
 ```
 
 每个 `.ts` 文件默认导出**单个** `defineHook(...)`（不支持数组导出），加载后自动挂载在：
@@ -148,7 +148,7 @@ ALL /hooks/<projectId>/<hookId>
 ### 2.3 最小示例
 
 ```ts
-import { defineHook } from "../../../src/hooks/index.ts";
+import { defineHook } from "../../../src/sdk/index.ts";
 
 export default defineHook({
   id: "deploy-webhook",

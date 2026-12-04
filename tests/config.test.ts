@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { configPathFromArgs, loadConfig } from "../src/config/config.ts";
+import { configPathFromArgs, loadConfig } from "../src/platform/config/config.ts";
 
 describe("service YAML configuration", () => {
   let root: string;

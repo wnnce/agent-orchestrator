@@ -3,12 +3,12 @@ import {
   createProjectContext,
   type ProjectContextServices,
   type StartSessionParams,
-} from "../src/context/index.ts";
+} from "../src/core/context/index.ts";
 import type { Origin } from "../src/domain/origin.ts";
 import type { ArtifactRecord, ProjectConfig } from "../src/domain/types.ts";
-import type { McpClientLike } from "../src/mcp/index.ts";
-import { Logger } from "../src/observability/logger.ts";
-import type { PipelineRunRecord, StartPipelineRunParams } from "../src/pipeline/types.ts";
+import type { McpClientLike } from "../src/platform/mcp/index.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import type { PipelineRunRecord, StartPipelineRunParams } from "../src/domain/pipeline.ts";
 import { testEventBus } from "./helpers/events.ts";
 
 const project: ProjectConfig = {

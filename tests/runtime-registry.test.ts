@@ -3,21 +3,20 @@ import {
   RuntimeRegistry,
   createDefaultRuntimeRegistry,
   defaultRuntimeRegistry,
-  type RuntimeAdapter,
-  type RuntimeFactoryContext,
-} from "../src/runtime/registry.ts";
+} from "../src/agents/registry.ts";
 import {
   FakeRuntime,
   type AgentRuntime,
   type RuntimeContext,
   type RuntimeSession,
-} from "../src/runtime/runtime.ts";
-import { ProjectManager } from "../src/project/manager.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { Logger } from "../src/observability/logger.ts";
-import type { AppConfig } from "../src/config/config.ts";
+} from "../src/agents/runtime.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGateway } from "./helpers/gateway.ts";
+import { type RuntimeAdapter, type RuntimeFactoryContext } from "../src/agents/adapter.ts";
 import path from "node:path";
 import os from "node:os";
 import fs from "node:fs/promises";

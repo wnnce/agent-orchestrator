@@ -10,7 +10,7 @@ Every `.ts` module in `pipelines/` (excluding `*.test.ts`, `*.spec.ts`, `*.d.ts`
 
 ## 1. Core Exports
 
-Import the authoring primitives from `src/pipeline/index.ts`:
+Import the authoring primitives from `src/sdk/index.ts`, the one module project code imports:
 
 ```ts
 import {
@@ -20,7 +20,7 @@ import {
   field,
   node,
   z,
-} from "../../../src/pipeline/index.ts";
+} from "../../../src/sdk/index.ts";
 ```
 
 | Export                           | Purpose                                                                                                                                                                                                      |
@@ -114,7 +114,7 @@ Best for complex or shared handlers stored under `pipelines/handlers/*.ts`:
 ```ts
 // pipelines/handlers/pr-watch.ts
 import { z } from "zod";
-import { defineHandler } from "../../../../src/pipeline/index.ts";
+import { defineHandler } from "../../../../src/sdk/index.ts";
 
 export const prWatchHandler = defineHandler({
   input: z.object({
@@ -213,7 +213,7 @@ When a downstream node rejects work back to an upstream node (e.g. `pr_watch` ->
 
 ```ts
 import { z } from "zod";
-import { definePipeline, node } from "../../../src/pipeline/index.ts";
+import { definePipeline, node } from "../../../src/sdk/index.ts";
 import { verifyHandler } from "./handlers/verify.ts";
 
 export default definePipeline({

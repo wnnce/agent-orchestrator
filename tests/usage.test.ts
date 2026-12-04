@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { SDKAssistantMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
-import { extractACPActiveModel, normalizeACPPromptUsage } from "../src/runtime/acp/usage.ts";
-import { ClaudeUsageTracker } from "../src/runtime/claude/usage.ts";
-import { CodexUsageTracker, normalizeCodexBreakdown } from "../src/runtime/codex/usage.ts";
+import { extractACPActiveModel, normalizeACPPromptUsage } from "../src/agents/acp/usage.ts";
+import { ClaudeUsageTracker } from "../src/agents/claude/usage.ts";
+import { CodexUsageTracker, normalizeCodexBreakdown } from "../src/agents/codex/usage.ts";
 import {
   addTokenUsage,
   buildSingleTurnUsage,
@@ -11,7 +11,7 @@ import {
   isTurnUsage,
   normalizeTokenUsage,
   subtractTokenUsage,
-} from "../src/runtime/usage.ts";
+} from "../src/agents/usage.ts";
 
 describe("shared canonical token usage utilities", () => {
   test("normalizes exclusive and inclusive inputs while preserving totalTokens invariant", () => {

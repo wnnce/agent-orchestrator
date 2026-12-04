@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { createAppServices } from "../src/app/index.ts";
+import { createAppServices } from "../src/application/services/index.ts";
 import type {
   ChannelHooks,
   InboundCommand,
   InboundCommandReply,
   InboundEnvelope,
-} from "../src/channels/types.ts";
-import type { AppConfig } from "../src/config/config.ts";
+} from "../src/application/services/channels.ts";
+import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
-import { ProjectManager } from "../src/project/manager.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
+import { ProjectManager } from "../src/application/project/manager.ts";
 
 const project: ProjectConfig = {
   id: "inbound-proj",

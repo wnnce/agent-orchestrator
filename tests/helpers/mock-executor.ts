@@ -3,7 +3,7 @@ import type {
   TaskDefinition,
   TaskExecutionContext,
   TaskRunResult,
-} from "../../src/task/types.ts";
+} from "../../src/features/tasks/types.ts";
 
 export interface MockTaskExecutorOptions {
   readonly success?: boolean | undefined;

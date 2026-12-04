@@ -3,7 +3,7 @@
  * API types from. `tests/openapi-document.test.ts` fails while the file is out of date.
  */
 import path from "node:path";
-import { buildContractDocument } from "../src/gateway/openapi-document.ts";
+import { buildContractDocument } from "../src/interfaces/gateway/openapi-document.ts";
 
 export const OPENAPI_FILE = path.resolve(import.meta.dir, "../web/openapi.json");
 

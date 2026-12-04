@@ -5,10 +5,12 @@ import {
   decide,
   type PipelineCommand,
   type PipelineMachineState,
+} from "../src/features/pipelines/index.ts";
+import {
   type PipelineNodeRunRecord,
   type PipelineNodeSnapshot,
   type PipelineRunRecord,
-} from "../src/pipeline/index.ts";
+} from "../src/domain/pipeline.ts";
 
 const NOW = "2026-11-26T10:00:00.000Z";
 const ENV = { now: NOW, newRecordId: "pact_new", newNodeRunId: "pnr_new" };

@@ -3,7 +3,7 @@ import path from "node:path";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import YAML from "yaml";
-import { createDrizzleDb } from "../src/persistence/db.ts";
+import { createDrizzleDb } from "../src/platform/persistence/db.ts";
 
 function configPathFromArgs(args: string[]): string {
   if (args.length === 0) return "config.yaml";

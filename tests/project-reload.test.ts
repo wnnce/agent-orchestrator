@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ProjectReload } from "../src/project/reload.ts";
+import { ProjectReload } from "../src/application/project/reload.ts";
 
 test("shares pending reloads by kind and continues in request order after a failure", async () => {
   const gate = Promise.withResolvers<void>();

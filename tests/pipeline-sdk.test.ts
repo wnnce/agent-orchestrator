@@ -3,20 +3,20 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { ArtifactStore } from "../src/artifacts/store.ts";
+import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { Logger } from "../src/observability/logger.ts";
-import { MemoryStore } from "../src/persistence/store.ts";
+import { Logger } from "../src/platform/observability/logger.ts";
+import { MemoryStore } from "../src/platform/persistence/store.ts";
 import {
   PipelineValidationError,
   compilePipelineBlueprint,
   defineHandler,
   definePipeline,
   node,
-} from "../src/pipeline/index.ts";
-import { ProjectRuntime } from "../src/project/runtime.ts";
-import { ACPMcpBridge } from "../src/runtime/acp/mcp-bridge.ts";
-import { piToolsFor } from "../src/runtime/pi/tools.ts";
+} from "../src/features/pipelines/index.ts";
+import { ProjectRuntime } from "../src/application/project/runtime.ts";
+import { ACPMcpBridge } from "../src/agents/acp/mcp-bridge.ts";
+import { piToolsFor } from "../src/agents/pi/tools.ts";
 import {
   FAKE_CAPABILITIES,
   type AgentRuntime,
@@ -24,15 +24,17 @@ import {
   type RuntimeContext,
   type RuntimeSession,
   type RuntimeTurn,
-} from "../src/runtime/runtime.ts";
+  type SessionTools,
+  type ToolCallResult,
+} from "../src/agents/runtime.ts";
 import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
-import { toJsonSchema, type SessionTools, type ToolCallResult } from "../src/tools/index.ts";
-import { WorkspaceManager } from "../src/workspace/workspace.ts";
+import { toJsonSchema } from "../src/core/tools/index.ts";
+import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
-import type { TurnInput } from "../src/domain/turn-input.ts";
+import type { TurnInput } from "../src/domain/turn.ts";
 
 const tempDirs: string[] = [];
-const SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
+const SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
