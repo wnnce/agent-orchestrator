@@ -1,9 +1,9 @@
 import type { ContextOptions, ScopedContext } from "../core/context/index.ts";
 import type { Origin, SessionOrigin, SessionOwner } from "../domain/origin.ts";
-import type { PipelineEngine } from "../pipeline/index.ts";
+import type { PipelineEngine } from "../features/pipelines/index.ts";
 import type { ScheduledJobs } from "../core/session/scheduled-jobs.ts";
 import type { SessionTurns } from "../core/session/turns.ts";
-import type { TaskEngine } from "../task/index.ts";
+import type { TaskEngine } from "../features/tasks/index.ts";
 import type {
   PipelineOwner,
   TaskOwner,

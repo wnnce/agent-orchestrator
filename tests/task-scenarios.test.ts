@@ -10,7 +10,7 @@ import {
   AgentTaskExecutor,
   type AgentSessionRunner,
   type TaskDefinition,
-} from "../src/task/index.ts";
+} from "../src/features/tasks/index.ts";
 import { MockTaskExecutor } from "./helpers/mock-executor.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";

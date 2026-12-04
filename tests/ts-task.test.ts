@@ -19,7 +19,7 @@ import {
   type RuntimeSession,
   type RuntimeTurn,
 } from "../src/agents/runtime.ts";
-import { loadTsTaskModule, TaskLoader } from "../src/task/index.ts";
+import { loadTsTaskModule, TaskLoader } from "../src/features/tasks/index.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 
 const SDK = JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"));

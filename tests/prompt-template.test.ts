@@ -17,7 +17,7 @@ import {
   renderPromptTemplate,
 } from "../src/core/prompt/template.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
-import { TaskLoader } from "../src/task/loader.ts";
+import { TaskLoader } from "../src/features/tasks/loader.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
@@ -227,7 +227,7 @@ Repo={{project.id}} Branch={{project.repo.baseBranch}} Author={{vars.githubAutho
       await writeFile(
         path.join(tasksDir, "feeder.ts"),
         `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/features/tasks/sdk.ts"))};
 export default defineTask({
   id: "feeder",
   name: "Feeder Task",

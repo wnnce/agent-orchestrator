@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { PipelineValidationError } from "../src/pipeline/errors.ts";
+import { PipelineValidationError } from "../src/features/pipelines/errors.ts";
 import {
   DEFAULT_REPLY_FIELDS,
   buildFieldsFromMap,
   field,
   resolveInputFields,
   validateFieldValues,
-} from "../src/pipeline/input-fields.ts";
+} from "../src/features/pipelines/input-fields.ts";
 import { type PipelineInputField } from "../src/domain/pipeline.ts";
 
 describe("pipeline input fields schema and validation", () => {

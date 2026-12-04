@@ -16,8 +16,8 @@ import {
   loadProjectPipelines,
   loadSinglePipelineFile,
   toNodesSnapshot,
-} from "../src/pipeline/index.ts";
-import { PipelineScheduler } from "../src/pipeline/scheduler.ts";
+} from "../src/features/pipelines/index.ts";
+import { PipelineScheduler } from "../src/features/pipelines/scheduler.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import {
@@ -1174,7 +1174,7 @@ export default definePipeline({
 });
 `;
     const tsTaskCode = `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/features/tasks/sdk.ts"))};
 export default defineTask({
   id: "scan",
   name: "Scan & Trigger",

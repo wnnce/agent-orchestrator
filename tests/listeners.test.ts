@@ -15,7 +15,7 @@ import {
   toLoadedListener,
   turnFailureAlerts,
   type ListenerSpec,
-} from "../src/listeners/index.ts";
+} from "../src/features/listeners/index.ts";
 import type { DomainEventType } from "../src/core/events/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { SpanKind, withSpan } from "../src/platform/observability/tracing.ts";

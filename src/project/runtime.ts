@@ -10,7 +10,7 @@ import {
 import type { Origin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRuntimeOverride } from "../domain/types.ts";
 import { MemorySessionStream, type SessionStream } from "../core/session/stream.ts";
-import { ProjectHooks } from "../hooks/registry.ts";
+import { ProjectHooks } from "../features/hooks/registry.ts";
 import type { McpClientFactory } from "../platform/mcp/index.ts";
 import { NotificationHub, NotificationOutbox } from "../platform/notifications/index.ts";
 import { Logger } from "../platform/observability/logger.ts";
@@ -21,8 +21,8 @@ import {
   ProjectExtensions,
   type DefinedExtension,
 } from "../core/extensions/index.ts";
-import { ProjectListeners } from "../listeners/index.ts";
-import { PipelineEngine } from "../pipeline/index.ts";
+import { ProjectListeners } from "../features/listeners/index.ts";
+import { PipelineEngine } from "../features/pipelines/index.ts";
 import type { AgentRuntime } from "../agents/runtime.ts";
 import { AgentRuntimes } from "../core/session/agents.ts";
 import { SessionEvents } from "../core/session/events.ts";
@@ -32,7 +32,7 @@ import { SessionManager } from "../core/session/manager.ts";
 import { ScheduledJobs } from "../core/session/scheduled-jobs.ts";
 import { SessionTurns, type TurnFinished } from "../core/session/turns.ts";
 import { SessionWorkspaces } from "../core/session/workspaces.ts";
-import { ProjectTasks } from "../task/index.ts";
+import { ProjectTasks } from "../features/tasks/index.ts";
 import {
   builtinTools,
   loadProjectTools,

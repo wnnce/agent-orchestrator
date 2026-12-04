@@ -11,7 +11,7 @@ import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { RuntimeRegistry } from "../src/agents/registry.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
-import { TaskLogBuffer } from "../src/task/index.ts";
+import { TaskLogBuffer } from "../src/features/tasks/index.ts";
 
 function makeEntry(message: string, level: LogEntry["level"] = "info"): LogEntry {
   return {
@@ -243,7 +243,7 @@ describe("TS task execution logs end-to-end persistence and API", () => {
     await writeFile(
       path.join(projectDir, "tasks", "loggy.ts"),
       `
-import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/features/tasks/sdk.ts"))};
 export default [
   defineTask({
     id: "bulk-log",

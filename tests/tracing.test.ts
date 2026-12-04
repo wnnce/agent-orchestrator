@@ -37,8 +37,8 @@ import {
   type RuntimeEvent,
   type RuntimeTurn,
 } from "../src/agents/runtime.ts";
-import { TaskEngine } from "../src/task/engine.ts";
-import type { TaskDefinition } from "../src/task/types.ts";
+import { TaskEngine } from "../src/features/tasks/engine.ts";
+import type { TaskDefinition } from "../src/features/tasks/types.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 

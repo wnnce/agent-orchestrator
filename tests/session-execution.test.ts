@@ -14,7 +14,11 @@ import { SessionEvents } from "../src/core/session/events.ts";
 import { NotificationHub, NotificationOutbox } from "../src/platform/notifications/index.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import type { DomainEvent } from "../src/core/events/index.ts";
-import { defineListener, toLoadedListener, turnFailureAlerts } from "../src/listeners/index.ts";
+import {
+  defineListener,
+  toLoadedListener,
+  turnFailureAlerts,
+} from "../src/features/listeners/index.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 
 class ControlledRuntime extends FakeRuntime {

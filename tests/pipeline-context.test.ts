@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { humanReplyMessage } from "../src/pipeline/context.ts";
+import { humanReplyMessage } from "../src/features/pipelines/context.ts";
 
 describe("humanReplyMessage", () => {
   it("hands an agent the answer to its question as JSON", () => {

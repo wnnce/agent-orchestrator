@@ -11,7 +11,7 @@ import {
   loadModules,
 } from "../src/core/modules/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { defineTask } from "../src/task/sdk.ts";
+import { defineTask } from "../src/features/tasks/sdk.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {

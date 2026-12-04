@@ -14,7 +14,7 @@ import {
   node,
   z,
   type PipelineBlueprint,
-} from "../src/pipeline/index.ts";
+} from "../src/features/pipelines/index.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";

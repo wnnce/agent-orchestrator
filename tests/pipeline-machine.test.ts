@@ -5,7 +5,7 @@ import {
   decide,
   type PipelineCommand,
   type PipelineMachineState,
-} from "../src/pipeline/index.ts";
+} from "../src/features/pipelines/index.ts";
 import {
   type PipelineNodeRunRecord,
   type PipelineNodeSnapshot,

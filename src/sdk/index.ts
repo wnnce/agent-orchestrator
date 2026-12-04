@@ -53,7 +53,7 @@ export {
   type TaskContext,
   type TaskRun,
   type TaskSpec,
-} from "../task/sdk.ts";
+} from "../features/tasks/sdk.ts";
 
 // Pipelines: `projects/<id>/pipelines/`.
 export {
@@ -68,20 +68,20 @@ export {
   type PipelineBlueprint,
   type PipelineNodeSpec,
   type TsHandlerSpec,
-} from "../pipeline/sdk.ts";
+} from "../features/pipelines/sdk.ts";
 export {
   field,
   type FieldBuilder,
   type FieldBuilderMap,
   type InferFieldValues,
-} from "../pipeline/input-fields.ts";
+} from "../features/pipelines/input-fields.ts";
 export type {
   CleanupContext,
   NodeContext,
   PipelineCleanupSpec,
   PipelineTsHandler,
   PipelineTsResult,
-} from "../pipeline/types.ts";
+} from "../features/pipelines/types.ts";
 
 // HTTP hooks: `projects/<id>/hooks/`.
 export {
@@ -90,7 +90,7 @@ export {
   type HookContext,
   type HookHandle,
   type HookSpec,
-} from "../hooks/sdk.ts";
+} from "../features/hooks/sdk.ts";
 
 // Listeners: `projects/<id>/listeners/` and `projects/.listeners/`.
 export {
@@ -98,11 +98,11 @@ export {
   type DefinedListener,
   type ListenerContext,
   type ListenerSpec,
-} from "../listeners/sdk.ts";
+} from "../features/listeners/sdk.ts";
 export {
   pipelineStatusAlerts,
   turnFailureAlerts,
   type PipelineStatusAlertsOptions,
   type TurnFailureAlertsOptions,
-} from "../listeners/presets.ts";
+} from "../features/listeners/presets.ts";
 export type { DomainEvent, DomainEventType, EventWhere } from "../core/events/index.ts";
