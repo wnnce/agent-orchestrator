@@ -16,7 +16,13 @@ import {
   type Context,
 } from "../observability/tracing.ts";
 import type { Store } from "../persistence/store.ts";
-import type { ApprovalDecision, RuntimeEvent } from "../runtime/runtime.ts";
+import type { TurnInput } from "../domain/turn-input.ts";
+import type {
+  AgentRuntime,
+  ApprovalDecision,
+  RuntimeContext,
+  RuntimeEvent,
+} from "../runtime/runtime.ts";
 import { isTurnUsage } from "../runtime/usage.ts";
 import type { AgentRuntimes } from "./agents.ts";
 import type { SessionEntity } from "./entity.ts";
@@ -73,6 +79,15 @@ interface ActiveTurn {
   output?: string;
   readonly completed: Promise<TurnOutcome | undefined>;
   readonly resolve: (outcome: TurnOutcome | undefined) => void;
+}
+
+/** A session bound to its agent runtime for the turn about to run. */
+interface BoundSession {
+  readonly entity: SessionEntity;
+  readonly workspacePath: string;
+  readonly runtime: AgentRuntime;
+  readonly context: RuntimeContext;
+  readonly runtimeSessionId: string;
 }
 
 /** What is going on in one session in this process. A session with nothing going on has none. */
@@ -396,11 +411,25 @@ export class SessionTurns {
     }
   }
 
+  /**
+   * Runs a turn in three steps, each owned by one part: bind the session to its agent runtime,
+   * prepare the turn's input, then run the turn on the runtime until it settles.
+   */
   private async runTurn(route: SessionRoute, active: ActiveTurn): Promise<void> {
+    const bound = await this.bind(route, active);
+    if (active.canceled || bound.entity.status === "closing") {
+      await this.finishTurn(route.sessionId, active, "interrupted");
+      return;
+    }
+    await this.markStarted(bound, active);
+    const input = await this.prepareInput(active);
+    await this.execute(bound, active, input);
+  }
+
+  /** Makes the session's workspace and agent runtime ready for a turn and marks it active. */
+  private async bind(route: SessionRoute, active: ActiveTurn): Promise<BoundSession> {
     const { store, events } = this.deps;
-    const sessionId = route.sessionId;
-    const { turn } = active;
-    const entity = await this.entity(sessionId);
+    const entity = await this.entity(route.sessionId);
     const workspacePath = await withSpan("workspace.prepare", {}, () =>
       this.deps.workspaces.prepare(route),
     );
@@ -413,19 +442,37 @@ export class SessionTurns {
     entity.touch();
     await entity.flush(store);
     if (resumed) await events.emit(entity.toRoute(), "session.resumed", runtime.type, {});
-    if (active.canceled || entity.status === "closing") {
+    return { entity, workspacePath, runtime, context, runtimeSessionId };
+  }
+
+  private async markStarted(bound: BoundSession, active: ActiveTurn): Promise<void> {
+    const { turn } = active;
+    await this.deps.store.updateTurn(turn.id, {
+      status: "in_progress",
+      startedAt: new Date().toISOString(),
+    });
+    await bound.entity.notifyTurnStarted(turn.id, turn.input);
+    await this.deps.events.emit(bound.entity.toRoute(), "turn.started", bound.runtime.type, {
+      turnId: turn.id,
+    });
+  }
+
+  /** The input the agent runtime receives for a turn. */
+  private async prepareInput(active: ActiveTurn): Promise<TurnInput> {
+    return { blocks: [], text: active.turn.input };
+  }
+
+  /** Starts the turn on the agent runtime and waits until it settles. */
+  private async execute(bound: BoundSession, active: ActiveTurn, input: TurnInput): Promise<void> {
+    const { runtime, context, runtimeSessionId } = bound;
+    const sessionId = bound.entity.sessionId;
+    if (active.canceled) {
       await this.finishTurn(sessionId, active, "interrupted");
       return;
     }
-    await store.updateTurn(turn.id, { status: "in_progress", startedAt: new Date().toISOString() });
-    await entity.notifyTurnStarted(turn.id, turn.input);
-    await events.emit(entity.toRoute(), "turn.started", runtime.type, { turnId: turn.id });
-    const runtimeTurn = await runtime.startTurn(context, runtimeSessionId, turn.id, {
-      blocks: [],
-      text: turn.input,
-    });
+    const runtimeTurn = await runtime.startTurn(context, runtimeSessionId, active.turn.id, input);
     active.runtimeId = runtimeTurn.id;
-    await store.updateTurn(turn.id, { runtimeTurnId: runtimeTurn.id });
+    await this.deps.store.updateTurn(active.turn.id, { runtimeTurnId: runtimeTurn.id });
     for (let event = active.early.shift(); event; event = active.early.shift()) {
       await this.processRuntimeEvent(sessionId, event);
     }
