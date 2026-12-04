@@ -11,8 +11,8 @@
 | 文档 | 覆盖源码 | 主要内容 | 状态 |
 | --- | --- | --- | --- |
 | [Pipeline](pipeline.md) | `src/pipeline/` | 状态机、节点类型（agent / code / human）、`humanWait`（`approval` / `input`）、`settle` 清理与重启恢复 | Stable |
-| [Session 与 Agent Runtime](session-and-runtime.md) | `src/session/`, `src/runtime/` | Session 生命周期、`SessionSlot` 排队与打断、Runtime 适配与事件归一化、SSE 回放与延迟唤醒 | Stable |
-| [Project、Context、模块加载与工具系统](project-and-context.md) | `src/project/`, `src/context/`, `src/modules/`, `src/tools/` | `ProjectRuntime` 组装、`Origin` 与 `ProjectContext`、快照打包热重载与工具审计 | Stable |
+| [Session 与 Agent Runtime](session-and-runtime.md) | `src/session/`, `src/runtime/` | Session 生命周期、`SessionSlot` 排队与打断、扩展与结构化回合输入、Runtime 适配与事件归一化、SSE 回放与延迟唤醒 | Stable |
+| [Project、Context、模块加载与工具系统](project-and-context.md) | `src/project/`, `src/context/`, `src/modules/`, `src/tools/`, `src/extensions/` | `ProjectRuntime` 组装、`Origin` 与 `ProjectContext`、快照打包热重载与工具审计 | Stable |
 | [Tasks、Hooks、EventBus 与 Listeners](tasks-hooks-listeners.md) | `src/task/`, `src/hooks/`, `src/listeners/`, `src/events/` | Task 调度与执行、HTTP Hook 分发、EventBus 事件与 Listener 隔离边界 | Stable |
 | [Workspace 与持久化层](workspace-and-persistence.md) | `src/workspace/`, `src/persistence/` | Git worktree 隔离、`_global_` 只读目录、`MemoryStore` / `PostgresStore` 与 Drizzle 迁移 | Stable |
 | [Gateway、应用服务、聊天通道与通知](gateway-and-channels.md) | `src/gateway/`, `src/app/`, `src/router/`, `src/channels/`, `src/notifications/` | HTTP/OpenAPI 路由、Application Services、项目路由、Feishu/WeCom 双向通道与 Outbox 通知 | Stable |

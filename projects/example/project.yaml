@@ -34,3 +34,9 @@ repository:
   auth:
     type: token
     token: "{env:GITHUB_TOKEN}"
+
+# Settings of the extensions that take part in the project's turns, by extension id.
+# `enabled: false` turns a built-in or shared extension off for this project.
+extensions:
+  branch-info:
+    includeStatus: true

@@ -22,10 +22,11 @@ projects/<projectId>/
 ├── tools/                # 可选：自定义 Agent 工具（*.ts）
 ├── hooks/                # 可选：HTTP Hook（*.ts）
 ├── listeners/            # 可选：领域事件监听器（*.ts）
+├── extensions/           # 可选：参与每轮对话的扩展（*.ts）
 └── .skills/              # 可选：项目专属 Agent Skills（<skill-name>/SKILL.md）
 ```
 
-> 跨所有项目生效的全局配置可放在 `projects/.listeners/` 和 `projects/.skills/`。
+> 跨所有项目生效的全局配置可放在 `projects/.listeners/`、`projects/.extensions/` 和 `projects/.skills/`。
 
 ## 2. 最小项目配置
 
@@ -102,19 +103,26 @@ FEISHU_WEBHOOK_SECRET=...
 
 详细接口见 [Listeners 参考](../references/listeners.md)。
 
-### 3.6 项目 Skills（`.skills/`）
+### 3.6 对话扩展（`extensions/`）
+
+用 `defineExtension` 在每轮对话的固定阶段给 Agent 补充上下文：上下文新开时给规则（`instructions`），每轮开始前给本轮相关的信息（`beforeTurn`），每轮结束后做观察（`afterTurn`）。扩展只追加上下文块，不改写用户原文，每轮附了什么可以在 Web 会话页展开查看。扩展还可以自带 Agent 工具；在 `project.yaml` 的 `extensions.<id>` 下配置选项或用 `enabled: false` 关闭。
+
+详细接口见 [Extensions 参考](../references/extensions.md)。
+
+### 3.7 项目 Skills（`.skills/`）
 
 在 `projects/<projectId>/.skills/<skill-name>/SKILL.md` 放置技能说明，编排器会自动把全局 `projects/.skills/` 和本项目 `.skills/` 挂载给对应运行时。
 
 ## 4. 验证与热重载
 
-新增项目（新目录）或修改 `project.yaml` / `tools/` / `projects/.listeners/` 后需要重启服务；修改已有项目的 `tasks/`、`hooks/`、`listeners/`、`pipelines/` 后，可直接调用热重载接口生效：
+新增项目（新目录）或修改 `project.yaml` / `tools/` / `projects/.listeners/` 后需要重启服务；修改已有项目的 `tasks/`、`hooks/`、`listeners/`、`pipelines/`、`extensions/`（含共享的 `projects/.extensions/`）后，可直接调用热重载接口生效：
 
 ```bash
 curl -X POST http://127.0.0.1:7070/api/v1/projects/my-app/reload/tasks
 curl -X POST http://127.0.0.1:7070/api/v1/projects/my-app/reload/pipelines
 curl -X POST http://127.0.0.1:7070/api/v1/projects/my-app/reload/hooks
 curl -X POST http://127.0.0.1:7070/api/v1/projects/my-app/reload/listeners
+curl -X POST http://127.0.0.1:7070/api/v1/projects/my-app/reload/extensions
 ```
 
 查看已加载状态：

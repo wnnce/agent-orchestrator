@@ -2,7 +2,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| **Status** | `Draft` |
+| **Status** | `Implemented` |
 | **Target Module** | `src/extensions/`（新增）、`src/session/`（新增 `extensions.ts`）、`src/runtime/`、`src/tools/`、`src/domain/`、`src/project/`、`src/gateway/contracts/`、`web/`、`projects/example/` |
 | **Base Commit** | `ac3b6f13d99c69a54927f1da48667aa963035ddd` |
 | **Created** | `2026-12-04` |
@@ -214,7 +214,7 @@ interface ContextBlock {
   | Codex | `turn/start` 的 `input: [{ type: "text", text }]` | 每个块一个 `text` 项，再加原文 |
   | Claude | `SDKUserMessage.message.content` 是字符串 | content 数组，每段一个 `text` block |
   | ACP | `session/prompt` 的 `prompt: [{ type: "text", text }]` | 每个块一个 `ContentBlock` |
-  | Pi | `session.prompt(text)` | `sendUserMessage(parts)`；若它与 `prompt` 的执行语义不一致，由 Pi 适配器自己处理，不影响契约 |
+  | Pi | `session.prompt(text)` | 每个块用 `sendCustomMessage(..., { deliverAs: "nextTurn" })` 作为隐藏消息随下一次运行发送，原文仍走 `prompt(text)`（见 §7） |
   | Fake | 记录字符串 | 记录 `TurnInput`，测试可直接断言块 |
 
 - 每段的文本由 `src/runtime/` 里的 `contextBlockText(block)` 给出：用标签标明来源，让模型知道这不是用户说的话。它只描述单个块，不负责拼接：
@@ -362,4 +362,12 @@ extensions:
 
 ## 7. 实现说明
 
-落地后补充。
+- **与原提案的差异**：
+  - **Pi 的输入方式**：Pi 的 `sendUserMessage(parts)` 只是把多段文本用换行拼接后调用 `prompt`，并关闭了模板展开，会让用户的 `/skill:` 失效，不是真正的多段入口。改为把每个块作为 `orchestrator-context` 类型的隐藏 custom message（`display: false`、`deliverAs: "nextTurn"`）随下一次运行发送，原文仍走 `prompt(text)`。因此在 Pi 里，块排在原文之后，作为独立的 user 消息到达模型。
+  - **指令按扩展判断**：原稿写的是“纪元内有任一指令块即视为已有指令”。实现改为按扩展分别判断，使返回空的扩展和纪元中途通过重载新加入的扩展能在下一轮给出指令（已改入 §3.5）。
+  - **`turn.context` 只在有块时写入**：所有扩展都返回空时不写空事件；`epoch.fresh` 相应定义为“当前纪元里还没有任何扩展贡献过上下文”（已改入 §3.6）。
+  - **阶段函数声明为方法**：`instructions` / `beforeTurn` / `afterTurn` 在 `ExtensionSpec` 里是方法签名，使声明了不同 `options` 类型的扩展可以放进同一个列表（参数双变）。
+  - **回合流程拆分**：`runTurn` 拆为 bind → markStarted → prepareInput → execute，结算仍由 `finishTurn` 负责；准备输入期间到达的中断会在交给运行时之前结算为 `interrupted`。
+  - **`afterTurn` 的范围**：只对已经准备过输入的回合调用；在绑定运行时之前就被取消的回合不调用。
+- **测试说明**：ACP 适配器目前没有运行时级的单元测试，其多段输入映射只由类型检查覆盖。Web 的渲染由 reducer 单元测试、类型检查和构建覆盖，未做浏览器验证。
+- **同步更新的文档**：新增 [references/extensions.md](../../references/extensions.md)；更新 [architecture/session-and-runtime.md](../../architecture/session-and-runtime.md)、[architecture/project-and-context.md](../../architecture/project-and-context.md)、[references/project-reload.md](../../references/project-reload.md)、[references/config-and-project-yaml.md](../../references/config-and-project-yaml.md)、[references/project-context-and-tools.md](../../references/project-context-and-tools.md)、[guides/authoring-projects.md](../../guides/authoring-projects.md)、各级索引与 `AGENTS.md`；示例见 `projects/example/extensions/branch-info.ts`。

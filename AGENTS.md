@@ -60,13 +60,17 @@ HTTP `Gateway`, and owns startup and shutdown order.
     event hub. Process-local execution state does not go here.
   - `SessionLifecycle`: create, get, rename, close, archive, idle sweep, startup reconcile.
   - `SessionTurns`: per-session `SessionSlot` (queue, active turn, pump), runtime events, finishing
-    turns; submit / steer / interrupt / compact / approve.
+    turns; submit / steer / interrupt / compact / approve. A turn runs as bind → start → prepare
+    input → execute → settle.
+  - `SessionExtensions`: calls the project's extensions for each turn and builds its `TurnInput`
+    (context blocks plus the submitted text); what the agent already has is read from the
+    session's events (context epochs), never cached.
   - `AgentRuntimes`: the single place that resolves runtime, model, and reasoning effort, and binds
     or releases runtime sessions.
   - `SessionEvents` (ordered event writes), `SessionStream` (each session's live event stream
     with replay and cursors, read by SSE and the chat channels), `SessionWorkspaces`,
     `ScheduledJobs` (agent-scheduled wake-ups), `TurnTrace`.
-- Dependencies point one way: lifecycle → turns → agent runtimes → events. The few reverse calls
+- Dependencies point one way: lifecycle → turns → extensions / agent runtimes → events. The few reverse calls
   are explicit callbacks injected at construction. Do not introduce an event bus between parts.
 - `src/workspace/`: base repository sync and one worktree per session on branch
   `agent/<sessionId>`. The built-in `_global_` project shares the `projects/` directory read-only.
@@ -89,7 +93,8 @@ HTTP `Gateway`, and owns startup and shutdown order.
 
 ### Project context and project code
 
-- `src/context/`: an explicit `Origin` (`session` | `task` | `pipeline` | `hook` | `listener`)
+- `src/context/`: an explicit `Origin` (`session` | `task` | `pipeline` | `pipeline_cleanup` |
+  `hook` | `listener` | `extension`)
   and the `ProjectContext` that acts for it: `notify`, `artifacts`, `mcp`, `sessions`,
   `pipelines`, `events` (custom `x.*` events), `render`, `logger`, `signal`. `ProjectRuntime.createContext` is the only factory. Origin decides
   ownership, audit fields, log fields, and span attributes; never fake a session ID to attribute
@@ -110,6 +115,9 @@ HTTP `Gateway`, and owns startup and shutdown order.
   - `src/listeners/`: `defineListener` and the ready-made `pipelineStatusAlerts` /
     `turnFailureAlerts`; `ProjectListeners` loads them and hands them their events. See
     `docs/references/listeners.md`.
+  - `src/extensions/`: `defineExtension` (`instructions`, `beforeTurn`, `afterTurn`, tools);
+    `ProjectExtensions` loads built-in, shared and project extensions. See
+    `docs/references/extensions.md`.
 
 ### Cross-cutting
 
@@ -123,8 +131,8 @@ HTTP `Gateway`, and owns startup and shutdown order.
   separate from two-way `channels/`.
 - `src/domain/`: shared types, canonical events, IDs, origins, and the `AppError` hierarchy.
 - `src/observability/`: `Logger` and OpenTelemetry tracing.
-- `src/modules/`: how project code files are loaded, shared by pipelines, tools, tasks, hooks and
-  listeners: which files count, import with a timeout and change detection, and skipping a broken
+- `src/modules/`: how project code files are loaded, shared by pipelines, tools, tasks, hooks,
+  listeners and extensions: which files count, import with a timeout and change detection, and skipping a broken
   file or a duplicate id without affecting the rest.
 - `src/config/`, `src/mcp/`, `src/prompt/`, `src/artifacts/`: config loading, MCP client, prompt
   templates, artifact storage.
@@ -140,7 +148,8 @@ implementation-notes section that records where the implementation diverged.
 
 - Each project is `projects/<id>/` with `project.yaml`, optional `.env`, `scripts/init.sh` and
   `scripts/sync.sh`, and optional `tasks/`, `pipelines/`, `tools/`, `hooks/`, `listeners/`,
-  `.skills/`. `projects/.listeners/` and `projects/.skills/` apply to every project.
+  `extensions/`, `.skills/`. `projects/.listeners/`, `projects/.extensions/` and
+  `projects/.skills/` apply to every project.
 - Only `projects/example/`, `projects/AGENTS.md`, `projects/Taskfile.yaml`, and
   `projects/*.example.*` are tracked. Other project directories are the user's local projects; do
   not commit them.
