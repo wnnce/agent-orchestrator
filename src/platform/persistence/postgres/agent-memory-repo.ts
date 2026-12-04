@@ -93,8 +93,6 @@ export class PostgresAgentMemoryRepo implements AgentMemoryStore {
         originKind: event.source.originKind,
         originId: event.source.originId,
         turnId: event.source.turnId ?? null,
-        rank: event.rank,
-        score: event.score,
         data: event.data ? { ...event.data } : null,
         createdAt: new Date(event.createdAt),
       })),
@@ -280,8 +278,6 @@ function toEvent(row: AgentMemoryEventRow): MemoryEventRecord {
       originId: row.originId,
       ...(row.turnId ? { turnId: row.turnId } : {}),
     },
-    rank: row.rank,
-    score: row.score,
     data: row.data,
     createdAt: row.createdAt.toISOString(),
   };

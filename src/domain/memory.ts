@@ -81,25 +81,15 @@ export interface MemoryRevisionRecord {
   readonly createdAt: string;
 }
 
-export const MEMORY_EVENT_KINDS = [
-  "recall",
-  "recalled",
-  "browse",
-  "search",
-  "read",
-  "saved",
-  "forgotten",
-] as const;
+export const MEMORY_EVENT_KINDS = ["browse", "search", "read", "saved", "forgotten"] as const;
 export type MemoryEventKind = (typeof MEMORY_EVENT_KINDS)[number];
 
-/** One use of the memory by an agent or project code, for the recall metrics. */
+/** One use of the memory by an agent or project code, for the usage metrics. */
 export interface MemoryEventRecord {
   readonly projectId: string;
   readonly kind: MemoryEventKind;
   readonly memoryId: number | null;
   readonly source: MemoryChangeSource;
-  readonly rank: number | null;
-  readonly score: number | null;
   readonly data: Readonly<Record<string, unknown>> | null;
   readonly createdAt: string;
 }
@@ -191,19 +181,6 @@ export interface MemorySearchHit {
   readonly score: number;
   /** Part of the body around a match, when the body matched. */
   readonly snippet?: string | undefined;
-}
-
-export interface MemoryRecallOptions {
-  readonly limit: number;
-  /** Hashes not to recall again, e.g. those recalled earlier in the context epoch. */
-  readonly exclude?: readonly string[] | undefined;
-}
-
-export interface MemoryRecallHit {
-  readonly hash: string;
-  readonly title: string;
-  readonly keywords: readonly string[];
-  readonly score: number;
 }
 
 export interface MemorySaveInput {

@@ -324,7 +324,7 @@ describe("memory directory maintenance", () => {
   });
 });
 
-describe("memory search and recall", () => {
+describe("memory search", () => {
   const nginxMemory: MemorySaveInput = {
     title: "nginx reload 前先跑 nginx -t 检查配置",
     body: "配置写错时直接 reload 会让服务挂掉，所以先测试。",
@@ -367,20 +367,6 @@ describe("memory search and recall", () => {
     expect(ranked[0]?.hash).toBe(hashes[1]);
   });
 
-  test("recall skips short inputs, keeps strong matches only and leaves out excluded ones", async () => {
-    const { pool, hashes } = await poolWith(dockerMemory, nginxMemory, schemaMemory);
-    expect(pool.recall("继续", { limit: 3 })).toEqual({ hits: [], skipped: "short_input" });
-
-    const { hits } = pool.recall("nginx reload 之后服务挂掉了怎么办", { limit: 3 });
-    expect(hits.map((hit) => hit.hash)).toEqual([hashes[1]!]);
-    expect(hits[0]).toMatchObject({ keywords: ["nginx"] });
-
-    expect(
-      pool.recall("nginx reload 之后服务挂掉了怎么办", { limit: 3, exclude: [hashes[1]!] }).hits,
-    ).toEqual([]);
-    expect(pool.recall("完全无关的一句话，讨论天气和午饭", { limit: 3 }).hits).toEqual([]);
-  });
-
   test("a new memory much like an existing one is pointed out", async () => {
     const { pool, hashes } = await poolWith(dockerMemory);
     const result = await pool.save(
@@ -412,7 +398,6 @@ describe("memory events", () => {
     const ctx = memory(session("turn_9"));
     const id = pool.memoryId(hashes[0]!);
 
-    ctx.recall("docker 里 bun install 很慢", { limit: 3 });
     ctx.search("缓存");
     ctx.browse("docker");
     ctx.read(hashes);
@@ -421,25 +406,20 @@ describe("memory events", () => {
     const events = store.events.map((event) => ({
       kind: event.kind,
       memoryId: event.memoryId,
-      rank: event.rank,
       data: event.data,
     }));
     expect(events).toEqual([
-      { kind: "recall", memoryId: null, rank: null, data: { hits: 1 } },
-      { kind: "recalled", memoryId: id!, rank: 1, data: null },
       {
         kind: "search",
         memoryId: null,
-        rank: null,
         data: { query: "缓存", keywords: [], hits: 1, memoryIds: [id!] },
       },
       {
         kind: "browse",
         memoryId: null,
-        rank: null,
         data: { level: "keyword", target: "docker", memoryIds: [id!] },
       },
-      { kind: "read", memoryId: id!, rank: null, data: null },
+      { kind: "read", memoryId: id!, data: null },
     ]);
     for (const event of store.events) {
       expect(event.source).toEqual({ originKind: "session", originId: "ses_1", turnId: "turn_9" });
@@ -515,7 +495,7 @@ describe("memory events", () => {
 });
 
 describe("memory metrics", () => {
-  test("attributes reads within a turn to recall, browsing or search, and counts writes", async () => {
+  test("attributes reads within a turn to browsing or search, and counts writes", async () => {
     const { pool, store, hashes } = await poolWith(dockerMemory, {
       title: "nginx reload 前先跑 nginx -t 检查配置",
       body: "先测试配置。",
@@ -530,39 +510,27 @@ describe("memory metrics", () => {
       ...rest,
     });
     const events: MemoryEventRecord[] = [
-      // Turn 1: both recalled, docker read.
-      inTurn("t1", { kind: "recall", data: { hits: 2 } }),
-      inTurn("t1", { kind: "recalled", memoryId: docker!, rank: 1 }),
-      inTurn("t1", { kind: "recalled", memoryId: nginx!, rank: 2 }),
+      // Turn 1: docker listed under its keyword and read.
+      inTurn("t1", { kind: "browse", data: { level: "keyword", memoryIds: [docker!] } }),
       inTurn("t1", { kind: "read", memoryId: docker! }),
-      // Turn 2: nothing recalled; nginx found by an empty then a good search, and read.
-      inTurn("t2", { kind: "recall", data: { hits: 0 } }),
+      // Turn 2: nginx found by an empty then a good search, and read.
       inTurn("t2", { kind: "search", data: { query: "反向代理", hits: 0, memoryIds: [] } }),
       inTurn("t2", { kind: "search", data: { query: "nginx", hits: 1, memoryIds: [nginx!] } }),
       inTurn("t2", { kind: "read", memoryId: nginx! }),
-      // Turn 3: too short; a new memory much like an existing one.
-      inTurn("t3", { kind: "recall", data: { hits: 0, skipped: "short_input" } }),
+      // Turn 3: a new memory much like an existing one.
       inTurn("t3", { kind: "saved", memoryId: docker!, data: { op: "create", similarTop: 0.8 } }),
+      // Project code outside a turn reads by hash.
+      { ...event("read", at), memoryId: nginx! },
     ];
     const metrics = computeMemoryMetrics(events, await snapshotOf(store), {
       days: 30,
       since: new Date("2026-11-04T00:00:00.000Z"),
     });
 
-    expect(metrics.recall).toEqual({
-      runs: 3,
-      skipped: 1,
-      triggered: 1,
-      triggerRate: 0.5,
-      recalled: 2,
-      adopted: 1,
-      adoptionRate: 0.5,
-      coverage: 0.5,
-      meanAdoptedRank: 1,
-    });
     expect(metrics.lookup).toMatchObject({
-      reads: 2,
-      readsBy: { recall: 1, browse: 0, search: 1, direct: 0 },
+      turns: 2,
+      reads: 3,
+      readsBy: { browse: 1, search: 1, direct: 1 },
       searches: 2,
       zeroResultRate: 0.5,
       searchAdoptionRate: 1,
@@ -582,7 +550,7 @@ describe("memory metrics", () => {
     });
   });
 
-  test("lists memories recalled often but never read, and those nothing touched", async () => {
+  test("lists memories searches found often but nobody read, and those nothing touched", async () => {
     const { pool, store, hashes } = await poolWith(dockerMemory, {
       title: "nginx reload 前先跑 nginx -t 检查配置",
       body: "先测试配置。",
@@ -590,16 +558,16 @@ describe("memory metrics", () => {
       newKeywords: [{ name: "nginx", category: "部署" }],
     });
     const docker = pool.memoryId(hashes[0]!)!;
-    const recalled = Array.from({ length: 5 }, (_, i) => ({
-      ...event("recalled", "2026-12-03T00:00:00.000Z"),
-      memoryId: docker,
+    const found = Array.from({ length: 5 }, (_, i) => ({
+      ...event("search", "2026-12-03T00:00:00.000Z"),
+      data: { query: "docker", hits: 1, memoryIds: [docker] },
       source: { originKind: "session" as const, originId: "ses_1", turnId: `t${i}` },
     }));
-    const metrics = computeMemoryMetrics(recalled, await snapshotOf(store), {
+    const metrics = computeMemoryMetrics(found, await snapshotOf(store), {
       days: 7,
       since: new Date("2026-11-27T00:00:00.000Z"),
     });
-    expect(metrics.health.noisy).toMatchObject([{ hash: hashes[0], recalled: 5 }]);
+    expect(metrics.health.noisy).toMatchObject([{ hash: hashes[0], found: 5 }]);
     expect(metrics.health.dormant.map((memory) => memory.hash)).toEqual([hashes[1]!]);
   });
 
@@ -622,8 +590,6 @@ function event(
     kind,
     memoryId: null,
     source: { originKind: "session", originId: "ses_1" },
-    rank: null,
-    score: null,
     data: null,
     createdAt,
   };

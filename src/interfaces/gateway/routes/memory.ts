@@ -19,7 +19,7 @@ export interface MemoryRouteDeps {
   readonly projects: ProjectManager;
 }
 
-/** People's access to a project's memory: browsing, correcting and the recall metrics. */
+/** People's access to a project's memory: browsing, correcting and the usage metrics. */
 export function createMemoryRouter(deps: MemoryRouteDeps): OpenAPIHono {
   const router = createOpenAPIApp();
   const memory = (projectId: string) => deps.projects.memory(projectId);

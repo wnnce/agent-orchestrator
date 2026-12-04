@@ -110,21 +110,10 @@ export const memoryMetricsSchema = z
   .object({
     days: z.number().int(),
     since: z.string(),
-    recall: z.object({
-      runs: z.number().int(),
-      skipped: z.number().int(),
-      triggered: z.number().int(),
-      triggerRate: rateSchema,
-      recalled: z.number().int(),
-      adopted: z.number().int(),
-      adoptionRate: rateSchema,
-      coverage: rateSchema,
-      meanAdoptedRank: z.number().nullable(),
-    }),
     lookup: z.object({
+      turns: z.number().int(),
       reads: z.number().int(),
       readsBy: z.object({
-        recall: z.number().int(),
         browse: z.number().int(),
         search: z.number().int(),
         direct: z.number().int(),
@@ -144,9 +133,6 @@ export const memoryMetricsSchema = z
       created: z.number().int(),
       updated: z.number().int(),
       forgotten: z.number().int(),
-      perHundredTurns: z
-        .object({ created: z.number(), updated: z.number(), forgotten: z.number() })
-        .nullable(),
       duplicateSuspects: z.number().int(),
       duplicateSuspectRate: rateSchema,
     }),
@@ -156,7 +142,7 @@ export const memoryMetricsSchema = z
       memories: z.object({ active: z.number().int(), archived: z.number().int() }),
       singleMemoryKeywordRate: rateSchema,
       dormant: z.array(memorySummarySchema).readonly(),
-      noisy: z.array(memorySummarySchema.extend({ recalled: z.number().int() })).readonly(),
+      noisy: z.array(memorySummarySchema.extend({ found: z.number().int() })).readonly(),
     }),
   })
   .openapi("MemoryMetrics");
@@ -371,7 +357,7 @@ export const getMemoryMetricsRoute = createRoute({
   method: "get",
   path: "/projects/{projectId}/memory/metrics",
   tags: TAGS,
-  summary: "How well the memory served the project's agents: recall, lookup, writes, health",
+  summary: "How well the memory served the project's agents: lookup, writes, health",
   request: {
     params: projectIdParamSchema,
     query: z.object({

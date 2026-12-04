@@ -10,8 +10,6 @@ import type { Logger } from "../../platform/observability/logger.ts";
 import type {
   MemoryBrowseResult,
   MemoryForgetInput,
-  MemoryRecallHit,
-  MemoryRecallOptions,
   MemorySaveInput,
   MemorySaveResult,
   MemorySearchHit,
@@ -58,7 +56,7 @@ export interface ProjectContext {
  * The project's memory: what agents learned while working, under a two-level directory of
  * categories and keywords. Reading is served from memory and returns at once; saving and
  * forgetting are written to the database first. What this context reads, finds and saves is
- * recorded for the memory's recall metrics, attributed to its origin.
+ * recorded for the memory's usage metrics, attributed to its origin.
  */
 export interface ProjectMemory {
   /** The whole directory, for showing it to an agent; not recorded as a use. */
@@ -69,11 +67,9 @@ export interface ProjectMemory {
   search(query: string, options?: MemorySearchOptions): MemorySearchHit[];
   /** Active memories in full, by hash. */
   read(hashes: readonly string[]): MemoryView[];
-  /** The memories that look relevant to a turn's input; nothing for a very short input. */
-  recall(query: string, options: MemoryRecallOptions): MemoryRecallHit[];
   /** Creates a memory, or updates the one `input.hash` names at `input.version`. */
   save(input: MemorySaveInput): Promise<MemorySaveResult>;
-  /** Archives a memory that no longer holds; it leaves search and recall. */
+  /** Archives a memory that no longer holds; it leaves search. */
   forget(input: MemoryForgetInput): Promise<MemoryView>;
 }
 

@@ -98,7 +98,7 @@ const saveTool = defineTool({
 const forgetTool = defineTool({
   name: "memory_forget",
   description:
-    "Retire a project memory that is wrong or no longer holds. It leaves search and recall; people can still see and restore it.",
+    "Retire a project memory that is wrong or no longer holds. It leaves search; people can still see and restore it.",
   input: z.object({
     hash,
     version: z.number().int().positive(),
@@ -112,7 +112,8 @@ const forgetTool = defineTool({
 const RULES = `You have a project memory: lessons earlier sessions of this project saved for later ones. Memories hang under keywords, and keywords under categories; the directory below lists them with how many memories each has.
 
 Using it:
-- Before starting on a task, look for memories about it: memory_browse a keyword from the directory, or memory_search with the words of the task. When memory titles come with a turn, read those that bear on your work with memory_read.
+- Before starting on a task, look for memories about it: memory_browse a keyword from the directory, or memory_search with the words of the task. Read those that bear on your work with memory_read.
+- When you run into an error or something unexpected, memory_search for it (for example with the error message) before working it out from scratch.
 - A memory says what was true when it was saved. If one turns out wrong or stale, fix it with memory_save or retire it with memory_forget.
 
 Saving:
@@ -126,42 +127,18 @@ const DIRECTORY_BUDGET = 4_000 - RULES.length - 200;
 /** How many keywords a category shows when the full directory does not fit. */
 const COMPACT_KEYWORDS = 3;
 
-const options = z
-  .object({
-    recall: z
-      .object({
-        enabled: z.boolean().default(true),
-        limit: z.number().int().min(1).max(10).default(3),
-      })
-      .strict()
-      .default({ enabled: true, limit: 3 }),
-  })
-  .strict();
-
 /**
- * The project memory: its rules and directory once per context epoch, the titles of memories
- * that look relevant before each turn, and the tools to browse, search, read, save and forget.
+ * The project memory: its rules and directory once per context epoch, and the tools to browse,
+ * search, read, save and forget. Agents look memories up themselves; nothing is recalled for
+ * them.
  */
 export const memoryExtension = defineExtension({
   id: "memory",
   name: "Project memory",
-  description: "Lessons the project's agents saved, offered to its later sessions",
-  options,
+  description: "Lessons the project's agents saved, for its later sessions to look up",
   tools: [browseTool, searchTool, readTool, saveTool, forgetTool],
   instructions(ctx) {
     return `${RULES}\n\n${directory(ctx.memory.tree())}`;
-  },
-  beforeTurn(ctx) {
-    const { recall } = ctx.extension.options;
-    if (!recall.enabled) return undefined;
-    const exclude = ctx.epoch.blocks.flatMap((block) => recalledHashes(block.summary));
-    const hits = ctx.memory.recall(ctx.turn.input, { limit: recall.limit, exclude });
-    if (hits.length === 0) return undefined;
-    const lines = hits.map((hit) => `- [${hit.hash}] ${hit.title} (${hit.keywords.join(", ")})`);
-    return {
-      text: `Project memories that may be relevant (titles only; read the full text with memory_read):\n${lines.join("\n")}`,
-      summary: { recalled: hits.map(({ hash, score }) => ({ hash, score })) },
-    };
   },
 });
 
@@ -196,16 +173,4 @@ function directory(tree: MemoryTree): string {
   const rest = lines.length - kept.length;
   if (rest > 0) kept.push(`... ${rest} more categories; see memory_browse`);
   return [header, ...kept].join("\n");
-}
-
-/** The hashes a block of this extension recalled, from its summary. */
-function recalledHashes(summary: unknown): string[] {
-  if (typeof summary !== "object" || summary === null) return [];
-  const recalled = (summary as { recalled?: unknown }).recalled;
-  if (!Array.isArray(recalled)) return [];
-  return recalled.flatMap((entry) =>
-    typeof entry === "object" && entry !== null && typeof entry.hash === "string"
-      ? [entry.hash as string]
-      : [],
-  );
 }

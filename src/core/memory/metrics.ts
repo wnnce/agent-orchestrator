@@ -3,35 +3,20 @@ import type { MemorySnapshot } from "./snapshot.ts";
 
 /** A new memory this alike an existing one (0 to 1) counts as a likely duplicate. */
 export const DUPLICATE_SIMILARITY = 0.6;
-/** A memory recalled this often without ever being read is probably badly titled. */
-const NOISY_MIN_RECALLS = 5;
+/** A memory searches found this often without it ever being read is probably badly titled. */
+const NOISY_MIN_FINDS = 5;
 const LIST_LIMIT = 20;
 
 /** How a memory an agent read was found. */
-export type MemoryLookupPath = "recall" | "browse" | "search" | "direct";
+export type MemoryLookupPath = "browse" | "search" | "direct";
 
 /** How well the memory served the project's agents over a period. Rates are null without data. */
 export interface MemoryMetrics {
   readonly days: number;
   readonly since: string;
-  readonly recall: {
-    /** Turns the memory extension looked for memories to recall in. */
-    readonly runs: number;
-    /** Runs skipped because the input was too short to search with. */
-    readonly skipped: number;
-    /** Runs that recalled at least one memory. */
-    readonly triggered: number;
-    readonly triggerRate: number | null;
-    readonly recalled: number;
-    /** Recalled memories the agent read in the same turn. */
-    readonly adopted: number;
-    readonly adoptionRate: number | null;
-    /** Of the memories read in turns with a recall, the share recall had offered. */
-    readonly coverage: number | null;
-    /** The average rank (from 1) of the adopted memories. */
-    readonly meanAdoptedRank: number | null;
-  };
   readonly lookup: {
+    /** Turns that browsed, searched or read the memory. */
+    readonly turns: number;
     readonly reads: number;
     readonly readsBy: Readonly<Record<MemoryLookupPath, number>>;
     readonly searches: number;
@@ -50,12 +35,6 @@ export interface MemoryMetrics {
     readonly created: number;
     readonly updated: number;
     readonly forgotten: number;
-    /** Per hundred turns with a recall run. */
-    readonly perHundredTurns: {
-      readonly created: number;
-      readonly updated: number;
-      readonly forgotten: number;
-    } | null;
     readonly duplicateSuspects: number;
     readonly duplicateSuspectRate: number | null;
   };
@@ -65,20 +44,18 @@ export interface MemoryMetrics {
     readonly memories: { readonly active: number; readonly archived: number };
     /** The share of keywords with a single active memory. */
     readonly singleMemoryKeywordRate: number | null;
-    /** Active memories nothing recalled, listed, found or read in the period. */
+    /** Active memories nothing listed, found or read in the period. */
     readonly dormant: readonly MemorySummary[];
-    /** Memories recalled again and again but never read. */
-    readonly noisy: readonly (MemorySummary & { readonly recalled: number })[];
+    /** Memories searches found again and again but nobody read. */
+    readonly noisy: readonly (MemorySummary & { readonly found: number })[];
   };
 }
 
 /** What one turn did with the memory. */
 interface TurnUse {
-  readonly recalled: Map<number, number>;
   readonly browsed: Set<number>;
   readonly searched: Set<number>;
   readonly read: Set<number>;
-  recallRan: boolean;
 }
 
 /** Computes the metrics from a period's events and the pool as it is now. */
@@ -93,22 +70,12 @@ export function computeMemoryMetrics(
     if (!turnId) return undefined;
     let use = turns.get(turnId);
     if (!use) {
-      use = {
-        recalled: new Map(),
-        browsed: new Set(),
-        searched: new Set(),
-        read: new Set(),
-        recallRan: false,
-      };
+      use = { browsed: new Set(), searched: new Set(), read: new Set() };
       turns.set(turnId, use);
     }
     return use;
   };
 
-  let runs = 0;
-  let skipped = 0;
-  let triggered = 0;
-  let recalled = 0;
   let searches = 0;
   let zeroResultSearches = 0;
   let searchHits = 0;
@@ -119,28 +86,15 @@ export function computeMemoryMetrics(
   let duplicateSuspects = 0;
   const browses = { root: 0, category: 0, keyword: 0 };
   const zeroResultQueries: string[] = [];
-  const recalls = new Map<number, number>();
+  const finds = new Map<number, number>();
   const reads = new Map<number, number>();
   const seen = new Set<number>();
 
   for (const event of events) {
-    const use = turnOf(event);
     const data = event.data ?? {};
     switch (event.kind) {
-      case "recall":
-        runs++;
-        if (data.skipped !== undefined) skipped++;
-        else if (numberField(data, "hits") > 0) triggered++;
-        if (use) use.recallRan = true;
-        break;
-      case "recalled":
-        if (event.memoryId === null) break;
-        recalled++;
-        recalls.set(event.memoryId, (recalls.get(event.memoryId) ?? 0) + 1);
-        seen.add(event.memoryId);
-        use?.recalled.set(event.memoryId, event.rank ?? 0);
-        break;
       case "browse": {
+        const use = turnOf(event);
         const level = data.level;
         if (level === "root" || level === "category" || level === "keyword") browses[level]++;
         for (const id of idsField(data)) {
@@ -150,6 +104,7 @@ export function computeMemoryMetrics(
         break;
       }
       case "search": {
+        const use = turnOf(event);
         searches++;
         const ids = idsField(data);
         searchHits += ids.length;
@@ -159,17 +114,20 @@ export function computeMemoryMetrics(
         }
         for (const id of ids) {
           seen.add(id);
+          finds.set(id, (finds.get(id) ?? 0) + 1);
           use?.searched.add(id);
         }
         break;
       }
-      case "read":
+      case "read": {
         if (event.memoryId === null) break;
+        const use = turnOf(event);
         reads.set(event.memoryId, (reads.get(event.memoryId) ?? 0) + 1);
         seen.add(event.memoryId);
         if (use) use.read.add(event.memoryId);
         else directReads++;
         break;
+      }
       case "saved":
         if (data.op === "create") {
           created++;
@@ -184,56 +142,29 @@ export function computeMemoryMetrics(
     }
   }
 
-  const readsBy: Record<MemoryLookupPath, number> = {
-    recall: 0,
-    browse: 0,
-    search: 0,
-    direct: directReads,
-  };
-  let adopted = 0;
-  let adoptedRankSum = 0;
-  let readsInRecallTurns = 0;
+  const readsBy: Record<MemoryLookupPath, number> = { browse: 0, search: 0, direct: directReads };
   let searchAdopted = 0;
   for (const use of turns.values()) {
     for (const id of use.read) {
-      const path: MemoryLookupPath = use.recalled.has(id)
-        ? "recall"
-        : use.browsed.has(id)
-          ? "browse"
-          : use.searched.has(id)
-            ? "search"
-            : "direct";
+      const path: MemoryLookupPath = use.browsed.has(id)
+        ? "browse"
+        : use.searched.has(id)
+          ? "search"
+          : "direct";
       readsBy[path]++;
-      if (use.recallRan) readsInRecallTurns++;
       if (use.searched.has(id)) searchAdopted++;
-    }
-    for (const [id, rank] of use.recalled) {
-      if (!use.read.has(id)) continue;
-      adopted++;
-      adoptedRankSum += rank;
     }
   }
 
   const memories = snapshot.allMemories();
   const active = memories.filter((memory) => memory.status === "active");
   const keywords = snapshot.categories().flatMap((category) => snapshot.keywordsIn(category.id));
-  const perHundred = (count: number) => Math.round((count / runs) * 10_000) / 100;
 
   return {
     days: period.days,
     since: period.since.toISOString(),
-    recall: {
-      runs,
-      skipped,
-      triggered,
-      triggerRate: rate(triggered, runs - skipped),
-      recalled,
-      adopted,
-      adoptionRate: rate(adopted, recalled),
-      coverage: rate(readsBy.recall, readsInRecallTurns),
-      meanAdoptedRank: adopted > 0 ? Math.round((adoptedRankSum / adopted) * 100) / 100 : null,
-    },
     lookup: {
+      turns: turns.size,
       reads: [...reads.values()].reduce((sum, count) => sum + count, 0),
       readsBy,
       searches,
@@ -247,14 +178,6 @@ export function computeMemoryMetrics(
       created,
       updated,
       forgotten,
-      perHundredTurns:
-        runs > 0
-          ? {
-              created: perHundred(created),
-              updated: perHundred(updated),
-              forgotten: perHundred(forgotten),
-            }
-          : null,
       duplicateSuspects,
       duplicateSuspectRate: rate(duplicateSuspects, created),
     },
@@ -271,12 +194,10 @@ export function computeMemoryMetrics(
         .slice(0, LIST_LIMIT)
         .map((memory) => snapshot.summary(memory)),
       noisy: active
-        .filter(
-          (memory) => (recalls.get(memory.id) ?? 0) >= NOISY_MIN_RECALLS && !reads.has(memory.id),
-        )
-        .sort((a, b) => (recalls.get(b.id) ?? 0) - (recalls.get(a.id) ?? 0))
+        .filter((memory) => (finds.get(memory.id) ?? 0) >= NOISY_MIN_FINDS && !reads.has(memory.id))
+        .sort((a, b) => (finds.get(b.id) ?? 0) - (finds.get(a.id) ?? 0))
         .slice(0, LIST_LIMIT)
-        .map((memory) => ({ ...snapshot.summary(memory), recalled: recalls.get(memory.id) ?? 0 })),
+        .map((memory) => ({ ...snapshot.summary(memory), found: finds.get(memory.id) ?? 0 })),
     },
   };
 }

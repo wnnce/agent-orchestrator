@@ -77,37 +77,35 @@ const stages = (blocks: readonly ContextBlock[]) =>
   blocks.map((block) => `${block.extension}:${block.stage}:${block.status}`);
 
 describe("the memory extension", () => {
-  test("gives the rules and directory once per epoch and recalls titles before turns", async () => {
+  test("gives the rules and directory once per context epoch, and nothing before turns", async () => {
     const h = await harness();
-    const { hash } = await h.runtime.memory.save(dockerMemory, API_SOURCE);
+    await h.runtime.memory.save(dockerMemory, API_SOURCE);
 
     const first = await h.turn("docker 里 bun install 很慢，帮我看看");
-    expect(stages(first.blocks)).toEqual(["memory:instructions:ok", "memory:beforeTurn:ok"]);
-    const [instructions, recall] = first.blocks;
+    expect(stages(first.blocks)).toEqual(["memory:instructions:ok"]);
+    const [instructions] = first.blocks;
     expect(instructions!.text).toContain("You have a project memory");
     expect(instructions!.text).toContain("部署(1): docker(1)");
-    expect(recall!.text).toContain(`[${hash}] ${dockerMemory.title} (docker)`);
-    expect(recall!.text).not.toContain(dockerMemory.body!);
-    expect(recall!.summary).toEqual({ recalled: [{ hash, score: expect.any(Number) }] });
+    // The agent looks memories up itself: none is offered, not even by title.
+    expect(instructions!.text).not.toContain(dockerMemory.title!);
 
-    // Recalled once in this epoch: not again.
     const second = await h.turn("docker 里 bun install 还是很慢，再看看");
     expect(second.blocks).toEqual([]);
 
     await h.runtime.turns.compact(h.sessionId);
     const third = await h.turn("docker 里 bun install 还是很慢，再看看");
-    expect(stages(third.blocks)).toEqual(["memory:instructions:ok", "memory:beforeTurn:ok"]);
+    expect(stages(third.blocks)).toEqual(["memory:instructions:ok"]);
   });
 
-  test("says so when the memory is empty, and recalls nothing when told not to", async () => {
-    const h = await harness({ extensions: { memory: { recall: { enabled: false } } } });
+  test("says so when the memory is empty", async () => {
+    const h = await harness();
     const input = await h.turn("docker 里 bun install 很慢，帮我看看");
     expect(stages(input.blocks)).toEqual(["memory:instructions:ok"]);
     expect(input.blocks[0]!.text).toContain("The memory is empty so far");
   });
 
-  test("an invalid setting leaves the extension out", async () => {
-    const h = await harness({ extensions: { memory: { recall: { limit: 0 } } } });
+  test("it takes no settings: any leaves the extension out", async () => {
+    const h = await harness({ extensions: { memory: { recall: { enabled: false } } } });
     expect(h.runtime.extensions.active()).toEqual([]);
   });
 

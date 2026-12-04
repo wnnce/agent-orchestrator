@@ -25,7 +25,7 @@ const STOP_TIMEOUT_MS = 5_000;
 
 /**
  * Collects a pool's memory events and appends them to the database in batches. The events only
- * feed the recall metrics, so losing the last few seconds of them in a crash is acceptable; a
+ * feed the usage metrics, so losing the last few seconds of them in a crash is acceptable; a
  * failed write keeps them and tries again with the next batch. Once a day, a write also deletes
  * the events past their retention.
  */

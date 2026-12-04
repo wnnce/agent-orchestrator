@@ -1601,7 +1601,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How well the memory served the project's agents: recall, lookup, writes, health */
+        /** How well the memory served the project's agents: lookup, writes, health */
         get: {
             parameters: {
                 query?: {
@@ -3698,7 +3698,7 @@ export interface components {
                     archived: number;
                 };
                 noisy: (components["schemas"]["MemorySummary"] & {
-                    recalled: number;
+                    found: number;
                 })[];
                 singleMemoryKeywordRate: number | null;
             };
@@ -3712,25 +3712,14 @@ export interface components {
                 readsBy: {
                     browse: number;
                     direct: number;
-                    recall: number;
                     search: number;
                 };
                 recentZeroResultQueries: string[];
                 searchAdoptionRate: number | null;
                 searches: number;
+                turns: number;
                 zeroResultRate: number | null;
                 zeroResultSearches: number;
-            };
-            recall: {
-                adopted: number;
-                adoptionRate: number | null;
-                coverage: number | null;
-                meanAdoptedRank: number | null;
-                recalled: number;
-                runs: number;
-                skipped: number;
-                triggered: number;
-                triggerRate: number | null;
             };
             since: string;
             writes: {
@@ -3738,11 +3727,6 @@ export interface components {
                 duplicateSuspectRate: number | null;
                 duplicateSuspects: number;
                 forgotten: number;
-                perHundredTurns: {
-                    created: number;
-                    forgotten: number;
-                    updated: number;
-                } | null;
                 updated: number;
             };
         };

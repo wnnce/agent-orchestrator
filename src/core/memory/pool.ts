@@ -8,8 +8,6 @@ import {
   type MemoryEventRecord,
   type MemoryForgetInput,
   type MemoryNodeRecord,
-  type MemoryRecallHit,
-  type MemoryRecallOptions,
   type MemoryRecord,
   type MemoryRevisionRecord,
   type MemorySaveInput,
@@ -35,16 +33,7 @@ import { MemoryEventBuffer, type MemoryEventBufferOptions } from "./event-buffer
 import { computeMemoryMetrics, type MemoryMetrics } from "./metrics.ts";
 import { MemorySnapshot, type MemoryListFilter } from "./snapshot.ts";
 import { closestNames } from "./similarity.ts";
-import { tokenize } from "./tokenize.ts";
 
-/** Recall reads at most this much of a turn's input. */
-const RECALL_QUERY_MAX = 2_000;
-/** An input with fewer distinct terms, such as "continue", is not worth recalling for. */
-export const RECALL_MIN_TERMS = 3;
-/** The least score a recalled memory needs. */
-export const RECALL_MIN_SCORE = 1.5;
-/** A recalled memory scores at least this share of the best one. */
-export const RECALL_RELATIVE_SCORE = 0.5;
 /** How alike (0 to 1) an existing memory must be to be offered as one to update instead. */
 const SIMILAR_MEMORY_MIN = 0.35;
 /** How alike an existing name must be to be pointed out next to a new one. */
@@ -60,13 +49,6 @@ export interface MemoryPoolDeps {
   readonly now?: (() => Date) | undefined;
   /** Makes the hash of a new memory (tests). */
   readonly newHash?: (() => string) | undefined;
-}
-
-/** The result of looking for memories to recall. */
-export interface MemoryRecall {
-  readonly hits: readonly MemoryRecallHit[];
-  /** Why nothing was searched for. */
-  readonly skipped?: "short_input" | undefined;
 }
 
 /** A change people make to a memory through the API. */
@@ -181,31 +163,6 @@ export class MemoryPool {
     return this.snapshot.list(filter);
   }
 
-  /**
-   * The memories that look relevant to a turn's input: those scoring at least the minimum and
-   * at least half of the best match, leaving out `exclude`.
-   */
-  recall(query: string, options: MemoryRecallOptions): MemoryRecall {
-    const text = query.slice(0, RECALL_QUERY_MAX);
-    if (new Set(tokenize(text)).size < RECALL_MIN_TERMS)
-      return { hits: [], skipped: "short_input" };
-    const exclude = new Set(options.exclude ?? []);
-    const ranked = this.snapshot.rank(text);
-    // Measured against the best match overall: what is left once it is excluded is no better.
-    const best = ranked[0]?.score ?? 0;
-    const hits = ranked
-      .filter(({ memory }) => !exclude.has(memory.hash))
-      .filter(({ score }) => score >= RECALL_MIN_SCORE && score >= best * RECALL_RELATIVE_SCORE)
-      .slice(0, options.limit)
-      .map(({ memory, score }) => ({
-        hash: memory.hash,
-        title: memory.title,
-        keywords: this.snapshot.summary(memory).keywords,
-        score: Math.round(score * 100) / 100,
-      }));
-    return { hits };
-  }
-
   /** The id events refer to a memory by. */
   memoryId(hash: string): number | undefined {
     return this.snapshot.memory(hash)?.id;
@@ -245,7 +202,7 @@ export class MemoryPool {
     );
   }
 
-  /** Archives a memory: it leaves search and recall but stays for people to look at. */
+  /** Archives a memory: it leaves search but stays for people to look at. */
   forget(input: MemoryForgetInput, source: MemoryChangeSource | null): Promise<MemoryView> {
     return this.enqueue(async () => {
       const memory = this.currentVersion(input.hash, input.version);

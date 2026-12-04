@@ -38,7 +38,7 @@ export interface MemoryListFilter {
 }
 
 /** A memory with how well it matches a query. */
-export interface RankedMemory {
+interface RankedMemory {
   readonly memory: MemoryRecord;
   readonly score: number;
 }
@@ -255,7 +255,7 @@ export class MemorySnapshot {
    * The active memories matching `query`, best first: their BM25 score, plus a bonus for each
    * of their keywords the query names.
    */
-  rank(query: string): RankedMemory[] {
+  private rank(query: string): RankedMemory[] {
     const terms = tokenize(query);
     const scores = this.index.score(terms);
     const queryTerms = new Set(terms);

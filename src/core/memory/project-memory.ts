@@ -22,12 +22,10 @@ export function projectMemory(pool: MemoryPool, origin: Origin): ProjectMemory {
       const id = pool.memoryId(hash);
       return id === undefined ? [] : [id];
     });
-  const memoryEvent = (kind: "read" | "recalled" | "saved" | "forgotten", hash: string) => ({
+  const memoryEvent = (kind: "read" | "saved" | "forgotten", hash: string) => ({
     kind,
     memoryId: pool.memoryId(hash) ?? null,
     source,
-    rank: null,
-    score: null,
     data: null,
   });
 
@@ -40,8 +38,6 @@ export function projectMemory(pool: MemoryPool, origin: Origin): ProjectMemory {
         kind: "browse",
         memoryId: null,
         source,
-        rank: null,
-        score: null,
         data: {
           level: result.level,
           target: name ?? null,
@@ -57,8 +53,6 @@ export function projectMemory(pool: MemoryPool, origin: Origin): ProjectMemory {
         kind: "search",
         memoryId: null,
         source,
-        rank: null,
-        score: null,
         data: {
           query: query.slice(0, QUERY_MAX),
           keywords: options?.keywords ?? [],
@@ -73,22 +67,6 @@ export function projectMemory(pool: MemoryPool, origin: Origin): ProjectMemory {
       const views = pool.read(hashes);
       for (const view of views) pool.record(memoryEvent("read", view.hash));
       return views;
-    },
-
-    recall(query, options) {
-      const { hits, skipped } = pool.recall(query, options);
-      pool.record({
-        kind: "recall",
-        memoryId: null,
-        source,
-        rank: null,
-        score: null,
-        data: { hits: hits.length, ...(skipped ? { skipped } : {}) },
-      });
-      hits.forEach((hit, index) => {
-        pool.record({ ...memoryEvent("recalled", hit.hash), rank: index + 1, score: hit.score });
-      });
-      return [...hits];
     },
 
     async save(input) {

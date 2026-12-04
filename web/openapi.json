@@ -595,73 +595,18 @@
           "since": {
             "type": "string"
           },
-          "recall": {
-            "type": "object",
-            "properties": {
-              "runs": {
-                "type": "integer"
-              },
-              "skipped": {
-                "type": "integer"
-              },
-              "triggered": {
-                "type": "integer"
-              },
-              "triggerRate": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "recalled": {
-                "type": "integer"
-              },
-              "adopted": {
-                "type": "integer"
-              },
-              "adoptionRate": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "coverage": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "meanAdoptedRank": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "runs",
-              "skipped",
-              "triggered",
-              "triggerRate",
-              "recalled",
-              "adopted",
-              "adoptionRate",
-              "coverage",
-              "meanAdoptedRank"
-            ]
-          },
           "lookup": {
             "type": "object",
             "properties": {
+              "turns": {
+                "type": "integer"
+              },
               "reads": {
                 "type": "integer"
               },
               "readsBy": {
                 "type": "object",
                 "properties": {
-                  "recall": {
-                    "type": "integer"
-                  },
                   "browse": {
                     "type": "integer"
                   },
@@ -673,7 +618,6 @@
                   }
                 },
                 "required": [
-                  "recall",
                   "browse",
                   "search",
                   "direct"
@@ -724,6 +668,7 @@
               }
             },
             "required": [
+              "turns",
               "reads",
               "readsBy",
               "searches",
@@ -746,28 +691,6 @@
               "forgotten": {
                 "type": "integer"
               },
-              "perHundredTurns": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "created": {
-                    "type": "number"
-                  },
-                  "updated": {
-                    "type": "number"
-                  },
-                  "forgotten": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "created",
-                  "updated",
-                  "forgotten"
-                ]
-              },
               "duplicateSuspects": {
                 "type": "integer"
               },
@@ -782,7 +705,6 @@
               "created",
               "updated",
               "forgotten",
-              "perHundredTurns",
               "duplicateSuspects",
               "duplicateSuspectRate"
             ]
@@ -833,12 +755,12 @@
                     {
                       "type": "object",
                       "properties": {
-                        "recalled": {
+                        "found": {
                           "type": "integer"
                         }
                       },
                       "required": [
-                        "recalled"
+                        "found"
                       ]
                     }
                   ]
@@ -858,7 +780,6 @@
         "required": [
           "days",
           "since",
-          "recall",
           "lookup",
           "writes",
           "health"
@@ -6169,7 +6090,7 @@
         "tags": [
           "Memory"
         ],
-        "summary": "How well the memory served the project's agents: recall, lookup, writes, health",
+        "summary": "How well the memory served the project's agents: lookup, writes, health",
         "parameters": [
           {
             "schema": {

@@ -85,6 +85,13 @@
       "when": 1796384149248,
       "tag": "0011_outgoing_terrax",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796400735227,
+      "tag": "0012_regular_doctor_doom",
+      "breakpoints": true
     }
   ]
 }

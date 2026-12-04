@@ -35,8 +35,6 @@ export type {
   MemoryCategoryEntry,
   MemoryForgetInput,
   MemoryKeywordEntry,
-  MemoryRecallHit,
-  MemoryRecallOptions,
   MemorySaveInput,
   MemorySaveResult,
   MemorySearchHit,

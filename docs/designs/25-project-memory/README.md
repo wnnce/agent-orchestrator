@@ -552,12 +552,14 @@ interface ProjectMemory {
 ## 5. 实现说明
 
 - **与原提案的差异**：
+  - **去掉了每轮自动召回**：§3.8 的 `beforeTurn` 召回、§3.9 的召回指标、`ctx.memory.recall` 和扩展的 `recall` 选项都没有了，扩展只剩 `instructions`（规则 + 目录）和 5 个工具。用带标注的数据集评测后发现，召回基本是噪声：项目里的输入几乎都带着项目的技术词，BM25 分数随输入变长而累加，无关输入也能拿到高分，绝对阈值和相对阈值都分不开相关与无关（22 条与记忆无关的技术问题里有 20 条召回了东西，扫描阈值最多降到 18 条）。何时查记忆改由 Agent 自己判断，规则里要求开始任务前、遇到报错或意外行为时检索。相应地：
+    - 事件只剩浏览、检索、读取、保存、归档；`agent_memory_events` 的 `rank`、`score` 两列由迁移 `0012` 删除。
+    - 指标去掉 `recall` 一组和 `perHundredTurns`，`lookup` 加上 `turns`（用过记忆的回合数），`readsBy` 只剩 `browse` / `search` / `direct`，`noisy` 改为“被检索到至少 5 次却从没被读取”。
   - **没有进程级的 `MemoryService`**：不做共享池以后它就没有存在的理由了。池是 `ProjectRuntime` 的一个部件 `runtime.memory`，项目启动时加载，停止时写完事件；`main.ts` 不用改。网关通过 `ProjectManager.memory(projectId)` 拿到池，`_global_` 返回 404。
   - **reload 复用已有的重载接口**：`POST /api/v1/projects/{projectId}/reload/memory`（新增重载种类 `memory`），没有单独的 `POST .../memory/reload`。
   - **去掉了 `write: false` 选项**：扩展的工具在加载时就固定了，不能按配置增减；要关掉写入就整个关闭扩展。相应地也没有只读版本的规则。
   - **`instructions` 块没有 `summary`**：Design 23 的 `instructions` 阶段只返回文本。
   - **新建时的相似记忆用词项重合度判定**：比较新记忆与已有记忆的词项集合（Dice 系数，≥ 0.35 时列出），没有用 BM25 分数，因为 BM25 分数随查询长度变化，无法设统一阈值。事件里的 `similarTop` 和疑似重复率（≥ 0.6）用的是同一个度量。
-  - **召回的相对阈值按排除前的最佳分数计算**：否则本纪元已召回的强结果被排除后，剩下的弱结果会被当成“最好的”而入选。
   - **系统健康接口没有加待写数量**：现有的 `/healthz`、`/readyz` 只返回状态，第一版不为它扩展契约；事件积压和丢弃都会记日志。
   - **事务超时**由 Postgres 的 `SET LOCAL statement_timeout = 5000` 实现，限制的是每条语句。
   - **Store 接口**是 `store.agentMemory`（`AgentMemoryStore`），写入通过 `transaction(writer => ...)` 完成，新节点的 id 在同一个事务里回填给记忆。
