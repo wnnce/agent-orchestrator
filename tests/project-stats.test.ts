@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ErrorCode, NotFoundError } from "../src/domain/errors.ts";
 import { ScheduledJobStatus } from "../src/domain/types.ts";
-import { createProjectsRouter } from "../src/gateway/routes/projects.ts";
+import { createProjectsRouter } from "../src/interfaces/gateway/routes/projects.ts";
 import { MemoryStore } from "../src/platform/persistence/memory/index.ts";
 import type { ProjectManager } from "../src/application/project/manager.ts";
 import { ProjectStats } from "../src/application/project/stats.ts";

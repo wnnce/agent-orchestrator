@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createRuntimesRouter } from "../src/gateway/routes/system.ts";
+import { createRuntimesRouter } from "../src/interfaces/gateway/routes/system.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { AGY_PROFILE, createACPAdapter } from "../src/agents/acp/index.ts";
 import {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { FeishuClient } from "../src/channels/feishu/client.ts";
-import { buildFeishuCard, formatQuote } from "../src/channels/feishu/card.ts";
-import { FeishuSessionStreamer } from "../src/channels/feishu/streamer.ts";
+import { FeishuClient } from "../src/interfaces/channels/feishu/client.ts";
+import { buildFeishuCard, formatQuote } from "../src/interfaces/channels/feishu/card.ts";
+import { FeishuSessionStreamer } from "../src/interfaces/channels/feishu/streamer.ts";
 import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import type { EventRecord } from "../src/domain/types.ts";
@@ -773,7 +773,7 @@ describe("Feishu /close Command", () => {
     const { Logger } = await import("../src/platform/observability/logger.ts");
     const { ProjectManager } = await import("../src/application/project/manager.ts");
     const { createAppServices } = await import("../src/application/services/index.ts");
-    const { FeishuChannel } = await import("../src/channels/feishu/channel.ts");
+    const { FeishuChannel } = await import("../src/interfaces/channels/feishu/channel.ts");
 
     const logger = new Logger();
     const projectManager = new ProjectManager([project], store, config, logger, hub);

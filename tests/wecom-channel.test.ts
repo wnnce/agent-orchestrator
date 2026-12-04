@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { WeComClient } from "../src/channels/wecom/client.ts";
-import { WeComWSAdapter } from "../src/channels/wecom/ws.ts";
+import { WeComClient } from "../src/interfaces/channels/wecom/client.ts";
+import { WeComWSAdapter } from "../src/interfaces/channels/wecom/ws.ts";
 import {
   buildWeComMarkdown,
   buildWeComCancelMessage,
   buildWeComCloseMessage,
-} from "../src/channels/wecom/card.ts";
-import { WeComSessionStreamer } from "../src/channels/wecom/streamer.ts";
+} from "../src/interfaces/channels/wecom/card.ts";
+import { WeComSessionStreamer } from "../src/interfaces/channels/wecom/streamer.ts";
 import type { EventRecord } from "../src/domain/types.ts";
 import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";

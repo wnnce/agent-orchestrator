@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { AppConfig } from "../src/platform/config/config.ts";
-import { buildContractDocument } from "../src/gateway/openapi-document.ts";
+import { buildContractDocument } from "../src/interfaces/gateway/openapi-document.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";

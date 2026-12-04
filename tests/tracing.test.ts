@@ -18,7 +18,7 @@ import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
 import { loadConfig } from "../src/platform/config/service.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import type { Gateway } from "../src/gateway/server.ts";
+import type { Gateway } from "../src/interfaces/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import {

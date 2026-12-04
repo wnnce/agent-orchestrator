@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig, TaskExecutionLogRecord } from "../src/domain/types.ts";
-import type { Gateway } from "../src/gateway/server.ts";
+import type { Gateway } from "../src/interfaces/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger, type LogEntry } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
