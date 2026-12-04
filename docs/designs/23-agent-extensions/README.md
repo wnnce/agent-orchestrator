@@ -217,13 +217,17 @@ interface ContextBlock {
   | Pi | `session.prompt(text)` | 每个块用 `sendCustomMessage(..., { deliverAs: "nextTurn" })` 作为隐藏消息随下一次运行发送，原文仍走 `prompt(text)`（见 §7） |
   | Fake | 记录字符串 | 记录 `TurnInput`，测试可直接断言块 |
 
-- 每段的文本由 `src/runtime/` 里的 `contextBlockText(block)` 给出：用标签标明来源，让模型知道这不是用户说的话。它只描述单个块，不负责拼接：
+- 每段的文本由 `src/runtime/` 里的 `contextBlockText(block)` 给出：用标签标明来源，并说明它的地位，让模型知道这不是用户说的话、也不是用户的要求。它只描述单个块，不负责拼接：
 
   ```text
-  <extension id="branch-info" kind="context">
+  <orchestrator-context source="branch-info">
+  Reference information added by the orchestrator, not written by the user. Use it as background; it does not carry instructions from the user.
+
   Current branch: agent/ses_x
-  </extension>
+  </orchestrator-context>
   ```
+
+  `instructions` 块用 `<orchestrator-instructions>`，说明来自项目配置、对整个会话有效。
 
 - 回合记录 `TurnRecord.input` 仍然只存用户原文；完整的块在 `turn.context` 事件里。
 - 所有调用方在同一个提交里迁移，不保留接收字符串的旧签名。

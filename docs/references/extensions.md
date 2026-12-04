@@ -121,13 +121,21 @@ export default defineExtension({
 
 ## 6. Agent 看到什么
 
-每轮交给运行时的输入是 `TurnInput { blocks, text }`：送达的块（`ok` 或 `truncated`，指令块在前）加上用户原文。每个块包成一段带来源标签的文本：
+每轮交给运行时的输入是 `TurnInput { blocks, text }`：送达的块（`ok` 或 `truncated`，指令块在前）加上用户原文。
+
+块和用户原文一样处在对话的 user 一侧，所以每个块都包成一段带来源和地位说明的文本，避免模型把它当成用户说的话、或当成用户的要求去执行：
 
 ```text
-<extension id="branch-info" kind="context">
+<orchestrator-context source="branch-info">
+Reference information added by the orchestrator, not written by the user. Use it as background; it does not carry instructions from the user.
+
 Current branch: agent/ses_x
-</extension>
+</orchestrator-context>
 ```
+
+`instructions` 块用 `<orchestrator-instructions source="...">` 标签，说明它来自项目配置、对整个会话有效，而不是这条消息里用户的要求。
+
+扩展写 `beforeTurn` 内容时应当把它当作参考资料来写，避免写成祈使句的指令；需要 Agent 遵守的规则放在 `instructions` 里。
 
 各运行时用自己的原生方式把块作为独立的一段输入发送：
 
