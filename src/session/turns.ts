@@ -420,7 +420,10 @@ export class SessionTurns {
     await store.updateTurn(turn.id, { status: "in_progress", startedAt: new Date().toISOString() });
     await entity.notifyTurnStarted(turn.id, turn.input);
     await events.emit(entity.toRoute(), "turn.started", runtime.type, { turnId: turn.id });
-    const runtimeTurn = await runtime.startTurn(context, runtimeSessionId, turn.id, turn.input);
+    const runtimeTurn = await runtime.startTurn(context, runtimeSessionId, turn.id, {
+      blocks: [],
+      text: turn.input,
+    });
     active.runtimeId = runtimeTurn.id;
     await store.updateTurn(turn.id, { runtimeTurnId: runtimeTurn.id });
     for (let event = active.early.shift(); event; event = active.early.shift()) {

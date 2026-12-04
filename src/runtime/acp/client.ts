@@ -6,6 +6,7 @@ import {
   ndJsonStream,
   type AgentCapabilities,
   type ClientConnection,
+  type ContentBlock,
   type InitializeResponse,
   type LoadSessionRequest,
   type LoadSessionResponse,
@@ -177,11 +178,8 @@ export class ACPClient {
     });
   }
 
-  prompt(sessionId: string, text: string): Promise<PromptResponse> {
-    const request: PromptRequest = {
-      sessionId,
-      prompt: [{ type: "text", text }],
-    };
+  prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse> {
+    const request: PromptRequest = { sessionId, prompt };
     return this.connection.agent.request(AGENT_METHODS.session_prompt, request);
   }
 

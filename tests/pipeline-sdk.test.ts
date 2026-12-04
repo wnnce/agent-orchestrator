@@ -29,6 +29,7 @@ import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
 import { toJsonSchema, type SessionTools, type ToolCallResult } from "../src/tools/index.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
+import type { TurnInput } from "../src/domain/turn-input.ts";
 
 const tempDirs: string[] = [];
 const SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
@@ -109,8 +110,9 @@ class InspectableScriptedRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    turnInput: TurnInput,
   ): Promise<RuntimeTurn> {
+    const input = turnInput.text;
     this.seenPrompts.push(input);
     const runtimeTurnId = `turn_${crypto.randomUUID()}`;
     const handler = this.handlers.shift();

@@ -21,6 +21,8 @@ import {
   type RuntimeContext,
   type RuntimeEvent,
 } from "../src/runtime/runtime.ts";
+import { contextBlock, textInput } from "./helpers/turn-input.ts";
+import { contextBlockText } from "../src/runtime/turn-input.ts";
 
 const quiet = new Logger({ sink: () => {} });
 
@@ -163,12 +165,23 @@ describe("ClaudeRuntime", () => {
     expect(defaultRuntimeRegistry.has("claude")).toBe(true);
   });
 
+  test("context blocks reach Claude as text blocks ahead of the user's text", async () => {
+    const session = await runtime.startSession(context);
+    const branch = contextBlock("branch-info", "Current branch: main");
+    await runtime.startTurn(context, session.id, "turn-1", { blocks: [branch], text: "hello" });
+    const prompt = await queries[0]!.input(1);
+    expect(prompt.message.content).toEqual([
+      { type: "text", text: contextBlockText(branch) },
+      { type: "text", text: "hello" },
+    ]);
+  });
+
   test("a turn streams the reply and completes on its result", async () => {
     const session = await runtime.startSession(context);
     expect(queries[0]!.options.sessionId).toBe(session.id);
     expect(queries[0]!.options.cwd).toBe(root);
 
-    await runtime.startTurn(context, session.id, "turn-1", "hello");
+    await runtime.startTurn(context, session.id, "turn-1", textInput("hello"));
     const prompt = await queries[0]!.input(1);
     expect(prompt.message.content).toBe("hello");
     queries[0]!.emit(
@@ -195,7 +208,7 @@ describe("ClaudeRuntime", () => {
 
   test("a steer that Claude Code runs as a follow-up keeps the turn open until it is answered", async () => {
     const session = await runtime.startSession(context);
-    await runtime.startTurn(context, session.id, "turn-1", "long task");
+    await runtime.startTurn(context, session.id, "turn-1", textInput("long task"));
     const prompt = await queries[0]!.input(1);
     await runtime.steerTurn(context, session.id, "rt", "also do this");
     const steer = await queries[0]!.input(2);
@@ -212,7 +225,7 @@ describe("ClaudeRuntime", () => {
 
   test("an interrupted turn ends as interrupted", async () => {
     const session = await runtime.startSession(context);
-    await runtime.startTurn(context, session.id, "turn-1", "work");
+    await runtime.startTurn(context, session.id, "turn-1", textInput("work"));
     const prompt = await queries[0]!.input(1);
     await runtime.interruptTurn(context, session.id, "rt");
     expect(queries[0]!.interrupts).toBe(1);
@@ -222,7 +235,7 @@ describe("ClaudeRuntime", () => {
 
   test("an error result fails the turn, including a success result flagged as an error", async () => {
     const session = await runtime.startSession(context);
-    await runtime.startTurn(context, session.id, "turn-1", "go");
+    await runtime.startTurn(context, session.id, "turn-1", textInput("go"));
     const prompt = await queries[0]!.input(1);
     queries[0]!.emit(result([prompt.uuid!], { is_error: true, result: "Invalid API key" }));
     await until(() => types().includes("turn.failed"));
@@ -296,7 +309,7 @@ describe("ClaudeRuntime", () => {
     const session = await runtime.startSession(context);
     queries[0]!.close();
     await until(() => types().includes("runtime.disconnected"));
-    await expect(runtime.startTurn(context, session.id, "turn-1", "hi")).rejects.toThrow(
+    await expect(runtime.startTurn(context, session.id, "turn-1", textInput("hi"))).rejects.toThrow(
       "Claude session not found",
     );
   });
@@ -367,7 +380,7 @@ describe("ClaudeRuntime", () => {
       mcp_servers: [],
     } as unknown as SDKMessage);
 
-    await runtime.startTurn(context, session.id, "t-usage-1", "hello");
+    await runtime.startTurn(context, session.id, "t-usage-1", textInput("hello"));
     const first = await query.input(1);
     query.emit(
       {

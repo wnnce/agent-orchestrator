@@ -1,4 +1,5 @@
 import type { ProjectConfig } from "../domain/types.ts";
+import type { TurnInput } from "../domain/turn-input.ts";
 import type { SessionTools } from "../tools/types.ts";
 import type { CanonicalEventType, CanonicalEventPayloadMap } from "../domain/events.ts";
 
@@ -94,11 +95,15 @@ export interface AgentRuntime {
   readonly capabilities: RuntimeCapabilities;
   startSession(context: RuntimeContext): Promise<RuntimeSession>;
   resumeSession(context: RuntimeContext, runtimeSessionId: string): Promise<RuntimeSession>;
+  /**
+   * Starts a turn. A runtime sends each context block of `input` as its own part of the turn,
+   * ahead of the user's text where its backend allows, using `contextBlockText`.
+   */
   startTurn(
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    input: TurnInput,
   ): Promise<RuntimeTurn>;
   steerTurn(
     context: RuntimeContext,
@@ -122,6 +127,8 @@ export class FakeRuntime implements AgentRuntime {
   readonly type = "fake" as const;
   readonly capabilities: RuntimeCapabilities = FAKE_CAPABILITIES;
   private readonly turns = new Map<string, { id: string; canceled: boolean }>();
+  /** Every turn input the runtime received, in order, for tests to inspect. */
+  readonly inputs: TurnInput[] = [];
   async startSession(context: RuntimeContext): Promise<RuntimeSession> {
     return {
       id: `fake_${crypto.randomUUID()}`,
@@ -135,8 +142,9 @@ export class FakeRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    input: TurnInput,
   ): Promise<RuntimeTurn> {
+    this.inputs.push(input);
     const runtimeTurnId = `fake_turn_${crypto.randomUUID()}`;
     const state = { id: runtimeTurnId, canceled: false };
     this.turns.set(runtimeTurnId, state);
@@ -150,14 +158,14 @@ export class FakeRuntime implements AgentRuntime {
       type: "agent.message.delta",
       sessionId,
       turnId,
-      payload: { text: `Fake runtime received: ${input}` },
+      payload: { text: `Fake runtime received: ${input.text}` },
     });
     if (!state.canceled)
       await context.onEvent({
         type: "agent.message.completed",
         sessionId,
         turnId,
-        payload: { text: `Fake runtime completed: ${input}` },
+        payload: { text: `Fake runtime completed: ${input.text}` },
       });
     await context.onEvent({
       type: state.canceled ? "turn.interrupted" : "turn.completed",

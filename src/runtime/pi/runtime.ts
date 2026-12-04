@@ -12,6 +12,7 @@ import {
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { Model } from "@earendil-works/pi-ai/compat";
+import type { TurnInput } from "../../domain/turn-input.ts";
 import type { ProjectConfig, TurnUsage } from "../../domain/types.ts";
 import { Logger } from "../../observability/logger.ts";
 import type {
@@ -23,6 +24,7 @@ import type {
   RuntimeTurn,
 } from "../runtime.ts";
 import { RuntimeSessionNotFoundError } from "../runtime.ts";
+import { contextBlockText } from "../turn-input.ts";
 import { projectSkillSources } from "../skills.ts";
 import { buildTurnUsage, normalizeTokenUsage } from "../usage.ts";
 import { PI_CAPABILITIES } from "./capabilities.ts";
@@ -30,6 +32,8 @@ import { PiNormalizer, asAssistantMessage, assistantText } from "./normalizer.ts
 import { piToolsFor } from "./tools.ts";
 import { PI_THINKING_LEVELS, type PiSessionWrapper } from "./types.ts";
 
+/** The custom message type the context blocks of a turn are sent as. */
+const CONTEXT_MESSAGE_TYPE = "orchestrator-context";
 /** Built-in tools of a read-only session. */
 export const PI_READ_ONLY_TOOLS = ["read", "grep", "find", "ls"];
 
@@ -84,7 +88,7 @@ export class PiRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    input: TurnInput,
   ): Promise<RuntimeTurn> {
     const wrapper = this.sessions.get(sessionId);
     if (!wrapper) {
@@ -103,7 +107,15 @@ export class PiRuntime implements AgentRuntime {
     // Run prompt asynchronously so startTurn returns immediately with runtimeTurnId
     wrapper.activeTurnPromise = (async () => {
       try {
-        await wrapper.session.prompt(input);
+        // Context blocks go in as hidden custom messages that join the next run, so the user's
+        // text stays a prompt of its own and Pi still expands the skills it names.
+        for (const block of input.blocks) {
+          await wrapper.session.sendCustomMessage(
+            { customType: CONTEXT_MESSAGE_TYPE, content: contextBlockText(block), display: false },
+            { deliverAs: "nextTurn" },
+          );
+        }
+        await wrapper.session.prompt(input.text);
       } catch (err) {
         if (!wrapper.isTurnEnded) {
           wrapper.isTurnEnded = true;
