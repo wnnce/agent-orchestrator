@@ -1,4 +1,4 @@
-import type { RuntimeAdapter, RuntimeFactoryContext } from "../registry.ts";
+import type { RuntimeAdapter, RuntimeFactoryContext } from "../adapter.ts";
 import type { ACPProfile } from "./profile.ts";
 import { ACPRuntime } from "./runtime.ts";
 

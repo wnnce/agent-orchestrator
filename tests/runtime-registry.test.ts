@@ -3,8 +3,6 @@ import {
   RuntimeRegistry,
   createDefaultRuntimeRegistry,
   defaultRuntimeRegistry,
-  type RuntimeAdapter,
-  type RuntimeFactoryContext,
 } from "../src/agents/registry.ts";
 import {
   FakeRuntime,
@@ -18,6 +16,7 @@ import { Logger } from "../src/platform/observability/logger.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { createGateway } from "./helpers/gateway.ts";
+import { type RuntimeAdapter, type RuntimeFactoryContext } from "../src/agents/adapter.ts";
 import path from "node:path";
 import os from "node:os";
 import fs from "node:fs/promises";

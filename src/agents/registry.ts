@@ -1,10 +1,9 @@
 import { fileURLToPath } from "node:url";
-import type { AppConfig } from "../platform/config/config.ts";
-import type { ProjectConfig } from "../domain/types.ts";
 import { Logger } from "../platform/observability/logger.ts";
 import type { AgentRuntime, RuntimeCapabilities } from "./runtime.ts";
 import { FAKE_CAPABILITIES, FakeRuntime } from "./runtime.ts";
 import type { RuntimeModelLister, RuntimeModelOption } from "./models.ts";
+import type { RuntimeAdapter, RuntimeFactory, RuntimeFactoryContext } from "./adapter.ts";
 import { CODEX_CAPABILITIES, CodexRuntime, createCodexModelLister } from "./codex/index.ts";
 import { PI_CAPABILITIES, PiRuntime, createPiModelLister } from "./pi/index.ts";
 import { CLAUDE_CAPABILITIES, ClaudeRuntime, listClaudeModels } from "./claude/index.ts";
@@ -34,35 +33,6 @@ export interface RuntimeRegistrationOptions {
   internal?: boolean | undefined;
   /** Optional model discovery function owned by this runtime. */
   listModels?: RuntimeModelLister | undefined;
-}
-
-/**
- * Context passed to a RuntimeFactory when instantiating an AgentRuntime for a project.
- */
-export interface RuntimeFactoryContext {
-  project: ProjectConfig;
-  logger: Logger;
-  config: AppConfig;
-  globalProject?: ProjectConfig | undefined;
-}
-
-/**
- * Factory function for creating an AgentRuntime instance.
- */
-export type RuntimeFactory = (context: RuntimeFactoryContext) => AgentRuntime;
-
-/**
- * Adapter interface for object-based runtime registrations.
- */
-export interface RuntimeAdapter {
-  readonly name?: string | undefined;
-  readonly type?: string | undefined;
-  readonly description?: string | undefined;
-  readonly capabilities?: RuntimeCapabilities | undefined;
-  readonly defaultReasoningEfforts?: readonly string[] | undefined;
-  readonly internal?: boolean | undefined;
-  readonly listModels?: RuntimeModelLister | undefined;
-  create(context: RuntimeFactoryContext): AgentRuntime;
 }
 
 /**
