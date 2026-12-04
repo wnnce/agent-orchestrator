@@ -77,9 +77,9 @@ export async function sourceViolations(root: string): Promise<Violation[]> {
       const a = unitOf(from);
       const b = unitOf(to);
       if (a !== b) {
-        let targets = edges.get(a);
-        if (!targets) edges.set(a, (targets = new Set()));
+        const targets = edges.get(a) ?? new Set<string>();
         targets.add(b);
+        edges.set(a, targets);
       }
     }
   }
