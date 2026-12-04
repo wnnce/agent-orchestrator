@@ -24,9 +24,11 @@ import {
   type RuntimeContext,
   type RuntimeSession,
   type RuntimeTurn,
+  type SessionTools,
+  type ToolCallResult,
 } from "../src/runtime/runtime.ts";
 import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
-import { toJsonSchema, type SessionTools, type ToolCallResult } from "../src/tools/index.ts";
+import { toJsonSchema } from "../src/tools/index.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 import type { TurnInput } from "../src/domain/turn.ts";

@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { PipelineValidationError } from "./errors.ts";
 import { pipelineInputFieldsSchema } from "../domain/pipeline.ts";
 import type { PipelineInputField } from "../domain/pipeline.ts";

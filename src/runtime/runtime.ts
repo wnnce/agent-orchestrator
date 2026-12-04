@@ -1,6 +1,6 @@
 import type { ProjectConfig } from "../domain/types.ts";
 import type { TurnInput } from "../domain/turn.ts";
-import type { SessionTools } from "../tools/types.ts";
+import type { z } from "zod";
 import type { CanonicalEventType, CanonicalEventPayloadMap } from "../domain/events.ts";
 
 export type RuntimeEvent = {
@@ -23,6 +23,36 @@ export class RuntimeSessionNotFoundError extends Error {
 
 /** A user's answer to `approval.requested`. */
 export type ApprovalDecision = "approved" | "rejected";
+
+/** A tool as a runtime adapter offers it to its agent. */
+export interface ToolSpec {
+  readonly name: string;
+  readonly description: string;
+  readonly input: z.ZodObject;
+  /** `input` as JSON Schema. */
+  readonly inputSchema: Record<string, unknown>;
+}
+
+export interface ToolCallResult {
+  readonly ok: boolean;
+  /** What the agent sees: the result, or `{ "error": ... }`, as JSON. */
+  readonly text: string;
+  readonly data?: unknown;
+  readonly error?: string | undefined;
+}
+
+/**
+ * The tools of one session, as runtime adapters see them. Calls run as the session's current
+ * turn, with its trace, audit record and project context.
+ */
+export interface SessionTools {
+  readonly specs: readonly ToolSpec[];
+  call(
+    name: string,
+    args: unknown,
+    options?: { signal?: AbortSignal | undefined },
+  ): Promise<ToolCallResult>;
+}
 
 export interface RuntimeSession {
   id: string;

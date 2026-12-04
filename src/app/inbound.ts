@@ -5,7 +5,7 @@ import type {
   InboundCommand,
   InboundEnvelope,
   InboundResult,
-} from "../channels/types.ts";
+} from "./channels.ts";
 import { ConflictError, ValidationError } from "../domain/errors.ts";
 import type { SessionRoute } from "../domain/types.ts";
 import type { Logger } from "../observability/logger.ts";

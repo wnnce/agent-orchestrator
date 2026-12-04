@@ -4,7 +4,7 @@ import type { Logger } from "../observability/logger.ts";
 import type { SessionManager } from "../session/index.ts";
 import { FeishuChannel } from "./feishu/channel.ts";
 import { TelegramChannel } from "./telegram/channel.ts";
-import type { Channel } from "./types.ts";
+import type { Channel } from "../app/channels.ts";
 import { WeComChannel } from "./wecom/channel.ts";
 
 export interface ChannelDeps {

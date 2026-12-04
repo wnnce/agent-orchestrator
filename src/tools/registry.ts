@@ -5,14 +5,8 @@ import { originRef } from "../domain/origin.ts";
 import type { Logger } from "../observability/logger.ts";
 import { sanitizeAuditPayload } from "./audit.ts";
 import { type Context, SpanStatusCode, withSpan } from "../observability/tracing.ts";
-import type {
-  ToolCallResult,
-  ToolContext,
-  ToolDefinition,
-  ToolSite,
-  ToolSource,
-  ToolSpec,
-} from "./types.ts";
+import type { ToolContext, ToolDefinition, ToolSite, ToolSource } from "./types.ts";
+import type { ToolCallResult, ToolSpec } from "../runtime/runtime.ts";
 
 export interface ToolCallOptions {
   /** Replaces the tool's input schema for this session, e.g. a node-specific `pipeline_next`. */

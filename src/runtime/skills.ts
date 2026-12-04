@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import type { ProjectConfig } from "../domain/types.ts";
-import { SkillManager } from "../project/skills.ts";
+import { SkillManager } from "./skill-manager.ts";
 
 /** A directory of orchestrator-managed skills and the project it belongs to. */
 export interface SkillSource {

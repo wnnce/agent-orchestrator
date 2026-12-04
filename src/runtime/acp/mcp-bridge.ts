@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { McpServer } from "@agentclientprotocol/sdk";
-import type { SessionTools } from "../../tools/types.ts";
+import type { SessionTools } from "../runtime.ts";
 
 export const ACP_TOOL_SERVER_NAME = "orchestrator";
 

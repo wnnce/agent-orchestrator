@@ -1,4 +1,6 @@
 import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { ProjectConfig } from "../domain/types.ts";
 
@@ -30,6 +32,17 @@ You are a global assistant serving an analytical role:
 - Do not substitute for project-specific development roles; do not directly implement project features in global mode.
 - Do not generalize assumptions or rules from one project to others.
 `;
+
+/**
+ * Makes sure the global workspace has the prompt its agents read: `projects/AGENTS.md`, written
+ * with `DEFAULT_GLOBAL_PROMPT` when it is missing. An existing file is never changed.
+ */
+export async function ensureGlobalPrompt(dir: string): Promise<void> {
+  const file = path.join(dir, "AGENTS.md");
+  if (existsSync(file)) return;
+  await mkdir(dir, { recursive: true, mode: 0o750 });
+  await Bun.write(file, DEFAULT_GLOBAL_PROMPT);
+}
 
 export function createGlobalProjectConfig(
   projectDir?: string,

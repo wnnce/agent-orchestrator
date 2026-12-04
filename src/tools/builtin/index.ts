@@ -11,8 +11,6 @@ import {
 import { cancelJobTool, dispatchAgentTaskTool, scheduleJobTool } from "./sessions.ts";
 import { updateTaskStateTool } from "./task-state.ts";
 
-export { pipelineNextInput } from "./pipeline-node.ts";
-
 /** The tools every project offers its agents. */
 export const builtinTools: readonly ToolDefinition[] = [
   sendNotificationTool,

@@ -1,4 +1,4 @@
-import type { InboundEnvelope, InboundResult } from "../channels/types.ts";
+import type { InboundEnvelope, InboundResult } from "./channels.ts";
 import { ErrorCode, ServiceUnavailableError, TooManyRequestsError } from "../domain/errors.ts";
 
 export type InboxStatus = "queued" | "dispatched" | "completed" | "failed" | "canceled";

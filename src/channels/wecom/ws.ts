@@ -1,4 +1,4 @@
-import type { InboundEnvelope } from "../types.ts";
+import type { InboundEnvelope } from "../../app/channels.ts";
 import type { Logger } from "../../observability/logger.ts";
 import { WeComClient } from "./client.ts";
 

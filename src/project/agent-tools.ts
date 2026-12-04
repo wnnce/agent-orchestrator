@@ -6,12 +6,12 @@ import type { SessionTurns } from "../session/turns.ts";
 import type { TaskEngine } from "../task/index.ts";
 import type {
   PipelineOwner,
-  SessionTools,
   TaskOwner,
   ToolContext,
   ToolRegistry,
   ToolSession,
 } from "../tools/index.ts";
+import type { SessionTools } from "../runtime/runtime.ts";
 
 export interface AgentToolsDeps {
   readonly registry: ToolRegistry;

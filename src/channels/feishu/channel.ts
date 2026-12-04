@@ -8,7 +8,7 @@ import type {
   InboundCommandReply,
   InboundEnvelope,
   InboundSink,
-} from "../types.ts";
+} from "../../app/channels.ts";
 import { buildFeishuCard } from "./card.ts";
 import { FeishuClient, type FeishuClientConfig } from "./client.ts";
 import { FeishuSessionStreamer } from "./streamer.ts";

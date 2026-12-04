@@ -1,4 +1,4 @@
-import type { ChannelHooks } from "../channels/types.ts";
+import type { ChannelHooks } from "./channels.ts";
 import type { AppConfig } from "../config/config.ts";
 import type { Logger } from "../observability/logger.ts";
 import type { Store } from "../persistence/store.ts";

@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
-import type { SessionTools } from "../../tools/types.ts";
+import type { SessionTools } from "../runtime.ts";
 
 /** Offers the session's orchestrator tools to Pi as native tool definitions. */
 export function piToolsFor(tools: SessionTools): ToolDefinition[] {

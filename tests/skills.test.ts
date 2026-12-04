@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { SkillManager } from "../src/project/skills.ts";
+import { SkillManager } from "../src/runtime/skill-manager.ts";
 import { projectSkillSources } from "../src/runtime/skills.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { ProjectManager } from "../src/project/manager.ts";

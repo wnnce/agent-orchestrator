@@ -3,7 +3,7 @@ import {
   type McpSdkServerConfigWithInstance,
   tool,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { SessionTools } from "../../tools/types.ts";
+import type { SessionTools } from "../runtime.ts";
 import { TOOL_SERVER_NAME } from "./options.ts";
 
 /**

@@ -5,7 +5,7 @@ import type {
   InboundCommand,
   InboundCommandReply,
   InboundEnvelope,
-} from "../src/channels/types.ts";
+} from "../src/app/channels.ts";
 import type { AppConfig } from "../src/config/config.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { Logger } from "../src/observability/logger.ts";

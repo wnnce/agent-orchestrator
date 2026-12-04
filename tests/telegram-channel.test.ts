@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createAppServices } from "../src/app/index.ts";
 import { TelegramChannel } from "../src/channels/telegram/channel.ts";
-import type { InboundEnvelope } from "../src/channels/types.ts";
+import type { InboundEnvelope } from "../src/app/channels.ts";
 import type { AppConfig } from "../src/config/config.ts";
 import { ServiceUnavailableError, TooManyRequestsError } from "../src/domain/errors.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";

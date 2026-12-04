@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
-import { pipelineNextInput } from "../tools/builtin/pipeline-node.ts";
+import { pipelineNextInput } from "./next-input.ts";
 import type { PipelineCleanupOrigin, PipelineOrigin } from "../domain/origin.ts";
 import type { ProjectConfig, SessionRoute } from "../domain/types.ts";
 import type { ContextOptions, ScopedContext } from "../context/index.ts";

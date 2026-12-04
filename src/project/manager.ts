@@ -11,8 +11,8 @@ import path from "node:path";
 import type { Logger } from "../observability/logger.ts";
 import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
 import { MemorySessionStream, type SessionStream } from "../session/stream.ts";
-import { SkillManager, type ProjectSkill } from "./skills.ts";
-import { createGlobalProjectConfig } from "./global.ts";
+import { SkillManager, type ProjectSkill } from "../runtime/skill-manager.ts";
+import { createGlobalProjectConfig, ensureGlobalPrompt } from "./global.ts";
 import { SessionManager } from "../session/index.ts";
 import { MemoryEventBus, type EventBus } from "../events/index.ts";
 import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
@@ -57,8 +57,10 @@ export class ProjectManager {
 
     // Global listeners first, so they also see the events of the projects starting up.
     const globalDir = this.globalProject.projectDir;
-    if (globalDir)
+    if (globalDir) {
+      await ensureGlobalPrompt(globalDir);
       await this.get(GLOBAL_PROJECT_ID).listeners.load(path.join(globalDir, ".listeners"));
+    }
 
     for (const project of this.projects) {
       try {

@@ -2,7 +2,6 @@ import path from "node:path";
 import { mkdir, rm, chmod } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import type { ProjectConfig, RepositoryConfig, RepoAuthConfig } from "../domain/types.ts";
-import { DEFAULT_GLOBAL_PROMPT } from "../project/global.ts";
 import { Logger } from "../observability/logger.ts";
 import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 
@@ -371,8 +370,6 @@ export class WorkspaceManager {
     const workspace = this.sessionPath(project, sessionId);
     if (usesSharedWorkspace(project)) {
       await mkdir(workspace, { recursive: true, mode: 0o750 });
-      const agentsMdPath = path.join(workspace, "AGENTS.md");
-      if (!existsSync(agentsMdPath)) await Bun.write(agentsMdPath, DEFAULT_GLOBAL_PROMPT);
       return workspace;
     }
     await this.ensureWorktree(project, workspace, `agent/${safe(sessionId)}`);

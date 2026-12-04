@@ -11,7 +11,7 @@ import type {
   InboundCommandReply,
   InboundEnvelope,
   InboundSink,
-} from "../types.ts";
+} from "../../app/channels.ts";
 import { apiErrorFields, TelegramClient, type TelegramFetch, type Wait, wait } from "./client.ts";
 import { type TelegramAddress, TelegramOutbound } from "./outbound.ts";
 import { pollTelegram, type TelegramBot, type TelegramUpdate } from "./poller.ts";
