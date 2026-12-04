@@ -138,7 +138,7 @@ export class SessionLifecycle {
 
   async events(sessionId: string, after = 0): Promise<EventRecord[]> {
     await this.entity(sessionId);
-    return this.deps.events.list(sessionId, after);
+    return this.deps.events.list(sessionId, { after });
   }
 
   /** Artifacts created on behalf of a session, e.g. with the agent's `create_artifact` tool. */

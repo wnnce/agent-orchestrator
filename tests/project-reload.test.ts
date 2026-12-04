@@ -22,6 +22,7 @@ test("shares pending reloads by kind and continues in request order after a fail
       calls.push("pipelines");
       return 2;
     },
+    extensions: async () => 0,
   });
   reloads.start();
 
@@ -63,6 +64,7 @@ test("stopping closes admission and drains accepted reloads while other projects
     hooks: async () => 2,
     listeners: async () => 3,
     pipelines: async () => 4,
+    extensions: async () => 5,
   };
   const first = new ProjectReload("first", { ...handlers, tasks: () => gate.promise });
   const second = new ProjectReload("second", handlers);

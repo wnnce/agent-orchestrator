@@ -87,7 +87,7 @@ sequenceDiagram
 
   T->>X: prepare(session, turn)
   X->>V: 查询当前纪元（最后一个边界之后的 turn.context）
-  par 纪元内还没有指令块时
+  par 扩展在本纪元还没有指令块时
     X->>E: instructions(ctx)（各扩展并行）
   and
     X->>E: beforeTurn(ctx)（各扩展并行）
@@ -141,7 +141,7 @@ export default defineExtension({
 
 | 阶段 | 何时调用 | 是否阻塞回合 | 能做什么 |
 | --- | --- | --- | --- |
-| `instructions` | 一轮开始前，且当前纪元里还没有任何指令块 | 是 | 贡献指令（规则、约定），放在所有块最前面 |
+| `instructions` | 一轮开始前，且该扩展在当前纪元里还没有指令块 | 是 | 贡献指令（规则、约定），放在所有块最前面 |
 | `beforeTurn` | 每一轮开始前（用户消息、定时唤醒、Task / Pipeline 提交的回合都算） | 是 | 贡献本轮上下文 |
 | `afterTurn` | 每一轮结束后（completed / failed / interrupted） | 否 | 观察：记录、统计、发通知 |
 
@@ -241,7 +241,7 @@ interface ContextBlock {
 推导规则：
 
 - **当前纪元**：最后一个边界事件之后的那一段事件。
-- **是否需要指令**：当前纪元里还没有调用过 `instructions` 阶段，即没有任何 `stage: "instructions"` 的上下文块（来自 `turn.context` 事件，失败的块也算）。所以指令失败不会在同一纪元里每轮重试、重复报错，下一个纪元会再试。
+- **是否需要指令**：按扩展分别判断。某个扩展在当前纪元里还没有 `stage: "instructions"` 的块（来自 `turn.context` 事件，失败的块也算），就在这一轮问它要指令。所以：指令失败不会在同一纪元里每轮重试、重复报错，下一个纪元会再试；返回空的扩展下一轮会再被问到；纪元中途通过重载新加入的扩展，也会在下一轮给出自己的指令。
 - **`epoch.blocks`**：当前纪元里，属于该扩展、状态为 ok / truncated 的上下文块。
 
 **查询，而不是缓存。**每轮准备输入时，`SessionExtensions` 通过 `SessionEvents` 查一次：最后一个边界事件的序号，以及它之后的 `turn.context` 事件。`SessionEvents` 先等该会话尚未落库的事件写完再查，保证刚发生的压缩不会被漏掉。
@@ -252,7 +252,7 @@ interface ContextBlock {
 
 ### 3.6 `turn.context` 事件
 
-- 每轮在 `turn.started` 之后、`runtime.startTurn` 之前发出一次，**只要有任一扩展被调用就发出**，包括全部失败、全部返回空的情况。
+- 每轮在 `turn.started` 之后、`runtime.startTurn` 之前发出，**只要这一轮产生了至少一个块就发出**（失败和超时的块也算）。所有扩展都返回空时不发，避免事件流里出现空记录；因此 `epoch.fresh` 的含义是“当前纪元里还没有任何扩展贡献过上下文”。
 - 载荷：`{ turnId, blocks: ContextBlock[] }`，包含失败和超时的块（`text` 为空、带 `error`），这样 Web 和排查都能看到“哪个扩展这轮出了问题”。
 - 持久化（不加入 `TRANSIENT_EVENT_TYPES`），是纪元推导的数据来源。
 - Web 会话时间线把它渲染成一条可折叠的“附带上下文”条目，显示扩展、阶段、字符数、状态、耗时，展开后看全文。飞书、企业微信不展示。
@@ -266,7 +266,7 @@ interface ContextBlock {
 | 超时 | 每次调用默认 2 秒，可在 `defineExtension({ timeoutMs })` 里覆盖，上限 10 秒。超时后中止 `ctx.signal`，块记为 `timeout`。由于并行，一轮准备的最长等待就是最大的那个超时 |
 | 失败 | 抛错的块记为 `failed`，记 `warn` 日志；**本轮照常执行**。扩展是增强，不应让对话失败 |
 | 体积 | `instructions` 每块最多 4000 字符，`beforeTurn` 每块最多 2000 字符；超出截断并追加 `…(truncated)`，块记为 `truncated` |
-| 空结果 | 返回 `undefined` 或空文本：不产生块，也不算“已有指令” |
+| 空结果 | 返回 `undefined` 或空文本：不产生块；对 `instructions` 来说也不算“已给过指令”，下一轮会再问 |
 | `afterTurn` | 回合结算后异步调用，各扩展并行，不阻塞下一轮；因此上一轮的 `afterTurn` 可能与下一轮的 `beforeTurn` 同时运行。由 `SessionExtensions` 跟踪未完成的调用，`stop()` 时等待（受超时限制）。报错只记 `warn` |
 | 扩展内部的并发 | 同一个扩展实例会被多个会话同时调用（同一项目的不同会话并行运行）。扩展模块里的共享状态要自己保证并发安全；会话级的状态应当从 `epoch.blocks` 推导，而不是存在模块里 |
 | 适用范围 | 所有经过 `SessionTurns` 的回合，包括 Task 和 Pipeline 的 Agent 会话；扩展可以按 `ctx.session.source` / `owner` 自行跳过。`_global_` 不挂扩展 |

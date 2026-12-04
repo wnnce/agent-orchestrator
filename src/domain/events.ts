@@ -1,3 +1,4 @@
+import type { ContextBlock } from "./turn-input.ts";
 import type { BaseLogRecord, TurnUsage } from "./types.ts";
 
 /**
@@ -292,6 +293,16 @@ export interface SessionClosedPayload {
 // 7. Artifacts, Notifications & Compaction
 // ============================================================================
 
+/**
+ * The context extensions contributed to a turn, including blocks that failed or timed out. It is
+ * written once per turn, before the turn reaches the agent runtime, and is what tells later turns
+ * which context the agent already has.
+ */
+export interface TurnContextPayload {
+  readonly turnId: string;
+  readonly blocks: readonly ContextBlock[];
+}
+
 export interface ArtifactCreatedPayload {
   readonly artifactId: string;
   readonly kind: string;
@@ -368,6 +379,7 @@ export interface CanonicalEventPayloadMap {
   // 6. Lifecycle
   "turn.queued": TurnQueuedPayload;
   "turn.started": TurnStartedPayload;
+  "turn.context": TurnContextPayload;
   "turn.completed": TurnCompletedPayload;
   "turn.failed": TurnCompletedPayload;
   "turn.interrupted": TurnCompletedPayload;

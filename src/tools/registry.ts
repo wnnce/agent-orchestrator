@@ -5,7 +5,14 @@ import { originRef } from "../domain/origin.ts";
 import type { Logger } from "../observability/logger.ts";
 import { sanitizeAuditPayload } from "./audit.ts";
 import { type Context, SpanStatusCode, withSpan } from "../observability/tracing.ts";
-import type { ToolCallResult, ToolContext, ToolDefinition, ToolSite, ToolSpec } from "./types.ts";
+import type {
+  ToolCallResult,
+  ToolContext,
+  ToolDefinition,
+  ToolSite,
+  ToolSource,
+  ToolSpec,
+} from "./types.ts";
 
 export interface ToolCallOptions {
   /** Replaces the tool's input schema for this session, e.g. a node-specific `pipeline_next`. */
@@ -42,6 +49,26 @@ export class ToolRegistry {
       }
       this.tools.set(tool.name, tool);
     }
+  }
+
+  /**
+   * Replaces every tool from `source` with `tools`, e.g. the tools of the project's extensions
+   * after they are loaded again. Throws, and changes nothing, when one of them clashes with a
+   * tool from another source.
+   */
+  replaceSource(source: ToolSource, tools: readonly ToolDefinition[]): void {
+    for (const tool of tools) {
+      const existing = this.tools.get(tool.name);
+      if (existing && existing.source !== source) throw new Error(`duplicate tool: ${tool.name}`);
+    }
+    for (const [name, tool] of this.tools) if (tool.source === source) this.tools.delete(name);
+    for (const tool of tools) this.tools.set(tool.name, { ...tool, source });
+  }
+
+  /** The source of the tool registered under `name`, if there is one. */
+  sourceOf(name: string): ToolSource | undefined {
+    const tool = this.tools.get(name);
+    return tool && (tool.source ?? "builtin");
   }
 
   /** All tools registered in this project, regardless of session `when` predicates. */

@@ -176,6 +176,12 @@ export const projectConfigSchema = z
       repository: repositoryConfigSchema.optional(),
       credentials: z.record(z.string(), z.string()).optional(),
       notifications: z.array(notificationConfigSchema).optional(),
+      extensions: z
+        .record(
+          z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/),
+          z.looseObject({ enabled: z.boolean().optional() }),
+        )
+        .optional(),
     }),
   )
   .superRefine((project, ctx) => {

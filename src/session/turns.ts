@@ -16,7 +16,7 @@ import {
   type Context,
 } from "../observability/tracing.ts";
 import type { Store } from "../persistence/store.ts";
-import type { TurnInput } from "../domain/turn-input.ts";
+import type { ContextBlock, TurnInput } from "../domain/turn-input.ts";
 import type {
   AgentRuntime,
   ApprovalDecision,
@@ -27,6 +27,7 @@ import { isTurnUsage } from "../runtime/usage.ts";
 import type { AgentRuntimes } from "./agents.ts";
 import type { SessionEntity } from "./entity.ts";
 import type { SessionEvents } from "./events.ts";
+import type { ExtensionTurn, SessionExtensions } from "./extensions.ts";
 import type { SessionManager } from "./manager.ts";
 import { TurnTrace, type TurnOutcome } from "./turn-trace.ts";
 import type { SessionWorkspaces } from "./workspaces.ts";
@@ -48,6 +49,8 @@ export interface SessionTurnsDeps {
   readonly agents: AgentRuntimes;
   readonly workspaces: SessionWorkspaces;
   readonly events: SessionEvents;
+  /** Gives each turn the context the project's extensions contribute, and tells them it ended. */
+  readonly extensions: SessionExtensions;
   readonly logger: Logger;
   /** How many turns a session may have waiting; 64 by default. */
   readonly queueLimit?: number | undefined;
@@ -77,6 +80,12 @@ interface ActiveTurn {
   canceled: boolean;
   settled: boolean;
   output?: string;
+  /** Set once the turn's input is prepared: who it was prepared for and what extensions added. */
+  prepared?: {
+    readonly subject: ExtensionTurn;
+    readonly blocks: readonly ContextBlock[];
+    readonly startedAt: number;
+  };
   readonly completed: Promise<TurnOutcome | undefined>;
   readonly resolve: (outcome: TurnOutcome | undefined) => void;
 }
@@ -325,6 +334,7 @@ export class SessionTurns {
       if (slot.active) await this.finishTurn(id, slot.active, "failed", "runtime stopped");
     }
     await Promise.allSettled([...this.slots.values()].map((slot) => slot.pump));
+    await this.deps.extensions.stop();
   }
 
   private slot(sessionId: string): SessionSlot {
@@ -422,7 +432,7 @@ export class SessionTurns {
       return;
     }
     await this.markStarted(bound, active);
-    const input = await this.prepareInput(active);
+    const input = await this.prepareInput(bound, active);
     await this.execute(bound, active, input);
   }
 
@@ -457,9 +467,19 @@ export class SessionTurns {
     });
   }
 
-  /** The input the agent runtime receives for a turn. */
-  private async prepareInput(active: ActiveTurn): Promise<TurnInput> {
-    return { blocks: [], text: active.turn.input };
+  /** The input the agent runtime receives for a turn: the extensions' context, then the text. */
+  private async prepareInput(bound: BoundSession, active: ActiveTurn): Promise<TurnInput> {
+    const startedAt = Date.now();
+    const subject: ExtensionTurn = {
+      session: bound.entity.toRoute(),
+      workspacePath: bound.workspacePath,
+      turn: active.turn,
+    };
+    const prepared = await withSpan("turn.prepare_input", {}, () =>
+      this.deps.extensions.prepare(subject, bound.runtime.type),
+    );
+    active.prepared = { subject, blocks: prepared.blocks, startedAt };
+    return prepared.input;
   }
 
   /** Starts the turn on the agent runtime and waits until it settles. */
@@ -571,6 +591,15 @@ export class SessionTurns {
       const slot = this.slots.get(sessionId);
       if (slot?.active === active) slot.active = undefined;
       active.resolve(finished?.status);
+    }
+    if (finished && active.prepared) {
+      const { subject, blocks, startedAt } = active.prepared;
+      this.deps.extensions.finished(subject, blocks, {
+        status,
+        ...(active.output !== undefined ? { output: active.output } : {}),
+        ...(error !== undefined ? { error } : {}),
+        durationMs: Date.now() - startedAt,
+      });
     }
     if (finished && !this.stopping) this.deps.onTurnFinished?.(finished);
   }

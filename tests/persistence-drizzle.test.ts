@@ -48,6 +48,24 @@ function createMockDrizzlePool(responder?: (sql: string, values: unknown[]) => u
 }
 
 describe("PostgresStore with Drizzle ORM", () => {
+  test("lists a session's events by type after a sequence, and finds the latest of some types", async () => {
+    const { store, captured } = createMockDrizzlePool();
+    await store.listEvents("ses_1", { after: 7, types: ["turn.context"] });
+    await store.latestEvent("ses_1", ["session.started", "compaction.completed"]);
+    expect(await store.latestEvent("ses_1", [])).toBeNull();
+
+    expect(captured).toHaveLength(2);
+    const [list, latest] = captured;
+    expect(list!.sql).toContain('"events"."type" in');
+    expect(list!.sql).toContain('order by "events"."sequence"');
+    expect(list!.values).toEqual(["ses_1", 7, "turn.context"]);
+    expect(latest!.sql).toContain('order by "events"."sequence" desc');
+    expect(latest!.sql).toContain("limit");
+    expect(latest!.values).toEqual(
+      expect.arrayContaining(["ses_1", "session.started", "compaction.completed"]),
+    );
+  });
+
   test("updateSession persists external bindings, workspacePath, and cursors without touching title", async () => {
     const { store, captured } = createMockDrizzlePool();
     const route = newSessionRoute("proj-1");

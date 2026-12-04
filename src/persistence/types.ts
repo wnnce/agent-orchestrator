@@ -58,6 +58,14 @@ export type TurnPatch = Partial<
   >
 >;
 
+/** Which of a session's events to list. */
+export interface EventQuery {
+  /** Only events with a higher sequence number. */
+  readonly after?: number | undefined;
+  /** Only events of these types. */
+  readonly types?: readonly string[] | undefined;
+}
+
 export interface ListNotificationDeliveriesFilter {
   projectId?: string | undefined;
   origin?: OriginRef | undefined;
@@ -170,7 +178,10 @@ export interface Store {
   getSessionUsage(sessionId: string): Promise<SessionUsageSummary | null>;
   appendEvent(event: EventRecord): Promise<EventRecord>;
   getLatestEventSequence(sessionId: string): Promise<number>;
-  listEvents(sessionId: string, afterSequence?: number): Promise<EventRecord[]>;
+  /** A session's events in order, after a sequence number and of the given types if asked. */
+  listEvents(sessionId: string, query?: EventQuery): Promise<EventRecord[]>;
+  /** The session's most recent event of one of `types`. */
+  latestEvent(sessionId: string, types: readonly string[]): Promise<EventRecord | null>;
   addArtifact(artifact: ArtifactRecord): Promise<void>;
   listArtifacts(origin: OriginRef): Promise<ArtifactRecord[]>;
   recordNotificationDelivery(delivery: NotificationDelivery): Promise<void>;

@@ -16,7 +16,8 @@ function isZodObject(value: unknown): value is z.ZodObject {
   );
 }
 
-function validateToolDefinition(candidate: unknown, filePath: string): ToolDefinition {
+/** Checks that `candidate` is a tool `defineTool` describes; `filePath` names it in errors. */
+export function validateToolDefinition(candidate: unknown, filePath: string): ToolDefinition {
   if (typeof candidate !== "object" || candidate === null) {
     throw new Error(`Expected a defineTool(...) object in ${filePath}`);
   }

@@ -17,6 +17,7 @@ import type {
   TurnRecord,
 } from "../../domain/types.ts";
 import type {
+  EventQuery,
   ListNotificationDeliveriesFilter,
   ListScheduledJobsFilter,
   ListSessionsOptions,
@@ -159,8 +160,12 @@ export class MemoryStore implements Store {
     return this.turnEventStore.getLatestEventSequence(sessionId);
   }
 
-  listEvents(sessionId: string, afterSequence?: number): Promise<EventRecord[]> {
-    return this.turnEventStore.listEvents(sessionId, afterSequence);
+  listEvents(sessionId: string, query?: EventQuery): Promise<EventRecord[]> {
+    return this.turnEventStore.listEvents(sessionId, query);
+  }
+
+  latestEvent(sessionId: string, types: readonly string[]): Promise<EventRecord | null> {
+    return this.turnEventStore.latestEvent(sessionId, types);
   }
 
   addArtifact(artifact: ArtifactRecord): Promise<void> {
