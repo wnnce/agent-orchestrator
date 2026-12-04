@@ -78,6 +78,13 @@
       "when": 1796179694172,
       "tag": "0010_magical_quasimodo",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796384149248,
+      "tag": "0011_outgoing_terrax",
+      "breakpoints": true
     }
   ]
 }

@@ -28,6 +28,7 @@ import type {
   Store,
   TurnPatch,
 } from "../types.ts";
+import { MemoryAgentMemoryStore } from "./agent-memory-store.ts";
 import { MemoryPipelineStore } from "./pipeline-store.ts";
 import { MemorySessionStore } from "./session-store.ts";
 import { MemoryProjectStatsStore } from "./stats-store.ts";
@@ -40,6 +41,7 @@ export class MemoryStore implements Store {
   private readonly turnEventStore = new MemoryTurnEventStore();
   private readonly taskAuditStore = new MemoryTaskAuditStore();
   readonly pipelines = new MemoryPipelineStore();
+  readonly agentMemory = new MemoryAgentMemoryStore();
   private readonly statsStore = new MemoryProjectStatsStore(
     this.sessionStore,
     this.turnEventStore,

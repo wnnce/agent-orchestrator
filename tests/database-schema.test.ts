@@ -6,12 +6,16 @@ import { NOT_DELETED, type BaseEntity, type BaseLogRecord } from "../src/domain/
 import { schema } from "../src/platform/persistence/schema.ts";
 
 describe("database schema definition", () => {
-  test("defines the 16 active tables in Drizzle schema without legacy unused tables", () => {
+  test("defines the 20 active tables in Drizzle schema without legacy unused tables", () => {
     const tableConfigs = Object.values(schema).map((table) => getTableConfig(table));
     const tableNames = tableConfigs.map((cfg) => cfg.name).sort();
 
     expect(tableNames).toEqual(
       [
+        "agent_memories",
+        "agent_memory_events",
+        "agent_memory_keywords",
+        "agent_memory_revisions",
         "tool_executions",
         "artifacts",
         "events",
@@ -45,7 +49,12 @@ describe("database schema definition", () => {
       expect(createdAtCol!.notNull).toBe(true);
     }
 
-    for (const entityTableName of ["sessions", "scheduled_jobs"]) {
+    for (const entityTableName of [
+      "sessions",
+      "scheduled_jobs",
+      "agent_memories",
+      "agent_memory_keywords",
+    ]) {
       const cfg = tableConfigs.find((t) => t.name === entityTableName)!;
       const updatedAtCol = cfg.columns.find((c) => c.name === "updated_at");
       const deletedAtCol = cfg.columns.find((c) => c.name === "deleted_at");

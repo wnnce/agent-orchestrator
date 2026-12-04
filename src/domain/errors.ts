@@ -21,6 +21,8 @@ export const ErrorCode = {
   SESSION_ARCHIVED: "session_archived",
   SESSION_CLOSING: "session_closing",
   QUEUE_FULL: "queue_full",
+  MEMORY_NOT_FOUND: "memory_not_found",
+  MEMORY_VERSION_CONFLICT: "memory_version_conflict",
 } as const;
 
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
