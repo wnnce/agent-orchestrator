@@ -15,6 +15,7 @@ import { NotificationHub, NotificationOutbox } from "../src/notifications/index.
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import type { DomainEvent } from "../src/events/index.ts";
 import { defineListener, toLoadedListener, turnFailureAlerts } from "../src/listeners/index.ts";
+import type { TurnInput } from "../src/domain/turn-input.ts";
 
 class ControlledRuntime extends FakeRuntime {
   starts: Array<{ context: RuntimeContext; session: string; id: string; input: string }> = [];
@@ -23,7 +24,13 @@ class ControlledRuntime extends FakeRuntime {
   acknowledgeInterrupt = true;
   failStart = false;
   private waiters: Array<() => void> = [];
-  override async startTurn(context: RuntimeContext, session: string, id: string, input: string) {
+  override async startTurn(
+    context: RuntimeContext,
+    session: string,
+    id: string,
+    turnInput: TurnInput,
+  ) {
+    const input = turnInput.text;
     if (this.failStart) {
       this.failStart = false;
       throw new Error("start failed");

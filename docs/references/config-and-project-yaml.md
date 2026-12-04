@@ -104,6 +104,7 @@
 | `env` | `Record<string, string>` | 否 | `{}` | 注入给 `scripts/`、MCP Stdio 进程与 `ctx.project.env` 的环境变量（不会暴露给 Prompt 模板） |
 | `credentials` | `Record<string, string>` | 否 | `{}` | 项目凭据映射（不会暴露给 Prompt 模板） |
 | `notifications` | `NotificationConfig[]` | 否 | `[]` | 项目级通知配置，同名项覆盖全局 `config.yaml` 配置 |
+| `extensions` | `Record<string, { enabled?: boolean, ... }>` | 否 | `{}` | 按扩展 id 配置：`enabled: false` 关闭该扩展，其余字段交给扩展的 `options` schema 校验，见 [Extensions](extensions.md#8-projectyaml-配置) |
 
 ### 2.3 `McpServerConfig` 字段
 

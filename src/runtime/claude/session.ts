@@ -7,9 +7,11 @@ import type {
   SDKResultMessage,
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
+import type { TurnInput } from "../../domain/turn-input.ts";
 import type { Logger } from "../../observability/logger.ts";
 import type { ApprovalDecision, RuntimeContext, RuntimeEvent } from "../runtime.ts";
 import { RuntimeSessionNotFoundError } from "../runtime.ts";
+import { contextBlockText } from "../turn-input.ts";
 import { ClaudeNormalizer, toolKind } from "./normalizer.ts";
 import { ClaudeUsageTracker } from "./usage.ts";
 
@@ -106,12 +108,12 @@ export class ClaudeSession {
     }
   }
 
-  startTurn(turnId: string, text: string): string {
+  startTurn(turnId: string, input: TurnInput): string {
     if (this.turn) throw new Error(`Claude session ${this.id} already has a running turn`);
     const runtimeTurnId = `claude_turn_${crypto.randomUUID()}`;
     const uuid = crypto.randomUUID();
     this.turn = { turnId, runtimeTurnId, pending: [uuid], canceled: false };
-    this.input.push(userMessage(text, uuid));
+    this.input.push(userMessage(turnContent(input), uuid));
     return runtimeTurnId;
   }
 
@@ -343,11 +345,22 @@ function resultError(result: SDKResultMessage): string | undefined {
   return result.is_error ? result.result || "Claude Code reported an error" : undefined;
 }
 
-function userMessage(text: string, uuid: string, priority?: "now"): SDKUserMessage {
+type UserContent = SDKUserMessage["message"]["content"];
+
+/** A turn's input as Claude message content: one text block per context block, then the text. */
+function turnContent(input: TurnInput): UserContent {
+  if (input.blocks.length === 0) return input.text;
+  return [
+    ...input.blocks.map((block) => ({ type: "text" as const, text: contextBlockText(block) })),
+    { type: "text" as const, text: input.text },
+  ];
+}
+
+function userMessage(content: UserContent, uuid: string, priority?: "now"): SDKUserMessage {
   return {
     type: "user",
     uuid: uuid as SDKUserMessage["uuid"] & string,
-    message: { role: "user", content: text },
+    message: { role: "user", content },
     parent_tool_use_id: null,
     ...(priority ? { priority } : {}),
   };

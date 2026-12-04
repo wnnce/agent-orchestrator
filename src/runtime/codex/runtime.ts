@@ -1,5 +1,6 @@
 import { Logger } from "../../observability/logger.ts";
 import type { ProjectConfig } from "../../domain/types.ts";
+import type { TurnInput } from "../../domain/turn-input.ts";
 import type {
   AgentRuntime,
   ApprovalDecision,
@@ -9,6 +10,7 @@ import type {
   RuntimeTurn,
 } from "../runtime.ts";
 import { RuntimeSessionNotFoundError } from "../runtime.ts";
+import { contextBlockText } from "../turn-input.ts";
 import { normalizeCodexNotification, notificationThreadId } from "./normalizer.ts";
 import { CodexUsageTracker } from "./usage.ts";
 import { CodexConnection } from "./connection.ts";
@@ -110,14 +112,17 @@ export class CodexRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     _turnId: string,
-    input: string,
+    input: TurnInput,
   ): Promise<RuntimeTurn> {
     const connection = await this.connect(context.project);
     this.usageTracker.onTurnStarted(sessionId);
     const effort = context.project.runtime?.reasoningEffort;
     const result = await connection.request<TurnStartResponse>("turn/start", {
       threadId: sessionId,
-      input: [{ type: "text", text: input }],
+      input: [
+        ...input.blocks.map((block) => ({ type: "text", text: contextBlockText(block) })),
+        { type: "text", text: input.text },
+      ],
       ...(effort ? { effort } : {}),
     });
     return { id: result.turn.id };

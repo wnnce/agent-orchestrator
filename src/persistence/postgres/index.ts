@@ -19,6 +19,7 @@ import type {
 } from "../../domain/types.ts";
 import { createDrizzleDb, type DrizzleDatabase } from "../db.ts";
 import type {
+  EventQuery,
   ListNotificationDeliveriesFilter,
   ListScheduledJobsFilter,
   ListSessionsOptions,
@@ -145,8 +146,12 @@ export class PostgresStore implements Store {
     return this.turnEventRepo.getLatestEventSequence(sessionId);
   }
 
-  listEvents(sessionId: string, afterSequence?: number): Promise<EventRecord[]> {
-    return this.turnEventRepo.listEvents(sessionId, afterSequence);
+  listEvents(sessionId: string, query?: EventQuery): Promise<EventRecord[]> {
+    return this.turnEventRepo.listEvents(sessionId, query);
+  }
+
+  latestEvent(sessionId: string, types: readonly string[]): Promise<EventRecord | null> {
+    return this.turnEventRepo.latestEvent(sessionId, types);
   }
 
   addArtifact(artifact: ArtifactRecord): Promise<void> {

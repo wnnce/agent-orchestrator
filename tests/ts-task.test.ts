@@ -20,6 +20,7 @@ import {
   type RuntimeTurn,
 } from "../src/runtime/runtime.ts";
 import { loadTsTaskModule, TaskLoader } from "../src/task/index.ts";
+import type { TurnInput } from "../src/domain/turn-input.ts";
 
 const SDK = JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"));
 
@@ -49,7 +50,7 @@ class CapturingRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    input: TurnInput,
   ): Promise<RuntimeTurn> {
     this.turnContexts.push(context);
     return this.inner.startTurn(context, sessionId, turnId, input);

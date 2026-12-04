@@ -16,11 +16,17 @@ import { NotificationHub, NotificationOutbox } from "../notifications/index.ts";
 import { Logger } from "../observability/logger.ts";
 import type { Store } from "../persistence/store.ts";
 import { ALL_PROJECTS, listenerCause, type EventBus } from "../events/index.ts";
+import {
+  builtinExtensions,
+  ProjectExtensions,
+  type DefinedExtension,
+} from "../extensions/index.ts";
 import { ProjectListeners } from "../listeners/index.ts";
 import { PipelineEngine } from "../pipeline/index.ts";
 import type { AgentRuntime } from "../runtime/runtime.ts";
 import { AgentRuntimes } from "../session/agents.ts";
 import { SessionEvents } from "../session/events.ts";
+import { SessionExtensions } from "../session/extensions.ts";
 import { SessionLifecycle } from "../session/lifecycle.ts";
 import { SessionManager } from "../session/manager.ts";
 import { ScheduledJobs } from "../session/scheduled-jobs.ts";
@@ -58,6 +64,10 @@ export interface ProjectRuntimeDeps {
   readonly mcpClientFactory?: McpClientFactory | undefined;
   /** Replaces the tools the project's agents are offered (tests). */
   readonly tools?: readonly ToolDefinition[] | undefined;
+  /** `projects/.extensions/`, the extensions every project runs. */
+  readonly sharedExtensionsDir?: string | undefined;
+  /** Replaces the built-in extensions (tests). */
+  readonly builtinExtensions?: readonly DefinedExtension[] | undefined;
   readonly queueLimit?: number | undefined;
   readonly controlTimeoutMs?: number | undefined;
   readonly scheduledJobPollIntervalMs?: number | undefined;
@@ -94,6 +104,8 @@ function sessionSourceMetadata(origin: Origin): Record<string, string> {
       };
     case "listener":
       return { sourceListenerId: origin.listenerId, sourceEventId: origin.eventId };
+    case "extension":
+      return { sourceExtensionId: origin.extensionId, sourceSessionId: origin.sessionId };
   }
 }
 
@@ -120,6 +132,8 @@ export class ProjectRuntime {
   /** The project's listeners; for the global project, those of every project. */
   readonly listeners: ProjectListeners;
   readonly reloads: ProjectReload;
+  /** The extensions that take part in the turns of this project's sessions. */
+  readonly extensions: ProjectExtensions;
   /** The tools this project's agents are offered. */
   readonly tools: ToolRegistry;
   /** The same tools, bound to the session calling them. */
@@ -146,6 +160,16 @@ export class ProjectRuntime {
       store.recordToolExecution(record),
     );
 
+    // The global project only reads and runs no extensions.
+    this.extensions = new ProjectExtensions({
+      project,
+      builtin: isGlobal ? [] : (deps.builtinExtensions ?? builtinExtensions),
+      sharedDir: isGlobal ? undefined : deps.sharedExtensionsDir,
+      projectDir: isGlobal ? undefined : project.projectDir,
+      tools: this.tools,
+      logger,
+    });
+
     const events = new SessionEvents(
       store,
       deps.sessionStream ?? new MemorySessionStream(store),
@@ -170,6 +194,12 @@ export class ProjectRuntime {
       agents,
       workspaces,
       events,
+      extensions: new SessionExtensions({
+        extensions: this.extensions,
+        events,
+        createContext: (origin, options) => this.createContext(origin, options),
+        logger,
+      }),
       logger,
       queueLimit: deps.queueLimit,
       controlTimeoutMs: deps.controlTimeoutMs,
@@ -266,6 +296,7 @@ export class ProjectRuntime {
       listeners: async () =>
         projectDir ? this.listeners.load(path.join(projectDir, "listeners"), projectDir) : 0,
       pipelines: () => this.pipelines.reload(),
+      extensions: () => this.extensions.load(),
     });
     this.agentTools = new AgentTools({
       registry: this.tools,
@@ -336,6 +367,8 @@ export class ProjectRuntime {
       if (!this.deps.tools) await this.loadProjectTools(project.projectDir);
       await this.hooks.load(project.projectDir);
     }
+    // After the project's tools, so an extension cannot take a name they use.
+    if (!isGlobal) await this.extensions.load();
     if (project.projectDir) {
       await this.tasks.reload().catch((err) => {
         logger.warn("failed to load and schedule project tasks on start", {

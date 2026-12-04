@@ -32,6 +32,7 @@ import type { ToolCallResult } from "../src/tools/types.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 import type { DomainEvent } from "../src/events/index.ts";
+import type { TurnInput } from "../src/domain/turn-input.ts";
 
 const tempDirs: string[] = [];
 const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
@@ -128,8 +129,9 @@ class ScriptedAgentRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    turnInput: TurnInput,
   ): Promise<RuntimeTurn> {
+    const input = turnInput.text;
     const runtimeTurnId = `rt_turn_${crypto.randomUUID()}`;
     this.seenPrompts.push({ sessionId, input });
 

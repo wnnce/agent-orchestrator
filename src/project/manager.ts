@@ -196,6 +196,9 @@ export class ProjectManager {
       sessionManager: this.sessionManager,
       runtimeFactory: createAgentRuntime,
       eventBus: this.eventBus,
+      ...(this.globalProject.projectDir
+        ? { sharedExtensionsDir: path.join(this.globalProject.projectDir, ".extensions") }
+        : {}),
     });
   }
 }

@@ -141,7 +141,9 @@ export class MemorySessionStream implements SessionStream {
 
     try {
       // 2. Query historical events from store
-      const historical = liveOnly ? [] : await this.store.listEvents(sessionId, highestSequence);
+      const historical = liveOnly
+        ? []
+        : await this.store.listEvents(sessionId, { after: highestSequence });
       for (const event of historical) {
         if (controller.signal.aborted) return;
         if (event.sequence > highestSequence) {

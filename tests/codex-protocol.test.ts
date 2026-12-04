@@ -5,6 +5,7 @@ import type { ProjectConfig } from "../src/domain/types.ts";
 import { Logger } from "../src/observability/logger.ts";
 import { CodexRuntime } from "../src/runtime/codex/index.ts";
 import type { RuntimeContext, RuntimeEvent } from "../src/runtime/runtime.ts";
+import { textInput } from "./helpers/turn-input.ts";
 
 /**
  * A scripted app-server. It records every message it receives in `<dir>/received.jsonl`, fails
@@ -110,12 +111,12 @@ describe("Codex app-server protocol", () => {
     await Bun.sleep(30);
     expect(session.id).toBe("thread-test");
     expect(events.some((e) => e.type === "runtime.disconnected")).toBe(false);
-    await runtime.startTurn(context, session.id, "turn", "hello");
+    await runtime.startTurn(context, session.id, "turn", textInput("hello"));
   });
 
   test("approval requests round-trip and unsupported requests are declined", async () => {
     const session = await runtime.startSession(context);
-    await runtime.startTurn(context, session.id, "turn", "hello");
+    await runtime.startTurn(context, session.id, "turn", textInput("hello"));
 
     const requested = await waitFor(async () =>
       events.find((e) => e.type === "approval.requested"),
@@ -146,7 +147,7 @@ describe("Codex app-server protocol", () => {
 
   test("releasing a session cancels the approvals it still waits on", async () => {
     const session = await runtime.startSession(context);
-    await runtime.startTurn(context, session.id, "turn", "hello");
+    await runtime.startTurn(context, session.id, "turn", textInput("hello"));
     await waitFor(async () => events.find((e) => e.type === "approval.requested"));
 
     await runtime.releaseSession(context, session.id);

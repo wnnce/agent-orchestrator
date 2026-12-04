@@ -128,6 +128,17 @@ export interface ProjectConfig {
   repository?: RepositoryConfig;
   credentials?: Record<string, string>;
   notifications?: NotificationConfig[];
+  /** Per-extension settings, by extension id. */
+  extensions?: Record<string, ExtensionSettings>;
+}
+
+/**
+ * How a project sets up one extension: `enabled: false` turns it off, and every other field is
+ * an option the extension validates with its own schema.
+ */
+export interface ExtensionSettings {
+  enabled?: boolean | undefined;
+  [option: string]: unknown;
 }
 
 export interface NotificationConfig {

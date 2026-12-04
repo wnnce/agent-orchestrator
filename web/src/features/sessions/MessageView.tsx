@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   FileDiff,
   Loader2,
+  Puzzle,
   Sparkles,
   Terminal,
   User,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { cacheHitRate, formatTokenCount } from "@/lib/formatters";
+import type { ContextBlockView } from "@/api/events";
 import type { AssistantMessage, ChatMessage, MessagePart } from "@/live/session";
 import { Collapsible } from "@/ui/Collapsible";
 import { CopyButton } from "@/ui/CopyButton";
@@ -178,6 +180,8 @@ function PartView({ part }: { part: MessagePart }) {
         </Collapsible>
       );
     }
+    case "context":
+      return <ContextView blocks={part.blocks} />;
     case "file":
       return (
         <div className="flex items-center gap-2 px-1 text-small text-fg-muted">
@@ -188,6 +192,63 @@ function PartView({ part }: { part: MessagePart }) {
         </div>
       );
   }
+}
+
+const CONTEXT_STATUS_LABEL: Record<ContextBlockView["status"], string> = {
+  ok: "ok",
+  truncated: "truncated",
+  failed: "failed",
+  timeout: "timed out",
+};
+
+/** What the project's extensions added to the turn before the agent saw it. */
+function ContextView({ blocks }: { blocks: ContextBlockView[] }) {
+  const problems = blocks.filter(
+    (block) => block.status === "failed" || block.status === "timeout",
+  );
+  return (
+    <Collapsible
+      icon={<Puzzle />}
+      title={<span className="text-fg-muted">Context from extensions</span>}
+      trailing={
+        <span className="flex shrink-0 items-center gap-1.5 font-mono text-micro text-fg-faint">
+          {blocks.length}
+          {problems.length > 0 && <AlertCircle className="size-3.5 text-warning-text" />}
+        </span>
+      }
+      bodyClassName="bg-canvas/40"
+    >
+      <div className="flex flex-col gap-3">
+        {blocks.map((block) => (
+          <div key={`${block.extension}:${block.stage}`} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-x-2 font-mono text-micro text-fg-faint">
+              <span className="font-semibold text-fg-muted">{block.extension}</span>
+              <span>{block.stage === "instructions" ? "instructions" : "context"}</span>
+              <span
+                className={cn(
+                  block.status === "failed" || block.status === "timeout"
+                    ? "text-danger-text"
+                    : block.status === "truncated"
+                      ? "text-warning-text"
+                      : undefined,
+                )}
+              >
+                {CONTEXT_STATUS_LABEL[block.status]}
+              </span>
+              {block.text && <span>{block.text.length.toLocaleString()} chars</span>}
+              <span className="tabular-nums">{block.durationMs} ms</span>
+            </div>
+            {block.error && <span className="text-caption text-danger-text">{block.error}</span>}
+            {block.text && (
+              <pre className="max-h-60 overflow-auto rounded-sm border border-border-subtle bg-surface p-2.5 font-mono text-caption leading-relaxed whitespace-pre-wrap text-fg-muted">
+                {block.text}
+              </pre>
+            )}
+          </div>
+        ))}
+      </div>
+    </Collapsible>
+  );
 }
 
 function UsageLine({ usage }: { usage: NonNullable<AssistantMessage["usage"]> }) {

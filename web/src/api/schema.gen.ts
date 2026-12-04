@@ -1403,7 +1403,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    kind: "tasks" | "hooks" | "listeners" | "pipelines";
+                    kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions";
                     projectId: string;
                 };
                 cookie?: never;
@@ -1418,7 +1418,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            kind: "tasks" | "hooks" | "listeners" | "pipelines";
+                            kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions";
                             loadedCount: number;
                             projectId: string;
                         };
@@ -3048,7 +3048,7 @@ export interface components {
             kind: string;
             originId: string;
             /** @enum {string} */
-            originKind: "session" | "task" | "pipeline" | "pipeline_cleanup" | "hook" | "listener";
+            originKind: "session" | "task" | "pipeline" | "pipeline_cleanup" | "hook" | "listener" | "extension";
             path: string;
             projectId: string;
             sizeBytes: number;
@@ -3861,7 +3861,7 @@ export interface components {
             name: string;
             overridesBuiltin: boolean;
             /** @enum {string} */
-            source: "builtin" | "project";
+            source: "builtin" | "project" | "extension";
         };
         RuntimeCatalogEntry: {
             defaultModel?: string;
@@ -4019,7 +4019,7 @@ export interface components {
              * @description Kind of the task execution or pipeline node run the session works for
              * @enum {string}
              */
-            ownerKind?: "session" | "task" | "pipeline" | "pipeline_cleanup" | "hook" | "listener";
+            ownerKind?: "session" | "task" | "pipeline" | "pipeline_cleanup" | "hook" | "listener" | "extension";
             parameters: {
                 [key: string]: unknown;
             };

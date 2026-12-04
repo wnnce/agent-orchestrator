@@ -12,7 +12,7 @@ import type {
 } from "../pipeline/types.ts";
 import type { PipelineHistoryQuery } from "../pipeline/context.ts";
 
-export type ToolSource = "builtin" | "project";
+export type ToolSource = "builtin" | "project" | "extension";
 
 /**
  * A tool an agent can call. Tools adapt project capabilities for a model: a JSON input schema,

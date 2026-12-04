@@ -5,7 +5,7 @@ import type {
   SessionUsageSummary,
   TurnRecord,
 } from "../../domain/types.ts";
-import type { TurnPatch } from "../types.ts";
+import type { EventQuery, TurnPatch } from "../types.ts";
 
 /** In-memory repository for `turns`, `events`, and `artifacts`. */
 export class MemoryTurnEventStore {
@@ -110,12 +110,23 @@ export class MemoryTurnEventStore {
     return maxSeq;
   }
 
-  async listEvents(sessionId: string, afterSequence = 0): Promise<EventRecord[]> {
+  async listEvents(sessionId: string, query: EventQuery = {}): Promise<EventRecord[]> {
+    const after = query.after ?? 0;
+    const types = query.types && new Set(query.types);
     const list = this.events.get(sessionId) ?? [];
     return list
-      .filter((event) => event.sequence > afterSequence)
+      .filter((event) => event.sequence > after && (!types || types.has(event.type)))
       .sort((a, b) => a.sequence - b.sequence)
       .map((event) => structuredClone(event));
+  }
+
+  async latestEvent(sessionId: string, types: readonly string[]): Promise<EventRecord | null> {
+    const wanted = new Set(types);
+    let latest: EventRecord | undefined;
+    for (const event of this.events.get(sessionId) ?? []) {
+      if (wanted.has(event.type) && (!latest || event.sequence > latest.sequence)) latest = event;
+    }
+    return latest ? structuredClone(latest) : null;
   }
 
   async addArtifact(artifact: ArtifactRecord): Promise<void> {

@@ -1,11 +1,18 @@
 /**
  * Who is acting on behalf of a project: an agent session, a task execution, a pipeline node, a
- * pipeline run's cleanup, an HTTP hook delivery or a listener handling an event. Attribution,
+ * pipeline run's cleanup, an HTTP hook delivery, a listener handling an event or an extension
+ * taking part in a turn. Attribution,
  * audit, notification sources, artifact owners, `createdBy` labels, log fields and span
  * attributes all follow from it.
  */
 export type Origin =
-  SessionOrigin | TaskOrigin | PipelineOrigin | PipelineCleanupOrigin | HookOrigin | ListenerOrigin;
+  | SessionOrigin
+  | TaskOrigin
+  | PipelineOrigin
+  | PipelineCleanupOrigin
+  | HookOrigin
+  | ListenerOrigin
+  | ExtensionOrigin;
 
 export interface SessionOrigin {
   readonly kind: "session";
@@ -53,6 +60,18 @@ export interface ListenerOrigin {
   readonly depth: number;
 }
 
+/**
+ * An extension taking part in one turn of a session. What it does belongs to the session, so it
+ * shows up there; its label, log fields and span attributes name the extension.
+ */
+export interface ExtensionOrigin {
+  readonly kind: "extension";
+  readonly extensionId: string;
+  readonly stage: "instructions" | "beforeTurn" | "afterTurn";
+  readonly sessionId: string;
+  readonly turnId: string;
+}
+
 export const ORIGIN_KINDS = [
   "session",
   "task",
@@ -60,6 +79,7 @@ export const ORIGIN_KINDS = [
   "pipeline_cleanup",
   "hook",
   "listener",
+  "extension",
 ] as const;
 
 export type OriginKind = Origin["kind"];
@@ -87,6 +107,8 @@ export function originRef(origin: Origin): OriginRef {
       return { kind: "hook", id: origin.deliveryId ?? origin.hookId };
     case "listener":
       return { kind: "listener", id: origin.eventId };
+    case "extension":
+      return { kind: "session", id: origin.sessionId };
   }
 }
 
@@ -104,6 +126,8 @@ export function originLabel(origin: Origin): string {
       return `hook:${origin.hookId}`;
     case "listener":
       return `listener:${origin.listenerId}`;
+    case "extension":
+      return `extension:${origin.extensionId}`;
   }
 }
 
@@ -130,6 +154,13 @@ export function originLogFields(origin: Origin): Record<string, string> {
       };
     case "listener":
       return { listenerId: origin.listenerId, eventId: origin.eventId };
+    case "extension":
+      return {
+        extensionId: origin.extensionId,
+        extensionStage: origin.stage,
+        sessionId: origin.sessionId,
+        turnId: origin.turnId,
+      };
   }
 }
 
@@ -163,5 +194,12 @@ export function originSpanAttributes(origin: Origin): Record<string, string> {
       };
     case "listener":
       return { "listener.id": origin.listenerId, "event.id": origin.eventId };
+    case "extension":
+      return {
+        "extension.id": origin.extensionId,
+        "extension.stage": origin.stage,
+        "session.id": origin.sessionId,
+        "turn.id": origin.turnId,
+      };
   }
 }

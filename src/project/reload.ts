@@ -1,6 +1,12 @@
 import { ServiceUnavailableError } from "../domain/errors.ts";
 
-export const PROJECT_RELOAD_KINDS = ["tasks", "hooks", "listeners", "pipelines"] as const;
+export const PROJECT_RELOAD_KINDS = [
+  "tasks",
+  "hooks",
+  "listeners",
+  "pipelines",
+  "extensions",
+] as const;
 export type ProjectReloadKind = (typeof PROJECT_RELOAD_KINDS)[number];
 
 /** Serializes reloads for one project and shares pending work of the same kind. */

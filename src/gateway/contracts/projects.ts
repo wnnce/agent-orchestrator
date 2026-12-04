@@ -52,7 +52,7 @@ export const projectToolSchema = z
   .object({
     name: z.string(),
     description: z.string(),
-    source: z.enum(["builtin", "project"]),
+    source: z.enum(["builtin", "project", "extension"]),
     overridesBuiltin: z.boolean(),
     inputSchema: z.record(z.string(), z.unknown()),
   })

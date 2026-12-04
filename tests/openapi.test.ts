@@ -85,7 +85,9 @@ describe("Gateway OpenAPI & Docs (@hono/zod-openapi + Scalar)", () => {
         name: "kind",
         in: "path",
         required: true,
-        schema: expect.objectContaining({ enum: ["tasks", "hooks", "listeners", "pipelines"] }),
+        schema: expect.objectContaining({
+          enum: ["tasks", "hooks", "listeners", "pipelines", "extensions"],
+        }),
       }),
     );
     expect(reload?.responses).toEqual(

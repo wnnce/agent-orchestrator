@@ -1,5 +1,6 @@
 import {
   RequestError,
+  type ContentBlock,
   type McpServer,
   type PermissionOption,
   type RequestPermissionRequest,
@@ -10,6 +11,7 @@ import {
 } from "@agentclientprotocol/sdk";
 import type { ApprovalRequestedPayload } from "../../domain/events.ts";
 import type { ProjectConfig } from "../../domain/types.ts";
+import type { TurnInput } from "../../domain/turn-input.ts";
 import { Logger } from "../../observability/logger.ts";
 import {
   RuntimeSessionNotFoundError,
@@ -21,6 +23,7 @@ import {
   type RuntimeSession,
   type RuntimeTurn,
 } from "../runtime.ts";
+import { contextBlockText } from "../turn-input.ts";
 import { ACPClient } from "./client.ts";
 import { ACPMcpBridge, ACP_TOOL_SERVER_NAME } from "./mcp-bridge.ts";
 import { ACPNormalizer } from "./normalizer.ts";
@@ -238,7 +241,7 @@ export class ACPRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    input: TurnInput,
   ): Promise<RuntimeTurn> {
     const client = await this.connect(context.project, Boolean(context.readOnly));
     const session = this.requireSession(sessionId);
@@ -298,7 +301,7 @@ export class ACPRuntime implements AgentRuntime {
     session.compacting = true;
     session.compactionReported = false;
     try {
-      await client.prompt(sessionId, this.profile.compactCommand);
+      await client.prompt(sessionId, [{ type: "text", text: this.profile.compactCommand }]);
       if (!session.compactionReported) {
         await this.enqueueEvent(session, {
           type: "compaction.completed",
@@ -547,11 +550,11 @@ export class ACPRuntime implements AgentRuntime {
     client: ACPClient,
     session: ManagedACPSession,
     turn: ActiveACPTurn,
-    input: string,
+    input: TurnInput,
   ): Promise<void> {
     const startedAt = Date.now();
     try {
-      const result = await client.prompt(session.sessionId, input);
+      const result = await client.prompt(session.sessionId, promptContent(input));
       if (turn.settled) return;
       turn.settled = true;
 
@@ -704,4 +707,12 @@ export class ACPRuntime implements AgentRuntime {
       });
     return session.eventChain;
   }
+}
+
+/** A turn's input as ACP prompt content: one text block per context block, then the text. */
+function promptContent(input: TurnInput): ContentBlock[] {
+  return [
+    ...input.blocks.map((block): ContentBlock => ({ type: "text", text: contextBlockText(block) })),
+    { type: "text", text: input.text },
+  ];
 }

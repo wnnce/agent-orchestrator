@@ -9,7 +9,7 @@ const DEFAULT_IMPORT_TIMEOUT_MS = 10_000;
 
 /**
  * Whether a file in a project-code directory (`pipelines/`, `tools/`, `tasks/`, `hooks/`,
- * `listeners/`) is a module to load. Files starting with `_` are helpers the modules share;
+ * `listeners/`, `extensions/`) is a module to load. Files starting with `_` are helpers the modules share;
  * declaration and test files are not modules either.
  */
 export function isModuleFile(fileName: string): boolean {

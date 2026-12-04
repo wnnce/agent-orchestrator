@@ -20,6 +20,7 @@
 | `"pipeline_cleanup"` | `pipelineId`, `runId`, `key` | `${runId}:${key}` |
 | `"hook"` | `hookId`, `deliveryId?` | `deliveryId ?? hookId` |
 | `"listener"` | `listenerId`, `eventId`, `depth` | `eventId` |
+| `"extension"` | `extensionId`, `stage`, `sessionId`, `turnId` | 记为会话：`{ kind: "session", id: sessionId }`，见 [Extensions](extensions.md#4-ctx) |
 
 ---
 

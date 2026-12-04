@@ -39,8 +39,8 @@
 | 文档 | 覆盖源码 | 说明 |
 | --- | --- | --- |
 | [Pipeline](architecture/pipeline.md) | `src/pipeline/` | 纯状态机、三类节点、`humanWait` 人工停靠、收尾清理与重启恢复 |
-| [Session 与 Agent Runtime](architecture/session-and-runtime.md) | `src/session/`, `src/runtime/` | 会话生命周期、单会话队列、实时流回放、运行时适配与延迟唤醒 |
-| [Project、Context、模块加载与工具系统](architecture/project-and-context.md) | `src/project/`, `src/context/`, `src/modules/`, `src/tools/` | `ProjectRuntime`、`Origin` 与 `ProjectContext`、快照热重载与工具审计 |
+| [Session 与 Agent Runtime](architecture/session-and-runtime.md) | `src/session/`, `src/runtime/` | 会话生命周期、单会话队列、扩展与结构化回合输入、实时流回放、运行时适配与延迟唤醒 |
+| [Project、Context、模块加载与工具系统](architecture/project-and-context.md) | `src/project/`, `src/context/`, `src/modules/`, `src/tools/`, `src/extensions/` | `ProjectRuntime`、`Origin` 与 `ProjectContext`、快照热重载与工具审计 |
 | [Tasks、Hooks、EventBus 与 Listeners](architecture/tasks-hooks-listeners.md) | `src/task/`, `src/hooks/`, `src/events/`, `src/listeners/` | 定时任务调度、HTTP Hook、领域事件总线与监听器隔离 |
 | [Workspace 与持久化层](architecture/workspace-and-persistence.md) | `src/workspace/`, `src/persistence/` | Git worktree 隔离、`_global_` 只读空间、双 Store 与 Drizzle 迁移 |
 | [Gateway、应用服务、聊天通道与通知](architecture/gateway-and-channels.md) | `src/gateway/`, `src/app/`, `src/router/`, `src/channels/`, `src/notifications/` | HTTP/OpenAPI、入站编排、项目路由、飞书/企微长连接与 Outbox 通知 |
@@ -52,7 +52,7 @@
 | 文档 | 适用对象 | 说明 |
 | --- | --- | --- |
 | [快速开始](guides/getting-started.md) | 新用户 / 开发者 | 本地运行、Docker 部署与首次验证 |
-| [编写托管项目](guides/authoring-projects.md) | 项目作者 | 从零配置 `projects/<id>/` 与各类扩展（tasks / pipelines / tools / hooks / listeners / skills） |
+| [编写托管项目](guides/authoring-projects.md) | 项目作者 | 从零配置 `projects/<id>/` 与各类扩展（tasks / pipelines / tools / hooks / listeners / extensions / skills） |
 | [运维、升级与排障](guides/operations.md) | 运维 | 安全停服升级、数据库迁移、热重载、日志与 OTel 排查 |
 
 ## 参考文档（`references/`）
@@ -64,7 +64,8 @@
 | [TypeScript Pipeline SDK](references/pipeline-sdk.md) | `definePipeline`、`node.*`、`NodeContext`、人工停靠与表单字段定义 |
 | [Tasks 与 Hooks SDK 参考](references/tasks-and-hooks-sdk.md) | Markdown / TS 定时任务与 HTTP Hook 接口契约 |
 | [Listeners](references/listeners.md) | EventBus 事件、`defineListener` 与内置通知预设 |
-| [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines）热重载 API 与加载规则 |
+| [Extensions](references/extensions.md) | `defineExtension`、三个回合阶段、上下文纪元、`turn.context` 与 `project.yaml` 配置 |
+| [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines / extensions）热重载 API 与加载规则 |
 | [运行时与项目配置](references/runtime-setup.md) | Codex / Claude Code / Pi / ACP 原生配置与项目级覆写边界 |
 | [Web Studio 前端约定](references/web-ui.md) | `web/` 的目录分工、数据层、样式 token、组件清单与强制规则 |
 

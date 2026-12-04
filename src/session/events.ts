@@ -7,7 +7,7 @@ import {
   type NewDomainEvent,
   type SessionView,
 } from "../events/index.ts";
-import type { Store } from "../persistence/store.ts";
+import type { EventQuery, Store } from "../persistence/store.ts";
 import type { SessionStream } from "./stream.ts";
 
 const OUTPUT_PREVIEW_LENGTH = 500;
@@ -55,8 +55,16 @@ export class SessionEvents {
     return write;
   }
 
-  list(sessionId: string, after = 0): Promise<EventRecord[]> {
-    return this.store.listEvents(sessionId, after);
+  /** A session's stored events, read once the events emitted so far have been written. */
+  async list(sessionId: string, query: EventQuery = {}): Promise<EventRecord[]> {
+    await this.writes.get(sessionId);
+    return this.store.listEvents(sessionId, query);
+  }
+
+  /** The session's most recent stored event of one of `types`, read like `list`. */
+  async latest(sessionId: string, types: readonly string[]): Promise<EventRecord | null> {
+    await this.writes.get(sessionId);
+    return this.store.latestEvent(sessionId, types);
   }
 
   /** Drops what is kept for a session that is gone. */

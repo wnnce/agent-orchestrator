@@ -1,5 +1,5 @@
 import type { OriginRef } from "../../domain/origin.ts";
-import { and, asc, desc, eq, gt, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, max, sql } from "drizzle-orm";
 import type {
   ArtifactRecord,
   EventRecord,
@@ -10,7 +10,7 @@ import type {
 } from "../../domain/types.ts";
 import type { DrizzleDatabase } from "../db.ts";
 import { artifacts, events, turns, type NewTurnRow } from "../schema.ts";
-import type { TurnPatch } from "../types.ts";
+import type { EventQuery, TurnPatch } from "../types.ts";
 import { toArtifactRecord, toEventRecord, toTurnRecord } from "./mappers.ts";
 
 function buildUsageDetails(usage: TurnUsage): TurnUsageDetails | null {
@@ -182,13 +182,30 @@ export class PostgresTurnEventRepo {
     return Number(rows[0]?.maxSeq ?? 0);
   }
 
-  async listEvents(sessionId: string, afterSequence = 0): Promise<EventRecord[]> {
+  async listEvents(sessionId: string, query: EventQuery = {}): Promise<EventRecord[]> {
     const rows = await this.db
       .select()
       .from(events)
-      .where(and(eq(events.sessionId, sessionId), gt(events.sequence, afterSequence)))
+      .where(
+        and(
+          eq(events.sessionId, sessionId),
+          gt(events.sequence, query.after ?? 0),
+          query.types ? inArray(events.type, [...query.types]) : undefined,
+        ),
+      )
       .orderBy(asc(events.sequence));
     return rows.map(toEventRecord);
+  }
+
+  async latestEvent(sessionId: string, types: readonly string[]): Promise<EventRecord | null> {
+    if (types.length === 0) return null;
+    const [row] = await this.db
+      .select()
+      .from(events)
+      .where(and(eq(events.sessionId, sessionId), inArray(events.type, [...types])))
+      .orderBy(desc(events.sequence))
+      .limit(1);
+    return row ? toEventRecord(row) : null;
   }
 
   async addArtifact(artifact: ArtifactRecord): Promise<void> {

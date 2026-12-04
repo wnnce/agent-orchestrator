@@ -12,6 +12,7 @@ import {
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { Model } from "@earendil-works/pi-ai/compat";
+import type { TurnInput } from "../../domain/turn-input.ts";
 import type { ProjectConfig, TurnUsage } from "../../domain/types.ts";
 import { Logger } from "../../observability/logger.ts";
 import type {
@@ -23,6 +24,7 @@ import type {
   RuntimeTurn,
 } from "../runtime.ts";
 import { RuntimeSessionNotFoundError } from "../runtime.ts";
+import { contextBlockText } from "../turn-input.ts";
 import { projectSkillSources } from "../skills.ts";
 import { buildTurnUsage, normalizeTokenUsage } from "../usage.ts";
 import { PI_CAPABILITIES } from "./capabilities.ts";
@@ -30,6 +32,8 @@ import { PiNormalizer, asAssistantMessage, assistantText } from "./normalizer.ts
 import { piToolsFor } from "./tools.ts";
 import { PI_THINKING_LEVELS, type PiSessionWrapper } from "./types.ts";
 
+/** The custom message type the context blocks of a turn are sent as. */
+const CONTEXT_MESSAGE_TYPE = "orchestrator-context";
 /** Built-in tools of a read-only session. */
 export const PI_READ_ONLY_TOOLS = ["read", "grep", "find", "ls"];
 
@@ -84,7 +88,7 @@ export class PiRuntime implements AgentRuntime {
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    input: TurnInput,
   ): Promise<RuntimeTurn> {
     const wrapper = this.sessions.get(sessionId);
     if (!wrapper) {
@@ -103,7 +107,23 @@ export class PiRuntime implements AgentRuntime {
     // Run prompt asynchronously so startTurn returns immediately with runtimeTurnId
     wrapper.activeTurnPromise = (async () => {
       try {
-        await wrapper.session.prompt(input);
+        // The context blocks go in first as one hidden message with a part per block, then the
+        // user's text as a prompt of its own, so Pi still expands the skills it names. Without
+        // `triggerTurn: false` a message sent while Pi is still busy would steer its run.
+        if (input.blocks.length > 0) {
+          await wrapper.session.sendCustomMessage(
+            {
+              customType: CONTEXT_MESSAGE_TYPE,
+              content: input.blocks.map((block) => ({
+                type: "text" as const,
+                text: contextBlockText(block),
+              })),
+              display: false,
+            },
+            { triggerTurn: false },
+          );
+        }
+        await wrapper.session.prompt(input.text);
       } catch (err) {
         if (!wrapper.isTurnEnded) {
           wrapper.isTurnEnded = true;

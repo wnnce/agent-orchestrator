@@ -7,6 +7,8 @@ import { CodexRuntime } from "../src/runtime/codex/index.ts";
 import type { RuntimeEvent } from "../src/runtime/runtime.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { Logger } from "../src/observability/logger.ts";
+import { contextBlock, textInput } from "./helpers/turn-input.ts";
+import { contextBlockText } from "../src/runtime/turn-input.ts";
 
 const project: ProjectConfig = {
   id: "codex-test",
@@ -42,7 +44,7 @@ test("Codex runtime speaks app-server JSONL", async () => {
   };
   const session = await runtime.startSession(context);
   expect(session.id).toBe("thread-test");
-  const turn = await runtime.startTurn(context, session.id, "gateway-turn", "hello");
+  const turn = await runtime.startTurn(context, session.id, "gateway-turn", textInput("hello"));
   expect(turn.id).toBe("runtime-turn");
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect(events).toContain("agent.message.delta");
@@ -91,7 +93,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       onEvent: () => {},
     };
     const session = await runtime.startSession(context);
-    await runtime.startTurn(context, session.id, "turn", "hello");
+    const rules = contextBlock("rules", "Be brief.", "instructions");
+    await runtime.startTurn(context, session.id, "turn", { blocks: [rules], text: "hello" });
 
     const lines = (await Bun.file(log).text())
       .trim()
@@ -111,7 +114,13 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     // Approval policy and sandbox are left to Codex's own configuration.
     expect(start.params.approvalPolicy).toBeUndefined();
     expect(start.params.sandbox).toBeUndefined();
-    expect(lines.find((m) => m.method === "turn/start").params.effort).toBe("high");
+    const turnStart = lines.find((m) => m.method === "turn/start");
+    expect(turnStart.params.effort).toBe("high");
+    // Each context block is its own input item, ahead of the user's text.
+    expect(turnStart.params.input).toEqual([
+      { type: "text", text: contextBlockText(rules) },
+      { type: "text", text: "hello" },
+    ]);
   } finally {
     await runtime.stop();
     process.env.CODEX_HOME = previous.home;
@@ -163,7 +172,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   };
   try {
     const session = await runtime.startSession(context);
-    await runtime.startTurn(context, session.id, "gateway-turn", "use the tool");
+    await runtime.startTurn(context, session.id, "gateway-turn", textInput("use the tool"));
     const deadline = Date.now() + 2_000;
     while (!events.some((e) => e.type === "turn.completed") && Date.now() < deadline) {
       await Bun.sleep(10);

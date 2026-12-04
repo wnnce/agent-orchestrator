@@ -119,17 +119,18 @@ export function createProjectContext(
     artifacts: {
       async create(params) {
         signal.throwIfAborted();
+        const turnId =
+          origin.kind === "session" || origin.kind === "extension" ? origin.turnId : undefined;
         const artifact = await services.artifacts.write(
           project.id,
           ref,
-          origin.kind === "session" ? origin.turnId : undefined,
+          turnId,
           params.kind,
           params.content,
           params.contentType ?? "text/plain",
         );
-        if (origin.kind === "session") {
-          await services.sessions.announceArtifact(origin.sessionId, artifact);
-        }
+        // An artifact that belongs to a session shows up there as it is created.
+        if (ref.kind === "session") await services.sessions.announceArtifact(ref.id, artifact);
         return artifact;
       },
     },

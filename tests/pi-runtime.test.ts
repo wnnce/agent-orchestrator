@@ -11,8 +11,13 @@ import { defaultRuntimeRegistry } from "../src/runtime/registry.ts";
 import type { RuntimeContext, RuntimeEvent } from "../src/runtime/runtime.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { fakeSessionTools } from "./helpers/session-tools.ts";
+import { contextBlock, textInput } from "./helpers/turn-input.ts";
+import { contextBlockText } from "../src/runtime/turn-input.ts";
 
-async function createMockModelRuntime(responseTokens: string[] = ["Hello", " world", "!"]) {
+async function createMockModelRuntime(
+  responseTokens: string[] = ["Hello", " world", "!"],
+  requests: Array<{ messages: unknown[] }> = [],
+) {
   const mr = (ModelRuntime as any).create ? await (ModelRuntime as any).create() : undefined;
 
   mr.registerProvider("mock-provider", {
@@ -31,7 +36,8 @@ async function createMockModelRuntime(responseTokens: string[] = ["Hello", " wor
         maxTokens: 4096,
       },
     ],
-    streamSimple: () => {
+    streamSimple: (_model: unknown, request: { messages: unknown[] }) => {
+      requests.push(request);
       const stream = createAssistantMessageEventStream();
       setTimeout(() => {
         stream.push({
@@ -336,6 +342,58 @@ describe("Pi Agent Native SDK Runtime", () => {
   });
 
   describe("PiRuntime End-to-End Lifecycle", () => {
+    it("sends a turn's context blocks to the model as one hidden message ahead of the prompt", async () => {
+      const tmpWorkspace = mkdtempSync(join(tmpdir(), "pi-rt-test-"));
+      try {
+        const requests: Array<{ messages: unknown[] }> = [];
+        const runtime = new PiRuntime(
+          new Logger(),
+          undefined,
+          await createMockModelRuntime(["ok"], requests),
+        );
+        const events: RuntimeEvent[] = [];
+        const context: RuntimeContext = {
+          project: DUMMY_PROJECT,
+          workspacePath: tmpWorkspace,
+          onEvent: (ev) => {
+            events.push(ev);
+          },
+        };
+        const session = await runtime.startSession(context);
+        const rules = contextBlock("rules", "Be brief.", "instructions");
+        const branch = contextBlock("branch-info", "Current branch: main");
+        await runtime.startTurn(context, session.id, "turn_ctx", {
+          blocks: [rules, branch],
+          text: "Hello Pi",
+        });
+        await new Promise((resolve) => setTimeout(resolve, 80));
+
+        const userMessages = (requests[0]?.messages ?? [])
+          .map((message) => message as { role: string; content: unknown })
+          .filter((message) => message.role === "user")
+          .map((message) =>
+            (typeof message.content === "string"
+              ? [{ type: "text", text: message.content }]
+              : (message.content as Array<{ type: string; text?: string }>)
+            ).map((part) => part.text),
+          );
+        expect(userMessages).toEqual([
+          [contextBlockText(rules), contextBlockText(branch)],
+          ["Hello Pi"],
+        ]);
+        // The context is not reported as the agent's message.
+        expect(
+          events.some(
+            (e) =>
+              e.type === "agent.message.completed" && String(e.payload.text).includes("branch"),
+          ),
+        ).toBe(false);
+        await runtime.releaseSession(context, session.id);
+      } finally {
+        rmSync(tmpWorkspace, { recursive: true, force: true });
+      }
+    });
+
     it("starts session, executes turn with streaming events, and completes", async () => {
       const tmpWorkspace = mkdtempSync(join(tmpdir(), "pi-rt-test-"));
       try {
@@ -358,7 +416,12 @@ describe("Pi Agent Native SDK Runtime", () => {
         expect(session.workspacePath).toBe(tmpWorkspace);
 
         // 2. startTurn
-        const turn = await runtime.startTurn(context, session.id, "turn_101", "Hello Pi");
+        const turn = await runtime.startTurn(
+          context,
+          session.id,
+          "turn_101",
+          textInput("Hello Pi"),
+        );
         expect(turn.id).toBeDefined();
 
         // Wait for async prompt turn to complete
@@ -431,7 +494,7 @@ describe("Pi Agent Native SDK Runtime", () => {
         };
 
         const session = await runtime.startSession(context);
-        await runtime.startTurn(context, session.id, "turn_order", "Count");
+        await runtime.startTurn(context, session.id, "turn_order", textInput("Count"));
         await turnEnded;
         await Bun.sleep(20);
 
@@ -490,7 +553,12 @@ describe("Pi Agent Native SDK Runtime", () => {
         };
 
         const session = await runtime.startSession(context);
-        const turn = await runtime.startTurn(context, session.id, "turn_202", "Run long task");
+        const turn = await runtime.startTurn(
+          context,
+          session.id,
+          "turn_202",
+          textInput("Run long task"),
+        );
 
         // Immediately interrupt
         await runtime.interruptTurn(context, session.id, turn.id);
@@ -524,7 +592,12 @@ describe("Pi Agent Native SDK Runtime", () => {
         };
 
         const session = await runtime.startSession(context);
-        const turn = await runtime.startTurn(context, session.id, "turn_303", "Initial prompt");
+        const turn = await runtime.startTurn(
+          context,
+          session.id,
+          "turn_303",
+          textInput("Initial prompt"),
+        );
 
         await runtime.steerTurn(context, session.id, turn.id, "Change direction please");
 
@@ -599,7 +672,12 @@ describe("Pi Agent Native SDK Runtime", () => {
         };
 
         const session = await runtime.startSession(context);
-        const turn = await runtime.startTurn(context, session.id, "turn_fail_1", "This will fail");
+        const turn = await runtime.startTurn(
+          context,
+          session.id,
+          "turn_fail_1",
+          textInput("This will fail"),
+        );
         expect(turn.id).toBeDefined();
 
         // Wait for prompt failure
@@ -669,7 +747,7 @@ describe("Pi Agent Native SDK Runtime", () => {
         };
 
         const session = await runtime.startSession(context);
-        await runtime.startTurn(context, session.id, "turn_usage_1", "count tokens");
+        await runtime.startTurn(context, session.id, "turn_usage_1", textInput("count tokens"));
         await new Promise((resolve) => setTimeout(resolve, 80));
 
         const completed = events.find(

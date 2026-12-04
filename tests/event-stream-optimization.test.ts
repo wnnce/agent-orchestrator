@@ -9,14 +9,16 @@ import { ProjectRuntime } from "../src/project/runtime.ts";
 import { FakeRuntime, type RuntimeContext, type RuntimeTurn } from "../src/runtime/runtime.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
+import type { TurnInput } from "../src/domain/turn-input.ts";
 
 class StreamingFakeRuntime extends FakeRuntime {
   override async startTurn(
     context: RuntimeContext,
     sessionId: string,
     turnId: string,
-    input: string,
+    turnInput: TurnInput,
   ): Promise<RuntimeTurn> {
+    const input = turnInput.text;
     const runtimeTurnId = `fake_turn_${crypto.randomUUID()}`;
     await context.onEvent({ type: "turn.started", sessionId, turnId, payload: { runtimeTurnId } });
 

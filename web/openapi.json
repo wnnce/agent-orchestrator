@@ -3710,7 +3710,8 @@
             "type": "string",
             "enum": [
               "builtin",
-              "project"
+              "project",
+              "extension"
             ]
           },
           "overridesBuiltin": {
@@ -3920,7 +3921,8 @@
               "pipeline",
               "pipeline_cleanup",
               "hook",
-              "listener"
+              "listener",
+              "extension"
             ]
           },
           "originId": {
@@ -4038,7 +4040,8 @@
               "pipeline",
               "pipeline_cleanup",
               "hook",
-              "listener"
+              "listener",
+              "extension"
             ],
             "description": "Kind of the task execution or pipeline node run the session works for"
           },
@@ -7253,7 +7256,8 @@
                 "tasks",
                 "hooks",
                 "listeners",
-                "pipelines"
+                "pipelines",
+                "extensions"
               ]
             },
             "required": true,
@@ -7278,7 +7282,8 @@
                         "tasks",
                         "hooks",
                         "listeners",
-                        "pipelines"
+                        "pipelines",
+                        "extensions"
                       ]
                     },
                     "loadedCount": {

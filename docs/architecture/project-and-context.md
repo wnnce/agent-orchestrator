@@ -4,7 +4,7 @@
 | --- | --- |
 | **状态** | `Stable` |
 | **对应源码** | `src/project/`, `src/context/`, `src/domain/origin.ts`, `src/modules/`, `src/tools/`, `src/prompt/`, `src/mcp/`, `src/artifacts/` |
-| **最后更新** | `2026-12-02`（`Base Commit: 31dcfdd`） |
+| **最后更新** | `2026-12-04`（`Base Commit: 94fbd69`） |
 | **相关文档** | [ProjectContext 与工具参考](../references/project-context-and-tools.md) · [Project Reload 参考](../references/project-reload.md) · [ADR-0003](../designs/adrs/ADR-0003-explicit-origin-and-project-context.md) |
 
 这一组模块构成了整个编排器的“项目容器与插件底座”：`ProjectManager` 管理所有托管项目的启停与跨项目定位，`ProjectRuntime` 负责组装单个项目的全部部件并提供统一的 `ProjectContext`，`src/modules/` 支撑项目代码的容错加载与热重载，`src/tools/` 则负责把内置工具和项目自定义工具统一暴露给 Agent 并记录审计。
@@ -13,9 +13,10 @@
 
 - **负责**：
   - `ProjectManager`：维护全部 `ProjectRuntime`、全局共享的 `SessionManager` / `SessionStream` / `EventBus`、全局通知配置合并，以及按 `sessionId` / `runId` / `nodeRunId` 反查所属项目。
-  - `ProjectRuntime`：只做部件组装、生命周期编排（`start` / `stop`）和 `createContext()` 工厂，**不提供转发方法**，调用方直接访问其公开部件（`sessions`、`turns`、`scheduledJobs`、`tasks`、`pipelines`、`hooks`、`listeners`、`reloads`、`tools`、`agentTools`）。
+  - `ProjectRuntime`：只做部件组装、生命周期编排（`start` / `stop`）和 `createContext()` 工厂，**不提供转发方法**，调用方直接访问其公开部件（`sessions`、`turns`、`scheduledJobs`、`tasks`、`pipelines`、`hooks`、`listeners`、`extensions`、`reloads`、`tools`、`agentTools`）。
   - `src/context/`：基于显式 `Origin` 构造统一能力上下文 `ProjectContext`（通知、产物、MCP、拉起会话、流水线、自定义事件、模板渲染、日志、取消信号）。
-  - `src/modules/`：五类项目代码（tools、hooks、listeners、pipelines、tasks）共用的文件扫描、隔离打包导入和容错加载。
+  - `src/modules/`：六类项目代码（tools、hooks、listeners、extensions、pipelines、tasks）共用的文件扫描、隔离打包导入和容错加载。
+  - `src/extensions/`：扩展 SDK（`defineExtension`）、加载与 `ProjectExtensions` 注册表；按内置 → 共享 → 项目的顺序加载，按 `project.yaml` 的 `extensions` 配置启停和校验选项，并整组替换扩展带来的工具。每轮的调用由 `src/session/extensions.ts` 负责，见 [Session 与 Agent Runtime](session-and-runtime.md)。
   - `src/tools/`：工具注册表、按场景可见性过滤（`when`）、JSON Schema 生成、统一执行与审计脱敏。
 - **不负责**：具体任务/流水线/Hook/Listener 的业务调度细节（在各自目录）；HTTP 路由映射（在 `src/gateway/`）。
 - **依赖方向**：核心能力均为必选构造依赖，缺失时构造即失败，不静默降级。
@@ -24,10 +25,11 @@
 
 | 概念 | 说明 | 存储位置 | 维护方 |
 | --- | --- | --- | --- |
-| `Origin` | 标识“当前操作是谁发起的”，共 6 种：`session`、`task`、`pipeline`、`pipeline_cleanup`、`hook`、`listener` | 运行期传递 | `src/domain/origin.ts` |
+| `Origin` | 标识“当前操作是谁发起的”，共 7 种：`session`、`task`、`pipeline`、`pipeline_cleanup`、`hook`、`listener`、`extension`。`extension` 的归属（`originRef`）记在会话上 | 运行期传递 | `src/domain/origin.ts` |
 | `ProjectContext` | 所有项目代码共享的能力对象，按 `Origin` 自动绑定日志字段、OTel span 属性、审计归属和 `createdBy` 标签 | 单次执行作用域（`ScopedContext`） | `ProjectRuntime.createContext` |
-| `ProjectReload` | 控制单个项目 `tasks` / `hooks` / `listeners` / `pipelines` 的热重载排队与去重 | 进程内存 | `src/project/reload.ts` |
-| `ToolRegistry` | 注册 18 个内置工具及项目自定义工具，执行时做校验、span 埋点与审计落库 | 内存注册表 + `tool_executions` 表 | `src/tools/registry.ts` |
+| `ProjectReload` | 控制单个项目 `tasks` / `hooks` / `listeners` / `pipelines` / `extensions` 的热重载排队与去重 | 进程内存 | `src/project/reload.ts` |
+| `ProjectExtensions` | 项目当前运行的扩展列表（含已校验的选项），每次加载整体替换 | 进程内存 | `src/extensions/registry.ts` |
+| `ToolRegistry` | 注册 18 个内置工具、项目自定义工具和扩展带来的工具（来源 `builtin` / `project` / `extension`），执行时做校验、span 埋点与审计落库 | 内存注册表 + `tool_executions` 表 | `src/tools/registry.ts` |
 | `ProjectMcpClientPool` | 单个 `ProjectContext` 内的懒连接 MCP 客户端池（支持 HTTP Streamable 与 Stdio），作用域结束时统一 `dispose()` | 挂在 `ScopedContext` 内 | `src/mcp/client.ts` |
 | `ArtifactStore` | 按 `<artifactDir>/<projectId>/<origin.kind>/<origin.id>/<art_id>.bin` 落盘并写元数据 | 本地磁盘 + `artifacts` 表 | `src/artifacts/store.ts` |
 
@@ -40,7 +42,7 @@ flowchart TB
   subgraph Start["启动顺序"]
     S1["1. 加载全局监听器 projects/.listeners"]
     S2["2. 逐个项目 syncBase（失败仅记日志不中断）"]
-    S3["3. ProjectRuntime.start：reconcile → 定时器 → tools/hooks → tasks → pipelines → listeners → 开启 reloads"]
+    S3["3. ProjectRuntime.start：reconcile → 定时器 → tools/hooks → extensions → tasks → pipelines → listeners → 开启 reloads"]
     S1 --> S2 --> S3
   end
 
@@ -51,7 +53,7 @@ flowchart TB
   end
 ```
 
-内置的 **`_global_`** 项目指向 `<cwd>/projects` 只读工作区，不注册任何工具、不启动 `hooks` / `pipelines` / `reloads`，专门托管只读全局会话和覆盖所有项目的全局监听器（`projects/.listeners/`）。
+内置的 **`_global_`** 项目指向 `<cwd>/projects` 只读工作区，不注册任何工具、不运行扩展、不启动 `hooks` / `pipelines` / `reloads`，专门托管只读全局会话和覆盖所有项目的全局监听器（`projects/.listeners/`）。
 
 ### 3.2 `ProjectContext` 与特化上下文的扩展方式
 
