@@ -4,7 +4,7 @@ import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { MemorySessionStream } from "../src/session/stream.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
-import { FakeRuntime, type AgentRuntime } from "../src/runtime/runtime.ts";
+import { FakeRuntime, type AgentRuntime } from "../src/agents/runtime.ts";
 import { AgentRuntimes, normalizeRuntimeName } from "../src/session/agents.ts";
 import { SessionEvents } from "../src/session/events.ts";
 import { testEventBus } from "./helpers/events.ts";

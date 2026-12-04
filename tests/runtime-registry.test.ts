@@ -5,13 +5,13 @@ import {
   defaultRuntimeRegistry,
   type RuntimeAdapter,
   type RuntimeFactoryContext,
-} from "../src/runtime/registry.ts";
+} from "../src/agents/registry.ts";
 import {
   FakeRuntime,
   type AgentRuntime,
   type RuntimeContext,
   type RuntimeSession,
-} from "../src/runtime/runtime.ts";
+} from "../src/agents/runtime.ts";
 import { ProjectManager } from "../src/project/manager.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { Logger } from "../src/platform/observability/logger.ts";

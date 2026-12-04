@@ -12,7 +12,7 @@ import {
   type TurnRecord,
 } from "../src/domain/types.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { testEventBus } from "./helpers/events.ts";

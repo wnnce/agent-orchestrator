@@ -14,7 +14,7 @@ import type { InboundService } from "../app/inbound.ts";
 import type { SessionService } from "../app/sessions.ts";
 import { httpTracing } from "./tracing.ts";
 import { mountWebUi } from "./web-ui.ts";
-import { RuntimeModelCatalog } from "../runtime/catalog.ts";
+import { RuntimeModelCatalog } from "../agents/catalog.ts";
 import {
   createHealthRouter,
   createRuntimesRouter,

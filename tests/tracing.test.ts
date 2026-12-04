@@ -36,7 +36,7 @@ import {
   type RuntimeContext,
   type RuntimeEvent,
   type RuntimeTurn,
-} from "../src/runtime/runtime.ts";
+} from "../src/agents/runtime.ts";
 import { TaskEngine } from "../src/task/engine.ts";
 import type { TaskDefinition } from "../src/task/types.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";

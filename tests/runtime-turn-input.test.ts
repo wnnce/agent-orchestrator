@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { contextBlockText } from "../src/runtime/turn-input.ts";
+import { contextBlockText } from "../src/agents/turn-input.ts";
 import { contextBlock } from "./helpers/turn-input.ts";
 
 test("a context block names its extension and says it is not the user speaking", () => {

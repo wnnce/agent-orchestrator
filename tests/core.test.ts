@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { MemoryStore, newSessionRoute } from "../src/platform/persistence/store.ts";
 import { ProjectRouter } from "../src/router/project-router.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";

@@ -1,7 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { ErrorCode, NotFoundError } from "../../domain/errors.ts";
-import { RuntimeModelCatalog } from "../../runtime/catalog.ts";
-import type { RuntimeRegistry } from "../../runtime/registry.ts";
+import { RuntimeModelCatalog } from "../../agents/catalog.ts";
+import type { RuntimeRegistry } from "../../agents/registry.ts";
 import {
   healthzRoute,
   listRuntimeModelsRoute,

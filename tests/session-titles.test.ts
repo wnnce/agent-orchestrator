@@ -7,7 +7,7 @@ import { SessionTitleGenerator } from "../src/app/titles.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 

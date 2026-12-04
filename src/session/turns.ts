@@ -22,8 +22,8 @@ import type {
   ApprovalDecision,
   RuntimeContext,
   RuntimeEvent,
-} from "../runtime/runtime.ts";
-import { isTurnUsage } from "../runtime/usage.ts";
+} from "../agents/runtime.ts";
+import { isTurnUsage } from "../agents/usage.ts";
 import type { AgentRuntimes } from "./agents.ts";
 import type { SessionEntity } from "./entity.ts";
 import type { SessionEvents } from "./events.ts";

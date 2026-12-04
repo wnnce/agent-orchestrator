@@ -3,10 +3,10 @@ import {
   finalTextOfTurn,
   normalizeCodexNotification,
   notificationThreadId,
-} from "../src/runtime/codex/normalizer.ts";
-import type { ServerNotification } from "../src/runtime/codex/generated/ServerNotification.ts";
-import type { ThreadItem } from "../src/runtime/codex/generated/v2/ThreadItem.ts";
-import type { Turn } from "../src/runtime/codex/generated/v2/Turn.ts";
+} from "../src/agents/codex/normalizer.ts";
+import type { ServerNotification } from "../src/agents/codex/generated/ServerNotification.ts";
+import type { ThreadItem } from "../src/agents/codex/generated/v2/ThreadItem.ts";
+import type { Turn } from "../src/agents/codex/generated/v2/Turn.ts";
 
 const THREAD = "thread-1";
 const TURN = "turn-1";

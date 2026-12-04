@@ -4,18 +4,18 @@ import os from "node:os";
 import path from "node:path";
 import { createRuntimesRouter } from "../src/gateway/routes/system.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { AGY_PROFILE, createACPAdapter } from "../src/runtime/acp/index.ts";
+import { AGY_PROFILE, createACPAdapter } from "../src/agents/acp/index.ts";
 import {
   RuntimeModelCatalog,
   parseRuntimeModelsFile,
   type RuntimeInfo,
-} from "../src/runtime/catalog.ts";
-import { listClaudeModels } from "../src/runtime/claude/models.ts";
-import { createCodexModelLister, parseCodexModelsCache } from "../src/runtime/codex/models.ts";
-import type { RuntimeModelOption } from "../src/runtime/models.ts";
-import { createPiModelLister, parsePiModelsJson } from "../src/runtime/pi/models.ts";
-import { RuntimeRegistry } from "../src/runtime/registry.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
+} from "../src/agents/catalog.ts";
+import { listClaudeModels } from "../src/agents/claude/models.ts";
+import { createCodexModelLister, parseCodexModelsCache } from "../src/agents/codex/models.ts";
+import type { RuntimeModelOption } from "../src/agents/models.ts";
+import { createPiModelLister, parsePiModelsJson } from "../src/agents/pi/models.ts";
+import { RuntimeRegistry } from "../src/agents/registry.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
 
 describe("per-runtime Zod model parsers", () => {
   test("parseCodexModelsCache maps visible models, skips hidden/malformed entries, and tolerates extra/coercible fields", () => {

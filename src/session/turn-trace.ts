@@ -6,7 +6,7 @@ import {
   type Context,
   type Span,
 } from "../platform/observability/tracing.ts";
-import type { RuntimeEvent } from "../runtime/runtime.ts";
+import type { RuntimeEvent } from "../agents/runtime.ts";
 
 /**
  * The trace of one agent turn: an `invoke_agent` span with a child span for each tool call, MCP

@@ -24,7 +24,7 @@ import type { PipelineRunStatus } from "../src/domain/pipeline.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import { testContextServices, testProject } from "./helpers/project-context.ts";

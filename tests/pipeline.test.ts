@@ -27,8 +27,8 @@ import {
   type RuntimeContext,
   type RuntimeSession,
   type RuntimeTurn,
-} from "../src/runtime/runtime.ts";
-import type { ToolCallResult } from "../src/runtime/runtime.ts";
+} from "../src/agents/runtime.ts";
+import type { ToolCallResult } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 import type { DomainEvent } from "../src/events/index.ts";

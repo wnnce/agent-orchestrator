@@ -6,13 +6,13 @@ import { z } from "zod";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { PI_CAPABILITIES, PiNormalizer, PiRuntime, piToolsFor } from "../src/runtime/pi/index.ts";
-import { defaultRuntimeRegistry } from "../src/runtime/registry.ts";
-import type { RuntimeContext, RuntimeEvent } from "../src/runtime/runtime.ts";
+import { PI_CAPABILITIES, PiNormalizer, PiRuntime, piToolsFor } from "../src/agents/pi/index.ts";
+import { defaultRuntimeRegistry } from "../src/agents/registry.ts";
+import type { RuntimeContext, RuntimeEvent } from "../src/agents/runtime.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { fakeSessionTools } from "./helpers/session-tools.ts";
 import { contextBlock, textInput } from "./helpers/turn-input.ts";
-import { contextBlockText } from "../src/runtime/turn-input.ts";
+import { contextBlockText } from "../src/agents/turn-input.ts";
 
 async function createMockModelRuntime(
   responseTokens: string[] = ["Hello", " world", "!"],

@@ -23,7 +23,7 @@ import {
 } from "../extensions/index.ts";
 import { ProjectListeners } from "../listeners/index.ts";
 import { PipelineEngine } from "../pipeline/index.ts";
-import type { AgentRuntime } from "../runtime/runtime.ts";
+import type { AgentRuntime } from "../agents/runtime.ts";
 import { AgentRuntimes } from "../session/agents.ts";
 import { SessionEvents } from "../session/events.ts";
 import { SessionExtensions } from "../session/extensions.ts";
@@ -43,7 +43,7 @@ import type { WorkspaceManager } from "../platform/workspace/workspace.ts";
 import { AgentTools } from "./agent-tools.ts";
 import { GLOBAL_PROJECT_ID } from "../domain/ids.ts";
 import { ProjectReload } from "./reload.ts";
-import { SkillManager, type ProjectSkill } from "../runtime/skill-manager.ts";
+import { SkillManager, type ProjectSkill } from "../agents/skill-manager.ts";
 
 export interface ProjectRuntimeDeps {
   readonly project: ProjectConfig;

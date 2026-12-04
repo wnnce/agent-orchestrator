@@ -14,15 +14,15 @@ import { fakeSessionTools } from "./helpers/session-tools.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { createGlobalProjectConfig } from "../src/project/global.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
-import { ClaudeRuntime, type ClaudeQuery } from "../src/runtime/claude/index.ts";
-import { defaultRuntimeRegistry } from "../src/runtime/registry.ts";
+import { ClaudeRuntime, type ClaudeQuery } from "../src/agents/claude/index.ts";
+import { defaultRuntimeRegistry } from "../src/agents/registry.ts";
 import {
   RuntimeSessionNotFoundError,
   type RuntimeContext,
   type RuntimeEvent,
-} from "../src/runtime/runtime.ts";
+} from "../src/agents/runtime.ts";
 import { contextBlock, textInput } from "./helpers/turn-input.ts";
-import { contextBlockText } from "../src/runtime/turn-input.ts";
+import { contextBlockText } from "../src/agents/turn-input.ts";
 
 const quiet = new Logger({ sink: () => {} });
 

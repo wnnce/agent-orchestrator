@@ -16,7 +16,7 @@ import {
   findMissingProjectVars,
   renderPromptTemplate,
 } from "../src/prompt/template.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
 import { TaskLoader } from "../src/task/loader.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";

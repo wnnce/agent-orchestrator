@@ -13,7 +13,7 @@ import {
 } from "../src/task/index.ts";
 import { MockTaskExecutor } from "./helpers/mock-executor.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime } from "../src/runtime/runtime.ts";
+import { FakeRuntime } from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";

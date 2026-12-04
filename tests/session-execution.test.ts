@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { ProjectRuntime } from "../src/project/runtime.ts";
-import { FakeRuntime, type RuntimeContext } from "../src/runtime/runtime.ts";
+import { FakeRuntime, type RuntimeContext } from "../src/agents/runtime.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";

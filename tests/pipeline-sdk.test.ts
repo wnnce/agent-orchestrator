@@ -15,8 +15,8 @@ import {
   node,
 } from "../src/pipeline/index.ts";
 import { ProjectRuntime } from "../src/project/runtime.ts";
-import { ACPMcpBridge } from "../src/runtime/acp/mcp-bridge.ts";
-import { piToolsFor } from "../src/runtime/pi/tools.ts";
+import { ACPMcpBridge } from "../src/agents/acp/mcp-bridge.ts";
+import { piToolsFor } from "../src/agents/pi/tools.ts";
 import {
   FAKE_CAPABILITIES,
   type AgentRuntime,
@@ -26,7 +26,7 @@ import {
   type RuntimeTurn,
   type SessionTools,
   type ToolCallResult,
-} from "../src/runtime/runtime.ts";
+} from "../src/agents/runtime.ts";
 import type { PipelineOrigin, TaskOrigin } from "../src/domain/origin.ts";
 import { toJsonSchema } from "../src/tools/index.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";

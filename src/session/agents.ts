@@ -12,8 +12,8 @@ import {
   type AgentRuntime,
   type RuntimeContext,
   type RuntimeEvent,
-} from "../runtime/runtime.ts";
-import type { SessionTools } from "../runtime/runtime.ts";
+} from "../agents/runtime.ts";
+import type { SessionTools } from "../agents/runtime.ts";
 import type { SessionEntity } from "./entity.ts";
 import type { SessionEvents } from "./events.ts";
 

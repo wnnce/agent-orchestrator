@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { ClaudeNormalizer, toolKind } from "../src/runtime/claude/normalizer.ts";
+import { ClaudeNormalizer, toolKind } from "../src/agents/claude/normalizer.ts";
 
 const sdk = (message: Record<string, unknown>) => message as unknown as SDKMessage;
 const toolUse = (id: string, name: string, input: Record<string, unknown>) =>

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { toJsonSchema } from "../../src/tools/registry.ts";
-import type { SessionTools } from "../../src/runtime/runtime.ts";
+import type { SessionTools } from "../../src/agents/runtime.ts";
 
 export interface FakeTool {
   readonly name: string;

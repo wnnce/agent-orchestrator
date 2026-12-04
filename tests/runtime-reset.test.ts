@@ -11,7 +11,7 @@ import {
   RuntimeSessionNotFoundError,
   type RuntimeContext,
   type RuntimeSession,
-} from "../src/runtime/runtime.ts";
+} from "../src/agents/runtime.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 

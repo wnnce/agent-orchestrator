@@ -9,7 +9,7 @@ import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/project/manager.ts";
-import { RuntimeRegistry } from "../src/runtime/registry.ts";
+import { RuntimeRegistry } from "../src/agents/registry.ts";
 import {
   FAKE_CAPABILITIES,
   FakeRuntime,
@@ -18,7 +18,7 @@ import {
   type RuntimeContext,
   type RuntimeSession,
   type RuntimeTurn,
-} from "../src/runtime/runtime.ts";
+} from "../src/agents/runtime.ts";
 import { loadTsTaskModule, TaskLoader } from "../src/task/index.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 
