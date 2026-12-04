@@ -25,7 +25,7 @@ service startup. A file that fails to load is logged and skipped.
 ## Defining a listener
 
 ```ts
-import { defineListener } from "../../../src/listeners/index.ts";
+import { defineListener } from "../../../src/sdk/index.ts";
 
 export default defineListener({
   name: "Needs attention",
@@ -147,14 +147,14 @@ export default defineListener({
 
 ```ts
 // projects/<id>/listeners/pipeline-alerts.ts
-import { pipelineStatusAlerts } from "../../../src/listeners/index.ts";
+import { pipelineStatusAlerts } from "../../../src/sdk/index.ts";
 export default pipelineStatusAlerts({
   statuses: ["failed", "waiting_human", "completed"],
   cleanupFailures: true,
 });
 
 // projects/<id>/listeners/turn-alerts.ts
-import { turnFailureAlerts } from "../../../src/listeners/index.ts";
+import { turnFailureAlerts } from "../../../src/sdk/index.ts";
 export default turnFailureAlerts();
 ```
 

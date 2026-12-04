@@ -1,4 +1,4 @@
-import { defineListener } from "../../../src/listeners/index.ts";
+import { defineListener } from "../../../src/sdk/index.ts";
 
 /**
  * Example project listener.

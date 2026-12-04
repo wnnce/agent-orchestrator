@@ -22,7 +22,7 @@ import {
 import { loadTsTaskModule, TaskLoader } from "../src/task/index.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 
-const SDK = JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"));
+const SDK = JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"));
 
 class CapturingRuntime implements AgentRuntime {
   readonly name: string;

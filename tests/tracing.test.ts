@@ -42,7 +42,7 @@ import type { TaskDefinition } from "../src/task/types.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
-const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
+const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 let exporter: InMemorySpanExporter;
 let tracing: TracingHandle | undefined;

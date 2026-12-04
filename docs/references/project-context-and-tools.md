@@ -64,7 +64,7 @@
 
 ```ts
 import { z } from "zod";
-import { defineTool } from "../../../src/tools/index.ts";
+import { defineTool } from "../../../src/sdk/index.ts";
 ```
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -83,7 +83,7 @@ import { defineTool } from "../../../src/tools/index.ts";
 
 ```ts
 import { z } from "zod";
-import { defineTool } from "../../../src/tools/index.ts";
+import { defineTool } from "../../../src/sdk/index.ts";
 
 export default defineTool({
   name: "current_time",

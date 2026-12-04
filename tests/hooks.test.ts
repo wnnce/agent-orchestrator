@@ -18,7 +18,7 @@ import { ProjectManager } from "../src/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";
 
-const SDK = path.resolve("src/hooks/sdk.ts");
+const SDK = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 function hookFile(spec: string): string {
   return `import { defineHook } from ${JSON.stringify(SDK)};

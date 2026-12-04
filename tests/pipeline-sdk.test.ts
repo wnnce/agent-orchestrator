@@ -34,7 +34,7 @@ import { testEventBus } from "./helpers/events.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
 
 const tempDirs: string[] = [];
-const SDK_PATH = path.resolve(import.meta.dir, "../src/pipeline/index.ts");
+const SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));

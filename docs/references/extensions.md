@@ -30,7 +30,7 @@ projects/
 
 ```ts
 import { z } from "zod";
-import { defineExtension } from "../../../src/extensions/index.ts";
+import { defineExtension } from "../../../src/sdk/index.ts";
 
 export default defineExtension({
   name: "Branch info",

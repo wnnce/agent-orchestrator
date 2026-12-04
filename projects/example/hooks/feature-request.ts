@@ -1,4 +1,4 @@
-import { defineHook } from "../../../src/hooks/index.ts";
+import { defineHook } from "../../../src/sdk/index.ts";
 
 interface FeatureRequest {
   readonly key: string;

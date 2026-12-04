@@ -70,7 +70,7 @@ describe("importDefault", () => {
       path.join(project, "helpers", "_prompt.ts"),
       `export const prompt = await Bun.file(new URL("./prompt.md", import.meta.url)).text();`,
     );
-    const sdk = path.resolve(import.meta.dir, "../src/task/sdk.ts");
+    const sdk = path.resolve(import.meta.dir, "../src/sdk/index.ts");
     await symlink(sdk, path.join(dir, "sdk.ts"));
     await writeFile(
       path.join(project, "main.ts"),

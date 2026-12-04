@@ -100,22 +100,22 @@ describe("Gateway with Hono", () => {
     const reload = (kind: string, prefix = base) =>
       gateway.app.request(`${prefix}/reload/${kind}`, { method: "POST", headers });
     const get = (kind: string) => gateway.app.request(`${base}/${kind}`, { headers });
-    const sdk = (module: string) => JSON.stringify(path.resolve(import.meta.dir, "../src", module));
+    const sdk = JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"));
     const files = {
       tasks: ["daily.md", '---\nname: Daily\ncron: "0 9 * * *"\n---\nCheck updates.'],
       hooks: [
         "ping.ts",
-        `import { defineHook } from ${sdk("hooks/sdk.ts")};
+        `import { defineHook } from ${sdk};
         export default defineHook({ name: "Ping", handle: () => new Response("pong") });`,
       ],
       listeners: [
         "watch.ts",
-        `import { defineListener } from ${sdk("listeners/sdk.ts")};
+        `import { defineListener } from ${sdk};
         export default defineListener({ name: "Watch", on: "turn.finished", handle() {} });`,
       ],
       pipelines: [
         "review.ts",
-        `import { definePipeline, node } from ${sdk("pipeline/index.ts")};
+        `import { definePipeline, node } from ${sdk};
         export default definePipeline({ name: "Review", nodes: [node.human({ id: "check", name: "Check" })] });`,
       ],
     } as const;
@@ -177,7 +177,7 @@ describe("Gateway with Hono", () => {
       await projectManager.start();
       await rm(pipelines);
       await mkdir(pipelines);
-      const sdk = JSON.stringify(path.resolve(import.meta.dir, "../src/pipeline/index.ts"));
+      const sdk = JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"));
       await writeFile(
         path.join(pipelines, "review.ts"),
         `

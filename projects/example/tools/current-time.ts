@@ -1,4 +1,4 @@
-import { defineTool, z } from "../../../src/tools/index.ts";
+import { defineTool, z } from "../../../src/sdk/index.ts";
 
 /**
  * Example project-scoped custom tool.

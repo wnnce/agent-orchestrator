@@ -16,7 +16,7 @@ import { defineTool } from "../src/tools/types.ts";
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
-const SDK_PATH = path.resolve(import.meta.dir, "../src/extensions/index.ts");
+const SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
 interface Harness {
   readonly runtime: ProjectRuntime;

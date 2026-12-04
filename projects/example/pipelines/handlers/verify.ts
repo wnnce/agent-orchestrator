@@ -1,4 +1,4 @@
-import { defineCleanup, defineHandler, field, z } from "../../../../src/pipeline/index.ts";
+import { defineCleanup, defineHandler, field, z } from "../../../../src/sdk/index.ts";
 
 /**
  * A cleanup registered with `ctx.defer`: it runs once the run has ended, whether it completed,

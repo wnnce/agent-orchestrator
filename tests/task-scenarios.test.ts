@@ -531,7 +531,7 @@ describe("Task Real-World Scenarios Simulation", () => {
       // Task 1: TypeScript task
       await writeFile(
         path.join(tasksDir, "sync.ts"),
-        `import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/task/sdk.ts"))};
+        `import { defineTask } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
 export default defineTask({
   id: "sync",
   name: "TS Sync Task",

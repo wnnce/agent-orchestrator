@@ -29,7 +29,7 @@ import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
 import { testContextServices, testProject } from "./helpers/project-context.ts";
 
-const SDK_PATH = path.resolve(import.meta.dir, "../src/listeners/index.ts");
+const SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();

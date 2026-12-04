@@ -21,7 +21,7 @@ import { builtinTools, loadProjectTools, ToolRegistry } from "../src/tools/index
 import { WorkspaceManager } from "../src/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 
-const TOOLS_SDK_PATH = path.resolve(import.meta.dir, "../src/tools/index.ts");
+const TOOLS_SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 const cleanups: Array<() => Promise<void>> = [];
 
 async function tempDir(prefix: string): Promise<string> {
