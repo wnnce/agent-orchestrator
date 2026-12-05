@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| **Status** | Accepted |
+| **Status** | Superseded by [Design 27](../27-native-telemetry/README.md) |
 | **Target Module** | `src/observability/`、`src/gateway/`、`src/project/`、`src/actions/`、`src/mcp/`、`src/task/`、`src/pipeline/`、`src/persistence/` |
 | **Date** | 2026-11-27 |
 

@@ -13,7 +13,7 @@
 | # | 目录 | 内容 |
 | --- | --- | --- |
 | 1 | `src/domain/` | 共享类型与规则：ID、错误、`Origin`、规范事件、回合输入、Pipeline 记录类型 |
-| 2 | `src/platform/` | 基础设施：配置、日志与追踪、存储、Git 工作区、产物、MCP、单向通知、消息格式化 |
+| 2 | `src/platform/` | 基础设施：配置、日志与追踪、出站 HTTP、存储、Git 工作区、产物、MCP、单向通知、消息格式化 |
 | 3 | `src/agents/` | Agent 运行时适配器、运行时与工具契约、Skills 挂载 |
 | 4 | `src/core/` | 编排内核：会话与回合、项目上下文、领域事件总线、项目代码加载、Prompt 模板、工具注册表、扩展 |
 | 5 | `src/features/` | 有自己引擎的项目代码能力：Task、Pipeline、HTTP Hook、Listener（彼此不互相依赖） |
@@ -33,5 +33,6 @@
 | [项目记忆](project-memory.md) | `src/core/memory/`, `src/core/extensions/builtin/memory.ts` | 两级目录与 BM25 检索、数据库为准的快照与写入队列、使用事件与指标 | Stable |
 | [Workspace 与持久化层](workspace-and-persistence.md) | `src/platform/workspace/`, `src/platform/persistence/` | Git worktree 隔离、`_global_` 只读目录、`MemoryStore` / `PostgresStore` 与 Drizzle 迁移 | Stable |
 | [Gateway、应用服务、聊天通道与通知](gateway-and-channels.md) | `src/interfaces/gateway/`, `src/application/services/`, `src/application/router/`, `src/interfaces/channels/`, `src/platform/notifications/` | HTTP/OpenAPI 路由、Application Services、项目路由、Feishu/WeCom 双向通道与 Outbox 通知 | Stable |
+| [可观测性](observability.md) | `src/platform/observability/`, `src/platform/http/`, `src/core/context/execution.ts` | 测量原语与结果、按 `Origin` 的执行 span、异步边界的 trace 传递、统一出站 HTTP、Store 与 SQL span、日志关联 | Stable |
 
 返回 [文档首页](../README.md)。

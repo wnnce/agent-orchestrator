@@ -73,8 +73,10 @@ curl -X POST http://127.0.0.1:7070/api/v1/projects/<projectId>/reload/<kind>
 
 ## 5. 日志与 OpenTelemetry 链路追踪
 
-- **结构化日志**：输出 JSON 行，自动注入当前请求的 `traceId` 和 `spanId`，并对字段名包含 `token`、`secret`、`password`、`authorization`、`cookie`、`private_key`、`api_key` 的值自动脱敏为 `[REDACTED]`。
-- **OTel 链路追踪**：在 `orchestrator.config.ts` 中开启 `tracing.enabled: true` 并配置 `endpoint`（OTLP/HTTP），或通过标准 `OTEL_*` 环境变量配置。每次 HTTP 请求都会返回 `x-trace-id` 与 `x-request-id` 响应头，方便跨接口、回合、工具、MCP、任务、流水线和监听器串联排查。
+- **结构化日志**：输出 JSON 行，自动注入当前 span 的 `traceId` 和 `spanId`，并对字段名包含 `token`、`secret`、`password`、`authorization`、`cookie`、`private_key`、`api_key` 的值自动脱敏为 `[REDACTED]`。`warn` / `error` 日志同时作为事件挂到当前 span 上（只带级别、消息和错误类型）。
+- **OTel 链路追踪**：在 `orchestrator.config.ts` 中开启 `tracing.enabled: true` 并配置 `endpoint`（OTLP/HTTP），或通过标准 `OTEL_*` 环境变量配置。每次 HTTP 请求都会返回 `x-trace-id` 与 `x-request-id` 响应头。
+- **一条 trace 里有什么**：HTTP 请求与入站消息、Agent 回合及其中的工具和命令、每次项目代码的执行（任务、Hook、监听器、扩展、Pipeline 节点与清理）、所有出站 HTTP（路由与标题 LLM、通知、飞书、Telegram、MCP、`ctx.http`）、Store 操作与 SQL 语句（含等待连接池）、工作区准备与 `scripts/init.sh` / `sync.sh`。每个 span 带 `outcome`（`ok` / `error` / `timeout` / `aborted`），可按它筛选超时和失败。
+- **跨越时间的工作**：Pipeline 节点、定时唤醒和 Pipeline 清理各自开新 trace，并 link 到发起它们的操作；按 `pipeline.run_id`、`session.id` 等属性可以查到同一条运行或会话的所有 trace。结构说明见 [可观测性](../architecture/observability.md)。
 
 ## 6. 常见问题
 
