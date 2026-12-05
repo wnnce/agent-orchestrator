@@ -1,4 +1,5 @@
 import type { OriginRef } from "../../domain/origin.ts";
+import type { TraceRef } from "../observability/telemetry.ts";
 import type { NotificationConfig, NotificationDeliveryDetail } from "../../domain/types.ts";
 
 export type { NotificationDeliveryDetail } from "../../domain/types.ts";
@@ -41,4 +42,6 @@ export interface EnqueuedNotification {
   readonly configs: NotificationConfig[];
   readonly message: NotificationMessage;
   readonly options?: NotificationOptions | undefined;
+  /** Whoever sent the notification; its delivery continues that trace. */
+  readonly trace?: TraceRef | undefined;
 }

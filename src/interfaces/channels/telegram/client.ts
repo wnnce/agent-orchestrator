@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { SpanKind, withSpan } from "../../../platform/observability/tracing.ts";
+import { httpClient, type HttpClient } from "../../../platform/http/client.ts";
 
 const envelope = z.object({
   ok: z.boolean(),
@@ -10,7 +10,6 @@ const envelope = z.object({
   parameters: z.object({ retry_after: z.int().positive().optional() }).optional(),
 });
 
-export type TelegramFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type Wait = (ms: number, signal: AbortSignal) => Promise<void>;
 export const wait: Wait = (ms, signal) => sleep(ms, undefined, { signal });
 
@@ -30,30 +29,21 @@ export class TelegramClient {
 
   constructor(
     config: { apiBaseUrl: string; botToken: string },
-    private readonly fetch: TelegramFetch = globalThis.fetch,
+    private readonly http: HttpClient = httpClient,
   ) {
     this.botUrl = `${config.apiBaseUrl.replace(/\/+$/, "")}/bot${encodeURIComponent(config.botToken).replace(/%3A/g, ":")}`;
   }
 
-  call(method: string, body: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
-    return withSpan(
-      `telegram ${method}`,
-      { kind: SpanKind.CLIENT, attributes: { "rpc.method": method, "rpc.system": "telegram" } },
-      () => this.request(method, body, signal),
-    );
-  }
-
-  private async request(
-    method: string,
-    body: Record<string, unknown>,
-    signal: AbortSignal,
-  ): Promise<unknown> {
+  async call(method: string, body: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
     const timeout = AbortSignal.timeout(method === "getUpdates" ? 40_000 : 8_000);
     const requestSignal = AbortSignal.any([signal, timeout]);
     let response: Response;
     try {
       requestSignal.throwIfAborted();
-      response = await this.fetch(`${this.botUrl}/${method}`, {
+      response = await this.http.request(`${this.botUrl}/${method}`, {
+        operation: `telegram.${method}`,
+        // The timeout above tells a timeout from a network error; no second one is wanted.
+        timeoutMs: 0,
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),

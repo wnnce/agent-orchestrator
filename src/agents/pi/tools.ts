@@ -9,8 +9,8 @@ export function piToolsFor(tools: SessionTools): ToolDefinition[] {
     description: spec.description,
     // Pi accepts plain JSON Schema here; its type expects a TypeBox schema object.
     parameters: spec.inputSchema as unknown as ToolDefinition["parameters"],
-    execute: async (_toolCallId: string, params: unknown, signal?: AbortSignal) => {
-      const result = await tools.call(spec.name, params, { signal });
+    execute: async (toolCallId: string, params: unknown, signal?: AbortSignal) => {
+      const result = await tools.call(spec.name, params, { signal, callId: toolCallId });
       return {
         content: [{ type: "text" as const, text: result.text }],
         isError: !result.ok,

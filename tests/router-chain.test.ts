@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { HttpClient } from "../src/platform/http/client.ts";
 import { testConfig } from "./helpers/config.ts";
 import {
   RoutingPipeline,
@@ -195,7 +196,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
         apiKey: "test-dashscope-key",
         model: "decision-model-preview",
         baseUrl: "https://dashscope.aliyuncs.com",
-        fetchFn: mockFetch,
+        http: new HttpClient({ transport: mockFetch }),
       });
 
       const result = await handler.handle({
@@ -245,7 +246,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
         apiKey: "test-typesafe-key",
         baseUrl: "https://api.typesafe.ai",
         model: "jev-latest",
-        fetchFn: mockFetch,
+        http: new HttpClient({ transport: mockFetch }),
       });
 
       const result = await handler.handle({
@@ -282,7 +283,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
       const handler = new JevDecisionHandler({
         apiKey: "test-dashscope-key",
         baseUrl: "https://dashscope.aliyuncs.com",
-        fetchFn: mockFetch,
+        http: new HttpClient({ transport: mockFetch }),
       });
 
       const result = await handler.handle({
@@ -300,7 +301,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
 
       const handler = new JevDecisionHandler({
         apiKey: "test-dashscope-key",
-        fetchFn: mockFetch,
+        http: new HttpClient({ transport: mockFetch }),
       });
 
       const result = await handler.handle({

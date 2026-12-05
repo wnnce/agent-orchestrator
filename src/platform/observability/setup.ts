@@ -22,24 +22,24 @@ import type { Logger } from "./logger.ts";
 
 const DEFAULT_SERVICE_NAME = "agent-orchestrator";
 
-export interface TracingHandle {
+/** What `setupTelemetry` registered; it will hold the meter provider too once there are metrics. */
+export interface TelemetryHandle {
   /** Exports the spans still buffered and unregisters the provider. */
   shutdown(): Promise<void>;
 }
 
-const DISABLED: TracingHandle = { shutdown: async () => {} };
+const DISABLED: TelemetryHandle = { shutdown: async () => {} };
 
 /**
  * Registers the global tracer provider, context manager and W3C propagator. When tracing is
- * disabled nothing is registered, so the `@opentelemetry/api` calls in application code stay
- * no-ops.
+ * disabled nothing is registered, so every operation measured in `telemetry.ts` stays a no-op.
  *
  * `spanProcessor` replaces the OTLP exporter, e.g. with an in-memory exporter in tests.
  */
-export function setupTracing(
+export function setupTelemetry(
   config: TracingConfig | undefined,
   options: { readonly logger?: Logger | undefined; readonly spanProcessor?: SpanProcessor } = {},
-): TracingHandle {
+): TelemetryHandle {
   if (!config?.enabled) return DISABLED;
 
   // Later sources win: built-in default, then OTEL_SERVICE_NAME / OTEL_RESOURCE_ATTRIBUTES,

@@ -98,6 +98,68 @@ export async function sourceViolations(root: string): Promise<Violation[]> {
 
 const ANY_IMPORT_RE = /(?:from\s+|import\s*\(\s*)"([^"]+)"/g;
 
+/** Code that measures work itself: the telemetry module, the mechanisms and the entry points. */
+const MEASURING = [
+  "platform/",
+  "core/",
+  "agents/",
+  "interfaces/",
+  "application/services/inbound.ts",
+  "orchestrator.ts",
+  "cli.ts",
+];
+const TELEMETRY_MODULES = [
+  "platform/observability/telemetry.ts",
+  "platform/observability/setup.ts",
+];
+const FETCH_CALL_RE = /(?:^|[^.\w$])fetch\s*\(/m;
+
+/**
+ * Telemetry rules for `<root>/src`: only `platform/observability` uses OpenTelemetry; feature and
+ * application code measures work through `core/context` (`execute`) instead of the telemetry
+ * module; and outbound HTTP goes through `platform/http`, never the global `fetch`.
+ */
+export async function telemetryViolations(root: string): Promise<Violation[]> {
+  const src = path.join(root, "src");
+  const violations: Violation[] = [];
+  for (const rel of await tsFiles(src)) {
+    if (SKIPPED.some((prefix) => rel.startsWith(prefix))) continue;
+    const from = rel.split(path.sep).join("/");
+    const file = `src/${from}`;
+    const text = await Bun.file(path.join(src, rel)).text();
+    for (const [, specifier] of text.matchAll(ANY_IMPORT_RE)) {
+      if (!specifier) continue;
+      if (specifier.startsWith("@opentelemetry/") && !from.startsWith("platform/observability/")) {
+        violations.push({
+          file,
+          specifier,
+          rule: "only platform/observability uses OpenTelemetry",
+        });
+      }
+      if (!specifier.startsWith(".")) continue;
+      const target = path
+        .relative(src, path.resolve(path.dirname(path.join(src, rel)), specifier))
+        .split(path.sep)
+        .join("/");
+      if (TELEMETRY_MODULES.includes(target) && !MEASURING.some((p) => from.startsWith(p))) {
+        violations.push({
+          file,
+          specifier,
+          rule: "feature and application code measures work through core/context",
+        });
+      }
+    }
+    if (!from.startsWith("platform/http/") && FETCH_CALL_RE.test(text)) {
+      violations.push({
+        file,
+        specifier: "fetch(",
+        rule: "outbound HTTP goes through platform/http",
+      });
+    }
+  }
+  return violations;
+}
+
 /**
  * The imports in a project repository that use the orchestrator other than through
  * `agent-orchestrator/sdk`, or that leave the repository by a relative path.

@@ -419,7 +419,7 @@ export class CodexRuntime implements AgentRuntime {
           args: (params.arguments ?? {}) as Record<string, unknown>,
         },
       });
-      const result = await tools.call(params.tool, params.arguments);
+      const result = await tools.call(params.tool, params.arguments, { callId: params.callId });
       const response: DynamicToolCallResponse = {
         success: result.ok,
         contentItems: [{ type: "inputText", text: result.text }],

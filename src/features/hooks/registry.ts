@@ -48,6 +48,6 @@ export class ProjectHooks {
         ErrorCode.HOOK_NOT_FOUND,
       );
     }
-    return deliverHook(hook, request, this.createContext);
+    return deliverHook(hook, request, this.projectId, this.createContext);
   }
 }

@@ -1,4 +1,5 @@
 import type { TitlesConfig } from "../../platform/config/service.ts";
+import { httpClient, type HttpClient } from "../../platform/http/client.ts";
 import { Logger } from "../../platform/observability/logger.ts";
 
 const TITLE_PROMPT =
@@ -10,7 +11,7 @@ export class SessionTitleGenerator {
   constructor(
     private readonly config: TitlesConfig | undefined,
     private readonly logger = new Logger(),
-    private readonly fetchFn: typeof fetch = fetch,
+    private readonly http: HttpClient = httpClient,
   ) {}
 
   /** A title from the configured model, falling back to the message's first line. */
@@ -24,7 +25,8 @@ export class SessionTitleGenerator {
     const { apiKey, model, baseUrl } = this.config ?? {};
     if (!apiKey || !model || !baseUrl) return undefined;
     try {
-      const response = await this.fetchFn(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+      const response = await this.http.request(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+        operation: "titles.generate",
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({

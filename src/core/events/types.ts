@@ -151,7 +151,7 @@ interface Envelope<T extends DomainEventType> {
   readonly projectId: string;
   readonly subject: EventSubject;
   readonly cause?: EventCause | undefined;
-  /** The W3C traceparent active when the event was published, for consumers to link to. */
+  /** The span that published the event (a W3C traceparent); a listener continues its trace. */
   readonly traceparent?: string | undefined;
   readonly data: DataOf<T>;
 }

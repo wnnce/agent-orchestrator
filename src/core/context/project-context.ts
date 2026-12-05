@@ -5,6 +5,7 @@ import { CUSTOM_EVENT_TYPE_RE, listenerCause, type EventPublisher } from "../eve
 import type { ArtifactStore } from "../../platform/artifacts/store.ts";
 import { type McpClientFactory, ProjectMcpClientPool } from "../../platform/mcp/index.ts";
 import type { NotificationOutbox } from "../../platform/notifications/index.ts";
+import { httpClient } from "../../platform/http/client.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
 import type {
   PipelineCleanupRecord,
@@ -118,6 +119,8 @@ export function createProjectContext(
         notifyOptions,
       );
     },
+
+    http: httpClient.withSignal(signal),
 
     artifacts: {
       async create(params) {

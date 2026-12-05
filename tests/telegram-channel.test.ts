@@ -34,7 +34,7 @@ function harness(
     sessionManager,
     sessionStream,
     logger,
-    fetch: api.fetch,
+    http: api.http,
     requestIntervalMs: 0,
     refreshMs: 5,
     ...(options.wait ? { wait: options.wait } : {}),
@@ -473,7 +473,7 @@ test("cancels only the addressed topic and sends one close notice for chat and S
       sessionManager: restoredManager,
       sessionStream,
       logger,
-      fetch: api.fetch,
+      http: api.http,
       requestIntervalMs: 0,
     });
     try {

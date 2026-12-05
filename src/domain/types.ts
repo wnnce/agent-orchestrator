@@ -317,6 +317,8 @@ export interface ScheduledJobRecord extends BaseEntity {
   readonly metadata: Record<string, unknown>;
   readonly resultSummary?: string | undefined;
   readonly finishedAt?: string | undefined;
+  /** The span that scheduled the job (a W3C traceparent); the wake-up's trace links to it. */
+  readonly traceparent?: string | undefined;
 }
 
 /** One call an agent made to an orchestrator tool. */

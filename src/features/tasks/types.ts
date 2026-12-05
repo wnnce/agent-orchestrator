@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { REASONING_EFFORTS, type ReasoningEffort } from "../../domain/types.ts";
-import type { Context } from "../../platform/observability/tracing.ts";
+import type { TraceRef } from "../../core/context/index.ts";
 
 /**
  * Optional per-task runtime override schema (mirrors the `runtime` settings of `project.ts`).
@@ -84,8 +84,8 @@ export interface QueuedTask {
   readonly taskId: string;
   readonly task: TaskDefinition;
   readonly enqueuedAt: Date;
-  /** Trace of whoever queued the task (an API request, a cron tick); the run continues it. */
-  readonly traceContext: Context;
+  /** Whoever queued the task (an API request, an agent); the run continues its trace. */
+  readonly trace: TraceRef | undefined;
 }
 
 /**

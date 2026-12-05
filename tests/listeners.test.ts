@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { createProjectContext, type ContextOptions } from "../src/core/context/index.ts";
 import type { ListenerOrigin } from "../src/domain/origin.ts";
 import type { EventCause, NewDomainEvent } from "../src/core/events/index.ts";
@@ -18,8 +17,7 @@ import {
 } from "../src/features/listeners/index.ts";
 import type { DomainEventType } from "../src/core/events/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { SpanKind, withSpan } from "../src/platform/observability/tracing.ts";
-import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";
+import { isChild, recordTelemetry, within, type RecordedTelemetry } from "./helpers/telemetry.ts";
 import type { PipelineRunStatus } from "../src/domain/pipeline.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
@@ -540,30 +538,39 @@ describe("listener lifecycle", () => {
 });
 
 describe("listener tracing", () => {
-  let tracing: TracingHandle | undefined;
+  let telemetry: RecordedTelemetry | undefined;
   afterEach(async () => {
-    await tracing?.shutdown();
-    tracing = undefined;
+    await telemetry?.shutdown();
+    telemetry = undefined;
   });
 
-  test("each handling is its own consumer span, linked to where the event was published", async () => {
-    const exporter = new InMemorySpanExporter();
-    tracing = setupTracing(
-      { enabled: true, headers: {}, sampleRate: 1 },
-      { spanProcessor: new SimpleSpanProcessor({ exporter }) },
-    );
+  test("each handling continues the trace of whatever published the event", async () => {
+    telemetry = recordTelemetry();
     const { bus, add, registry } = setup();
     add({ id: "traced", name: "Traced", on: "task.execution.finished", handle: () => {} });
-    const publisherSpanId = await withSpan("publish", {}, async (span) => {
-      bus.publish(taskFinished("e1"));
-      return span.spanContext().spanId;
+    add({
+      id: "broken",
+      name: "Broken",
+      on: "task.execution.finished",
+      handle: () => {
+        throw new Error("no luck");
+      },
     });
+    await within("publish", async () => bus.publish(taskFinished("e1")));
     await registry.stop();
-    const span = exporter.getFinishedSpans().find((s) => s.name === "listener traced")!;
-    expect(span.kind).toBe(SpanKind.CONSUMER);
-    expect(span.parentSpanContext).toBeUndefined();
-    expect(span.links.map((link) => link.context.spanId)).toEqual([publisherSpanId]);
-    expect(span.attributes["listener.id"]).toBe("traced");
+
+    const [publish] = telemetry.spans("publish");
+    const [traced] = telemetry.spans("listener traced");
+    expect(isChild(traced!, publish!)).toBe(true);
+    expect(traced!.attributes).toMatchObject({
+      "origin.kind": "listener",
+      "listener.id": "traced",
+      "event.type": "task.execution.finished",
+      outcome: "ok",
+    });
+    const [broken] = telemetry.spans("listener broken");
+    expect(broken!.attributes).toMatchObject({ outcome: "error", "error.type": "Error" });
+    expect(broken!.status.code).toBe(2);
   });
 });
 

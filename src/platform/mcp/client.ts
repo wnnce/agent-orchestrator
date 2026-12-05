@@ -3,7 +3,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { McpServerConfig } from "../../domain/types.ts";
 import { Logger } from "../observability/logger.ts";
-import { SpanKind, withSpan } from "../observability/tracing.ts";
+import { httpClient } from "../http/client.ts";
+import { measure } from "../observability/telemetry.ts";
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 30_000;
 const DEFAULT_TOOL_TIMEOUT_MS = 60_000;
@@ -180,6 +181,7 @@ export const createSdkMcpClient: McpClientFactory = async (server, context) => {
     const headers = buildHttpHeaders(server);
     const transport = new StreamableHTTPClientTransport(new URL(server.url), {
       requestInit: { headers },
+      fetch: httpClient.fetch,
     });
     await client.connect(transport, {
       timeout: startupTimeoutMs,
@@ -326,9 +328,12 @@ export class ProjectMcpClientPool {
         : DEFAULT_TOOL_TIMEOUT_MS);
     const effectiveSignal = combineSignals(this.options.signal, callOptions?.signal);
 
-    return withSpan(
-      `mcp ${serverName}.${toolName}`,
-      { kind: SpanKind.CLIENT, attributes: { "mcp.server": serverName, "mcp.tool": toolName } },
+    return measure(
+      {
+        name: `mcp ${serverName}.${toolName}`,
+        category: "mcp",
+        attributes: { "mcp.server": serverName, "mcp.tool": toolName },
+      },
       async () => {
         try {
           const client = await this.getClient(server, callOptions?.signal);

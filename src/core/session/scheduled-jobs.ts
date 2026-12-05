@@ -5,6 +5,7 @@ import {
   type ScheduledJobStatusCode,
 } from "../../domain/types.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
+import { currentTrace, measure } from "../../platform/observability/telemetry.ts";
 import type { Store } from "../../platform/persistence/store.ts";
 import type { SessionTurns } from "./turns.ts";
 
@@ -43,6 +44,7 @@ export class ScheduledJobs {
     job: ScheduleJobRequest,
   ): Promise<ScheduledJobRecord> {
     const triggerAt = new Date(Date.now() + job.delayMinutes * 60_000).toISOString();
+    const traceparent = currentTrace();
     const record: ScheduledJobRecord = {
       jobId: `job_${randomUUID()}`,
       projectId: this.deps.projectId,
@@ -54,6 +56,7 @@ export class ScheduledJobs {
       status: ScheduledJobStatus.PENDING,
       prompt: job.prompt,
       metadata: { ...(job.metadata ?? {}), ...(turnId ? { createdTurnId: turnId } : {}) },
+      ...(traceparent ? { traceparent } : {}),
     };
     await this.deps.store.createScheduledJob(record);
     this.deps.logger.info("scheduled job created for session", {
@@ -169,7 +172,28 @@ export class ScheduledJobs {
     return true;
   }
 
-  private async run(job: ScheduledJobRecord): Promise<void> {
+  /**
+   * Wakes the session up. A job can fire hours later or after a restart, so its turn is a trace of
+   * its own, linked to the turn that scheduled it.
+   */
+  private run(job: ScheduledJobRecord): Promise<void> {
+    return measure(
+      {
+        name: "scheduled_job",
+        category: "internal",
+        attributes: {
+          "project.id": job.projectId,
+          "session.id": job.sessionId,
+          "scheduled_job.id": job.jobId,
+          "scheduled_job.name": job.name,
+        },
+      },
+      () => this.wake(job),
+      { parent: null, links: [job.traceparent] },
+    );
+  }
+
+  private async wake(job: ScheduledJobRecord): Promise<void> {
     const { store, turns, logger } = this.deps;
     logger.info("waking up session for scheduled job", {
       jobId: job.jobId,

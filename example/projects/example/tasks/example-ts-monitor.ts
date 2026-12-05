@@ -52,23 +52,17 @@ export default [
         ...(since ? { since } : {}),
       });
 
-      const response = await fetch(`https://api.github.com/repos/${repo}/issues?${query}`, {
+      // `ctx.http` traces the request as part of this execution, aborts with `ctx.signal` and
+      // throws an `HttpError` on a status outside 2xx.
+      const issues = await ctx.http.json<
+        Array<{ number: number; title: string; html_url: string; pull_request?: unknown }>
+      >(`https://api.github.com/repos/${repo}/issues?${query}`, {
+        operation: "github.list_issues",
         headers: {
           Accept: "application/vnd.github+json",
           Authorization: `Bearer ${token}`,
         },
-        signal: ctx.signal,
       });
-      if (!response.ok) {
-        throw new Error(`GitHub API returned ${response.status}: ${response.statusText}`);
-      }
-
-      const issues = (await response.json()) as Array<{
-        number: number;
-        title: string;
-        html_url: string;
-        pull_request?: unknown;
-      }>;
       const actionable = issues.filter((item) => !item.pull_request);
 
       const startedSessions: string[] = [];

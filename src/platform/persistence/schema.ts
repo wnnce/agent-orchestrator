@@ -255,6 +255,7 @@ export const scheduledJobs = pgTable(
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
     resultSummary: text("result_summary"),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    traceparent: varchar("traceparent", { length: 55 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: bigint("deleted_at", { mode: "number" }).notNull().default(NOT_DELETED),

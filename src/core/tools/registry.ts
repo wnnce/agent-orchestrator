@@ -4,18 +4,15 @@ import type { ToolExecutionRecord } from "../../domain/types.ts";
 import { originRef } from "../../domain/origin.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
 import { sanitizeAuditPayload } from "./audit.ts";
-import { type Context, SpanStatusCode, withSpan } from "../../platform/observability/tracing.ts";
 import type { ToolContext, ToolDefinition, ToolSite, ToolSource } from "./types.ts";
 import type { ToolCallResult, ToolSpec } from "../../agents/runtime.ts";
 
 export interface ToolCallOptions {
   /** Replaces the tool's input schema for this session, e.g. a node-specific `pipeline_next`. */
   readonly input?: z.ZodObject | undefined;
-  /** Trace the call belongs to: the turn that made it. */
-  readonly traceContext?: Context | undefined;
 }
 
-/** The project's tools: which a session is offered, and running a call with audit and tracing. */
+/** The project's tools: which a session is offered, and running a call with its audit. */
 export class ToolRegistry {
   private readonly tools = new Map<string, ToolDefinition>();
 
@@ -84,36 +81,6 @@ export class ToolRegistry {
     rawArgs: unknown,
     ctx: ToolContext,
     options: ToolCallOptions = {},
-  ): Promise<ToolCallResult> {
-    return withSpan(
-      `tool ${name}`,
-      {
-        parent: options.traceContext,
-        attributes: {
-          "gen_ai.tool.name": name,
-          "project.id": ctx.project.id,
-          "session.id": ctx.session.id,
-          ...(ctx.session.turnId ? { "turn.id": ctx.session.turnId } : {}),
-        },
-      },
-      async (span) => {
-        const result = await this.run(name, rawArgs, ctx, options);
-        if (!result.ok) {
-          span.setStatus({
-            code: SpanStatusCode.ERROR,
-            ...(result.error ? { message: result.error } : {}),
-          });
-        }
-        return result;
-      },
-    );
-  }
-
-  private async run(
-    name: string,
-    rawArgs: unknown,
-    ctx: ToolContext,
-    options: ToolCallOptions,
   ): Promise<ToolCallResult> {
     const startedAt = Date.now();
     const tool = this.tools.get(name);

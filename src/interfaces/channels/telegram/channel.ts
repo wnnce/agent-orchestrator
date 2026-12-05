@@ -12,7 +12,8 @@ import type {
   InboundEnvelope,
   InboundSink,
 } from "../../../application/services/channels.ts";
-import { apiErrorFields, TelegramClient, type TelegramFetch, type Wait, wait } from "./client.ts";
+import type { HttpClient } from "../../../platform/http/client.ts";
+import { apiErrorFields, TelegramClient, type Wait, wait } from "./client.ts";
 import { type TelegramAddress, TelegramOutbound } from "./outbound.ts";
 import { pollTelegram, type TelegramBot, type TelegramUpdate } from "./poller.ts";
 import { TelegramReply } from "./streamer.ts";
@@ -38,7 +39,7 @@ interface TelegramChannelDeps {
   logger: Logger;
   sessionManager: Pick<SessionManager, "observe">;
   sessionStream: Pick<SessionStream, "subscribeSession">;
-  fetch?: TelegramFetch;
+  http?: HttpClient;
   wait?: Wait;
   requestIntervalMs?: number;
   refreshMs?: number;
@@ -80,7 +81,7 @@ export class TelegramChannel implements Channel {
     config: TelegramConfig & { botToken: string },
     private readonly deps: TelegramChannelDeps,
   ) {
-    this.client = new TelegramClient(config, deps.fetch);
+    this.client = new TelegramClient(config, deps.http);
     this.outbound = new TelegramOutbound({
       client: this.client,
       logger: deps.logger,

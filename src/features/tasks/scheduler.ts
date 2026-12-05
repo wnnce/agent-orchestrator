@@ -1,6 +1,6 @@
 import { Cron } from "croner";
 import { Logger } from "../../platform/observability/logger.ts";
-import { detached } from "../../platform/observability/tracing.ts";
+import { background } from "../../core/context/index.ts";
 import type { TaskDefinition } from "./types.ts";
 import type { TaskEngine } from "./engine.ts";
 
@@ -45,7 +45,7 @@ export class TaskScheduler {
         },
         () =>
           // A cron run starts its own trace; the timer may have been set up during a request.
-          detached(() => this.dispatchScheduled(taskKey)),
+          background(() => this.dispatchScheduled(taskKey)),
       );
 
       this.jobs.set(task.taskKey, job);

@@ -6,6 +6,7 @@ import type {
   NotificationMessage,
   NotificationOptions,
 } from "../../platform/notifications/index.ts";
+import type { HttpClient } from "../../platform/http/client.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
 import type {
   MemoryBrowseResult,
@@ -41,6 +42,11 @@ export interface ProjectContext {
   readonly signal: AbortSignal;
 
   notify(message: NotificationMessage, options?: NotificationOptions): Promise<void>;
+  /**
+   * Outbound HTTP: each request is part of this work's trace and aborts with `signal`. Plain
+   * `fetch` still works, but is not traced.
+   */
+  readonly http: HttpClient;
   readonly artifacts: ProjectArtifacts;
   readonly mcp: ProjectMcp;
   readonly sessions: ProjectSessions;

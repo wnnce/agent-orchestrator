@@ -1,6 +1,11 @@
-import type { ContextOptions, ScopedContext } from "../../core/context/index.ts";
-import { untilAborted } from "../../core/context/abort.ts";
-import { originSpanAttributes, type ListenerOrigin } from "../../domain/origin.ts";
+import {
+  background,
+  execute,
+  untilAborted,
+  type ContextOptions,
+  type ScopedContext,
+} from "../../core/context/index.ts";
+import type { ListenerOrigin } from "../../domain/origin.ts";
 import {
   STATE_EVENT_TYPES,
   type DomainEvent,
@@ -10,13 +15,6 @@ import {
   type Unsubscribe,
 } from "../../core/events/index.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
-import {
-  SpanKind,
-  detached,
-  linksTo,
-  markSpanFailed,
-  withSpan,
-} from "../../platform/observability/tracing.ts";
 import { loadListeners, type LoadedListener } from "./loader.ts";
 import type { ListenerContext } from "./sdk.ts";
 
@@ -179,8 +177,8 @@ class ListenerRunner {
       const key = this.ready.shift();
       if (!key) return;
       this.active.add(key);
-      // Handling runs outside the publisher's trace; its span links back to it instead.
-      void detached(() => this.handleSubject(key));
+      // Each delivery names the publisher's span as its parent; the pump itself belongs to none.
+      void background(() => this.handleSubject(key));
     }
   }
 
@@ -219,20 +217,17 @@ class ListenerRunner {
       eventId: event.id,
       depth: (event.cause?.depth ?? 0) + 1,
     };
-    await withSpan(
-      `listener ${listener.id}`,
+    // A listener reacts to what published the event, so it continues that trace.
+    await execute(
+      origin,
       {
-        root: true,
-        kind: SpanKind.CONSUMER,
-        links: linksTo(event.traceparent),
-        attributes: {
-          "project.id": event.projectId,
-          "event.type": event.type,
-          ...originSpanAttributes(origin),
-        },
+        projectId: event.projectId,
+        parent: event.traceparent ?? null,
+        timeoutMs: listener.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        attributes: { "event.type": event.type },
       },
-      async (span) => {
-        const signal = AbortSignal.timeout(listener.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+      async (execution) => {
+        const { signal } = execution;
         const scoped = deps.createContext(origin, { signal });
         const ctx: ListenerContext = {
           ...scoped.context,
@@ -247,7 +242,7 @@ class ListenerRunner {
           const message = error instanceof Error ? error.message : String(error);
           this.counts.failed++;
           this.lastError = { message, at: new Date().toISOString() };
-          markSpanFailed(span, error);
+          execution.fail(error);
           ctx.logger.error("listener failed", { eventType: event.type, error });
         } finally {
           await scoped.dispose();

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import {
   MemoryEventBus,
   matchesWhere,
@@ -8,8 +7,7 @@ import {
   type PipelineRunView,
 } from "../src/core/events/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { withSpan } from "../src/platform/observability/tracing.ts";
-import { setupTracing, type TracingHandle } from "../src/platform/observability/tracing-setup.ts";
+import { recordTelemetry, within, type RecordedTelemetry } from "./helpers/telemetry.ts";
 
 function bus(warnings: string[] = []): MemoryEventBus {
   return new MemoryEventBus(new Logger({ sink: (line) => warnings.push(line) }));
@@ -135,22 +133,17 @@ describe("EventBus publishing", () => {
 });
 
 describe("EventBus tracing", () => {
-  let tracing: TracingHandle | undefined;
+  let telemetry: RecordedTelemetry | undefined;
   afterEach(async () => {
-    await tracing?.shutdown();
-    tracing = undefined;
+    await telemetry?.shutdown();
+    telemetry = undefined;
   });
 
-  test("records the traceparent active when an event is published", async () => {
-    tracing = setupTracing(
-      { enabled: true, headers: {}, sampleRate: 1 },
-      { spanProcessor: new SimpleSpanProcessor({ exporter: new InMemorySpanExporter() }) },
-    );
+  test("records the span active when an event is published", async () => {
+    telemetry = recordTelemetry();
     const events = bus();
     const outside = events.publish(runChanged("demo", run()));
-    const inside = await withSpan("work", {}, async () =>
-      events.publish(runChanged("demo", run())),
-    );
+    const inside = await within("work", async () => events.publish(runChanged("demo", run())));
     expect(outside.traceparent).toBeUndefined();
     expect(inside.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/);
   });

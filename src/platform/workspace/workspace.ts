@@ -3,6 +3,7 @@ import { mkdir, rm, chmod } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import type { ProjectConfig, RepositoryConfig, RepoAuthConfig } from "../../domain/types.ts";
 import { Logger } from "../observability/logger.ts";
+import { measure } from "../observability/telemetry.ts";
 import { GLOBAL_PROJECT_ID } from "../../domain/ids.ts";
 
 function safe(value: string): string {
@@ -181,18 +182,28 @@ export class WorkspaceManager {
     const scriptPath = path.join(project.projectDir, "scripts", `${action}.sh`);
     if (!existsSync(scriptPath)) return false;
 
-    const proc = Bun.spawn(["bash", scriptPath], {
-      cwd: project.projectDir,
-      // project.env already includes the project's .env file (see config loading).
-      env: { ...process.env, ...(project.env ?? {}) },
-      stdout: "ignore",
-      stderr: "pipe",
-    });
-    const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
-    if (code !== 0) {
-      throw new Error(`scripts/${action}.sh exited with code ${code}: ${stderr.trim()}`);
-    }
-    return true;
+    return measure(
+      {
+        name: `workspace.script ${action}`,
+        category: "internal",
+        attributes: { "project.id": project.id },
+      },
+      async (scope) => {
+        const proc = Bun.spawn(["bash", scriptPath], {
+          cwd: project.projectDir,
+          // project.env already includes the project's .env file (see config loading).
+          env: { ...process.env, ...(project.env ?? {}) },
+          stdout: "ignore",
+          stderr: "pipe",
+        });
+        const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+        scope.setAttributes({ "process.exit.code": code });
+        if (code !== 0) {
+          throw new Error(`scripts/${action}.sh exited with code ${code}: ${stderr.trim()}`);
+        }
+        return true;
+      },
+    );
   }
 
   /** scripts/sync.sh is best effort: when it fails, sessions use the base repository as it is. */
@@ -238,7 +249,14 @@ export class WorkspaceManager {
     const existing = this.inFlightBases.get(key);
     if (existing) return existing;
 
-    const task = this.syncBaseRepo(project, repository).finally(() => {
+    const task = measure(
+      {
+        name: "workspace.sync_base",
+        category: "internal",
+        attributes: { "project.id": project.id },
+      },
+      () => this.syncBaseRepo(project, repository),
+    ).finally(() => {
       this.inFlightBases.delete(key);
     });
     this.inFlightBases.set(key, task);
@@ -335,13 +353,23 @@ export class WorkspaceManager {
    * empty directory. An existing workspace is kept as it is.
    */
   async ensureSessionWorkspace(project: ProjectConfig, sessionId: string): Promise<string> {
-    const workspace = this.sessionPath(project, sessionId);
-    if (isGlobal(project) || !project.repository) {
-      await mkdir(workspace, { recursive: true, mode: 0o750 });
-      return workspace;
-    }
-    await this.ensureWorktree(project, project.repository, workspace, `agent/${safe(sessionId)}`);
-    return workspace;
+    return measure(
+      {
+        name: "workspace.prepare",
+        category: "internal",
+        attributes: { "project.id": project.id, "session.id": sessionId },
+      },
+      async () => {
+        const workspace = this.sessionPath(project, sessionId);
+        if (isGlobal(project) || !project.repository) {
+          await mkdir(workspace, { recursive: true, mode: 0o750 });
+          return workspace;
+        }
+        const branch = `agent/${safe(sessionId)}`;
+        await this.ensureWorktree(project, project.repository, workspace, branch);
+        return workspace;
+      },
+    );
   }
 
   async removeSession(project: ProjectConfig, sessionId: string): Promise<void> {
@@ -368,14 +396,23 @@ export class WorkspaceManager {
     project: ProjectConfig,
     runId: string,
   ): Promise<{ workspacePath: string; branchName?: string | undefined }> {
-    const workspacePath = this.pipelinePath(project, runId);
-    if (isGlobal(project) || !project.repository) {
-      await mkdir(workspacePath, { recursive: true, mode: 0o750 });
-      return { workspacePath };
-    }
-    const branchName = `pipeline/${safe(runId)}`;
-    await this.ensureWorktree(project, project.repository, workspacePath, branchName);
-    return { workspacePath, branchName };
+    return measure(
+      {
+        name: "workspace.prepare",
+        category: "internal",
+        attributes: { "project.id": project.id, "pipeline.run_id": runId },
+      },
+      async () => {
+        const workspacePath = this.pipelinePath(project, runId);
+        if (isGlobal(project) || !project.repository) {
+          await mkdir(workspacePath, { recursive: true, mode: 0o750 });
+          return { workspacePath };
+        }
+        const branchName = `pipeline/${safe(runId)}`;
+        await this.ensureWorktree(project, project.repository, workspacePath, branchName);
+        return { workspacePath, branchName };
+      },
+    );
   }
 
   /** Removes the shared workspace of a completed or cancelled PipelineRun. */

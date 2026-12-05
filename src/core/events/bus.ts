@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "../../platform/observability/logger.ts";
-import { activeTraceparent } from "../../platform/observability/tracing.ts";
+import { currentTrace } from "../../platform/observability/telemetry.ts";
 import {
   STATE_EVENT_TYPES,
   type DomainEvent,
@@ -123,7 +123,7 @@ export class MemoryEventBus implements EventBus {
   constructor(private readonly logger: Logger) {}
 
   publish<T extends DomainEventType>(input: NewDomainEvent<T>): DomainEvent<T> {
-    const traceparent = activeTraceparent();
+    const traceparent = currentTrace();
     const event = {
       ...input,
       id: `evt_${randomUUID()}`,
