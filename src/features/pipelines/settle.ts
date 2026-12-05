@@ -1,7 +1,6 @@
-import type { ContextOptions, ScopedContext } from "../../core/context/index.ts";
+import { execute, type ContextOptions, type ScopedContext } from "../../core/context/index.ts";
 import type { PipelineCleanupOrigin } from "../../domain/origin.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
-import { withSpan } from "../../platform/observability/tracing.ts";
 import type { PipelineStore } from "../../platform/persistence/types.ts";
 import { PipelineConflictError, PipelineNotFoundError } from "./errors.ts";
 import { validateCleanupData } from "./sdk.ts";
@@ -230,20 +229,27 @@ export class PipelineSettler {
       ? bindings.get(cleanup.key)
       : this.deps.cleanupSpec(run, cleanup.cleanupName);
     const logs: PipelineCleanupLogEntry[] = [];
+    const origin: PipelineCleanupOrigin = {
+      kind: "pipeline_cleanup",
+      pipelineId: run.pipelineId,
+      runId: run.runId,
+      cleanup: cleanup.cleanupName,
+      key: cleanup.key,
+    };
+    // Cleanups run after the flow has ended, possibly after a restart: each is a trace of its own.
     const error = spec
-      ? await withSpan(
-          `pipeline.cleanup ${cleanup.cleanupName}`,
+      ? await execute(
+          origin,
           {
-            root: true,
-            attributes: {
-              "project.id": run.projectId,
-              "pipeline.id": run.pipelineId,
-              "pipeline.run_id": run.runId,
-              "pipeline.cleanup_key": cleanup.key,
-              "pipeline.cleanup.attempt": attempt,
-            },
+            projectId: run.projectId,
+            parent: null,
+            attributes: { "pipeline.cleanup.attempt": attempt },
           },
-          () => this.execute(run, outcome, cleanup, spec, attempt, logs),
+          async (execution) => {
+            const failure = await this.runSpec(origin, run, outcome, cleanup, spec, attempt, logs);
+            if (failure !== undefined) execution.fail(new Error(failure));
+            return failure;
+          },
         )
       : `cleanup "${cleanup.cleanupName}" is not defined in pipeline "${run.pipelineId}"`;
     await this.withCleanupState(run.runId, async () => {
@@ -320,7 +326,8 @@ export class PipelineSettler {
   }
 
   /** Runs one attempt; returns why it failed, or undefined when it succeeded. */
-  private async execute(
+  private async runSpec(
+    origin: PipelineCleanupOrigin,
     run: PipelineRunRecord,
     outcome: PipelineRunOutcome,
     cleanup: PipelineCleanupRecord,
@@ -336,12 +343,6 @@ export class PipelineSettler {
       spec.timeoutMs,
     );
 
-    const origin: PipelineCleanupOrigin = {
-      kind: "pipeline_cleanup",
-      pipelineId: run.pipelineId,
-      runId: run.runId,
-      key: cleanup.key,
-    };
     const logger = this.deps.logger.withListener(
       { projectId: run.projectId, runId: run.runId, cleanupKey: cleanup.key },
       (entry) => {

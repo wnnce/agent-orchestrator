@@ -1,4 +1,5 @@
 import type { ProjectConfig, SessionRoute } from "../../domain/types.ts";
+import { httpClient, type HttpClient } from "../../platform/http/client.ts";
 import { Logger } from "../../platform/observability/logger.ts";
 
 export interface RoutingContext {
@@ -106,7 +107,7 @@ export interface JevRouterConfig {
   apiKey?: string;
   model?: string | undefined;
   baseUrl?: string;
-  fetchFn?: typeof fetch;
+  http?: HttpClient;
   logger?: Logger;
 }
 
@@ -132,7 +133,7 @@ export class JevDecisionHandler implements RoutingHandler {
       /\/+$/,
       "",
     );
-    const fetchFn = this.config.fetchFn ?? fetch;
+    const http = this.config.http ?? httpClient;
 
     const criteria: Record<string, string> = {};
     for (const p of context.projects) {
@@ -152,7 +153,8 @@ export class JevDecisionHandler implements RoutingHandler {
     }
 
     try {
-      const response = await fetchFn(endpoint, {
+      const response = await http.request(endpoint, {
+        operation: "router.decide",
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -227,7 +229,7 @@ export class OpenAiDecisionHandler implements RoutingHandler {
       apiKey: string;
       model?: string | undefined;
       baseUrl?: string;
-      fetchFn?: typeof fetch;
+      http?: HttpClient;
       logger?: Logger;
     },
   ) {}
@@ -241,7 +243,7 @@ export class OpenAiDecisionHandler implements RoutingHandler {
       /\/+$/,
       "",
     );
-    const fetchFn = this.config.fetchFn ?? fetch;
+    const http = this.config.http ?? httpClient;
 
     try {
       const catalog = context.projects.map((p) => ({
@@ -251,7 +253,8 @@ export class OpenAiDecisionHandler implements RoutingHandler {
         keywords: p.routing?.keywords ?? [],
         hints: p.routing?.hints ?? [],
       }));
-      const response = await fetchFn(`${baseUrl}/chat/completions`, {
+      const response = await http.request(`${baseUrl}/chat/completions`, {
+        operation: "router.classify",
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({

@@ -3,6 +3,7 @@ import type { OriginRef } from "../../domain/origin.ts";
 import type { NotificationConfig, NotificationDelivery } from "../../domain/types.ts";
 import type { Store } from "../persistence/store.ts";
 import { Logger } from "../observability/logger.ts";
+import { background, currentTrace, measure } from "../observability/telemetry.ts";
 import type {
   EnqueuedNotification,
   NotificationMessage,
@@ -51,6 +52,7 @@ export class NotificationOutbox {
       configs: targets,
       message,
       options,
+      trace: currentTrace(),
     };
 
     this.queueBuffer.push(item);
@@ -63,8 +65,9 @@ export class NotificationOutbox {
       queueLength: this.queueBuffer.length,
     });
 
-    // Reactive trigger: immediately pump memory queue (0ms latency, zero sleep)
-    void this.processNext();
+    // Reactive trigger: immediately pump memory queue (0ms latency, zero sleep). The pump belongs
+    // to no caller's trace; each delivery continues the trace of whoever sent it.
+    void background(() => this.processNext());
     return deliveryId;
   }
 
@@ -81,7 +84,19 @@ export class NotificationOutbox {
 
     this.activeWorkers++;
     try {
-      await this.dispatchItem(item);
+      await measure(
+        {
+          name: "notification.deliver",
+          category: "internal",
+          attributes: {
+            "project.id": item.projectId,
+            "notification.delivery_id": item.deliveryId,
+            "notification.targets": item.configs.length,
+          },
+        },
+        () => this.dispatchItem(item),
+        { parent: item.trace ?? null },
+      );
     } finally {
       this.activeWorkers--;
       if (this.queueBuffer.length > 0) {

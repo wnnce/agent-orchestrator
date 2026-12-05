@@ -35,7 +35,7 @@
 | 11 | [TS 任务通用 MCP 工具调用设计](11-ts-mcp-client/README.md) | Draft（已落地） | 2026-11-25 |
 | 12 | [Web 路由标准化（`react-router` 迁移）](12-web-routing-standardization/README.md) | Accepted | 2026-11-25 |
 | 13 | [TypeScript Pipeline SDK 与强类型节点数据契约](13-typed-ts-pipeline-sdk/README.md) | Accepted | 2026-11-26 |
-| 14 | [OpenTelemetry 链路追踪](14-opentelemetry-tracing/README.md) | Accepted | 2026-11-27 |
+| 14 | [OpenTelemetry 链路追踪](14-opentelemetry-tracing/README.md) | Superseded（见 27） | 2026-11-27 |
 | 15 | [项目级 HTTP Hooks](15-project-hooks/README.md) | Accepted | 2026-11-27 |
 | 16 | [统一项目上下文与 Agent 工具](16-project-context-and-tools/README.md) | Accepted | 2026-11-27 |
 | 17 | [收薄 Gateway 路由与拆分入站编排](17-gateway-application-services/README.md) | Accepted | 2026-11-27 |
@@ -48,5 +48,6 @@
 | 24 | [后端源码分层目录与统一 SDK 入口](24-source-layout/README.md) | Implemented | 2026-12-04 |
 | 25 | [项目记忆（Project Memory）](25-project-memory/README.md) | Implemented | 2026-12-04 |
 | 26 | [服务包化与 TS 配置](26-sdk-package/README.md) | Implemented | 2026-12-05 |
+| 27 | [后端原生可追踪](27-native-telemetry/README.md) | Implemented | 2026-12-05 |
 
 返回 [文档首页](../README.md)。

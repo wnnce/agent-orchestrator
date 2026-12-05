@@ -12,7 +12,7 @@ function setup(api: FakeTelegram) {
   const delays: number[] = [];
   const lines: string[] = [];
   const logger = new Logger({ sink: (line) => lines.push(line) });
-  const client = new TelegramClient(telegramConfig, api.fetch);
+  const client = new TelegramClient(telegramConfig, api.http);
   const outbound = new TelegramOutbound({
     client,
     logger,

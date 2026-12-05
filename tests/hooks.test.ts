@@ -11,7 +11,7 @@ import { deliverHook } from "../src/features/hooks/deliver.ts";
 import { loadProjectHooks, type LoadedHook } from "../src/features/hooks/loader.ts";
 import { defineHook, type HookContext, type HookSpec } from "../src/features/hooks/sdk.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import { setupTracing } from "../src/platform/observability/tracing-setup.ts";
+import { setupTelemetry } from "../src/platform/observability/setup.ts";
 import type { StartPipelineRunParams } from "../src/domain/pipeline.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
@@ -140,6 +140,7 @@ describe("deliverHook", () => {
     const response = await deliverHook(
       hook,
       new Request("http://x/hooks/demo/deploys", { method: "POST", body: "raw body" }),
+      "demo",
       env.createContext,
     );
 
@@ -158,6 +159,7 @@ describe("deliverHook", () => {
     const response = await deliverHook(
       loaded({ handle: () => {} }),
       new Request("http://x/"),
+      "demo",
       env.createContext,
     );
     expect(response.status).toBe(204);
@@ -166,7 +168,9 @@ describe("deliverHook", () => {
   it("aborts the context when the hook runs past its timeout", async () => {
     const env = factory();
     const hook = loaded({ timeoutMs: 20, handle: () => new Promise<void>(() => {}) });
-    await expect(deliverHook(hook, new Request("http://x/"), env.createContext)).rejects.toThrow();
+    await expect(
+      deliverHook(hook, new Request("http://x/"), "demo", env.createContext),
+    ).rejects.toThrow();
     expect(env.signals[0]?.aborted).toBe(true);
     expect(env.disposed).toHaveLength(1);
   });
@@ -178,9 +182,9 @@ describe("deliverHook", () => {
         throw new Error("bad payload");
       },
     });
-    await expect(deliverHook(hook, new Request("http://x/"), env.createContext)).rejects.toThrow(
-      "bad payload",
-    );
+    await expect(
+      deliverHook(hook, new Request("http://x/"), "demo", env.createContext),
+    ).rejects.toThrow("bad payload");
     expect(env.disposed).toHaveLength(1);
   });
 });
@@ -384,9 +388,9 @@ describe("/hooks gateway routes", () => {
     });
   });
 
-  it("traces each delivery under the hook route", async () => {
+  it("traces each delivery as an execution within the hook route", async () => {
     const exporter = new InMemorySpanExporter();
-    const tracing = setupTracing(
+    const telemetry = setupTelemetry(
       { enabled: true, headers: {}, sampleRate: 1 },
       { spanProcessor: new SimpleSpanProcessor({ exporter }) },
     );
@@ -394,17 +398,21 @@ describe("/hooks gateway routes", () => {
       const response = await gateway.handle(
         new Request("http://localhost/hooks/demo/echo", { method: "POST", body: "x" }),
       );
-      const [span] = exporter.getFinishedSpans();
-      expect(span?.name).toBe("POST /hooks/:projectId/:hookId");
-      expect(span?.attributes).toMatchObject({
+      const spans = exporter.getFinishedSpans();
+      const request = spans.find((span) => span.name === "POST /hooks/:projectId/:hookId");
+      const delivery = spans.find((span) => span.name === "hook echo");
+      expect(request?.attributes["http.response.status_code"]).toBe(202);
+      expect(delivery?.parentSpanContext?.spanId).toBe(request?.spanContext().spanId);
+      expect(delivery?.attributes).toMatchObject({
         "project.id": "demo",
+        "origin.kind": "hook",
         "hook.id": "echo",
-        "http.response.status_code": 202,
+        outcome: "ok",
       });
-      expect(String(span?.attributes["hook.delivery_id"])).toMatch(/^dlv_/);
-      expect(response.headers.get("x-trace-id")).toBe(span?.spanContext().traceId ?? null);
+      expect(String(delivery?.attributes["hook.delivery_id"])).toMatch(/^dlv_/);
+      expect(response.headers.get("x-trace-id")).toBe(request?.spanContext().traceId ?? null);
     } finally {
-      await tracing.shutdown();
+      await telemetry.shutdown();
     }
   });
 });

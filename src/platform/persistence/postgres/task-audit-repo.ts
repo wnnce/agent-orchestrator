@@ -221,6 +221,7 @@ export class PostgresTaskAuditRepo {
       metadata: job.metadata ?? {},
       resultSummary: job.resultSummary ?? null,
       finishedAt: job.finishedAt ? new Date(job.finishedAt) : null,
+      traceparent: job.traceparent ?? null,
       createdAt: job.createdAt ? new Date(job.createdAt) : now,
       updatedAt: job.updatedAt ? new Date(job.updatedAt) : now,
       deletedAt: NOT_DELETED,

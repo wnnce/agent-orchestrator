@@ -45,6 +45,7 @@
 | [项目记忆](architecture/project-memory.md) | `src/core/memory/`, `src/core/extensions/builtin/memory.ts` | 两级目录与 BM25 检索、数据库为准的快照与写入队列、使用事件与指标 |
 | [Workspace 与持久化层](architecture/workspace-and-persistence.md) | `src/platform/workspace/`, `src/platform/persistence/` | Git worktree 隔离、`_global_` 只读空间、双 Store 与 Drizzle 迁移 |
 | [Gateway、应用服务、聊天通道与通知](architecture/gateway-and-channels.md) | `src/interfaces/gateway/`, `src/application/services/`, `src/application/router/`, `src/interfaces/channels/`, `src/platform/notifications/` | HTTP/OpenAPI、入站编排、项目路由、飞书/企微长连接与 Outbox 通知 |
+| [可观测性](architecture/observability.md) | `src/platform/observability/`, `src/platform/http/`, `src/core/context/execution.ts` | 按 `Origin` 的执行 span、异步边界的 trace 传递、统一出站 HTTP、Store 与 SQL span |
 
 ## 使用与开发指南（`guides/`）
 
@@ -73,7 +74,7 @@
 
 ## 设计与决策（`designs/`）
 
-- 设计提案索引（`01`–`26`）：[designs/README.md](designs/README.md)
+- 设计提案索引（`01`–`27`）：[designs/README.md](designs/README.md)
 - 架构决策记录（ADR）索引：[designs/adrs/README.md](designs/adrs/README.md)
 
 ## 模板（`templates/`）

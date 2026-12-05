@@ -300,6 +300,7 @@ export class ProjectRuntime {
       memory: () => this.memory.reload(),
     });
     this.agentTools = new AgentTools({
+      projectId: this.project.id,
       registry: this.tools,
       createContext: (origin, options) => this.createContext(origin, options),
       turns: this.turns,

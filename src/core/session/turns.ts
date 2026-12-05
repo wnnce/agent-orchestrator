@@ -9,12 +9,12 @@ import {
 import type { EventRecord, ProjectConfig, SessionRoute, TurnRecord } from "../../domain/types.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
 import {
-  captureTraceContext,
-  detached,
-  withSpan,
-  withTraceContext,
-  type Context,
-} from "../../platform/observability/tracing.ts";
+  background,
+  currentTrace,
+  measure,
+  withinTrace,
+  type TraceRef,
+} from "../../platform/observability/telemetry.ts";
 import type { Store } from "../../platform/persistence/store.ts";
 import type { ContextBlock, TurnInput } from "../../domain/turn.ts";
 import type {
@@ -66,8 +66,8 @@ export interface SessionTurnsDeps {
 
 interface QueuedTurn {
   readonly turn: TurnRecord;
-  /** Trace of whoever queued the turn; the turn's span continues it. */
-  readonly traceContext: Context;
+  /** Whoever queued the turn; the turn's span continues its trace. */
+  readonly trace: TraceRef | undefined;
 }
 
 interface ActiveTurn {
@@ -171,7 +171,7 @@ export class SessionTurns {
         turnId: turn.id,
         input,
       });
-      slot.queue.push({ turn, traceContext: captureTraceContext() });
+      slot.queue.push({ turn, trace: currentTrace() });
       this.startPump(sessionId, slot);
       return turn;
     });
@@ -234,9 +234,9 @@ export class SessionTurns {
   }
 
   /** The turn running in a session, if any. */
-  activeTurn(sessionId: string): { turnId: string; traceContext: Context } | undefined {
+  activeTurn(sessionId: string): { turnId: string; trace: TraceRef | undefined } | undefined {
     const active = this.slots.get(sessionId)?.active;
-    return active ? { turnId: active.turn.id, traceContext: active.trace.context } : undefined;
+    return active ? { turnId: active.turn.id, trace: active.trace.ref } : undefined;
   }
 
   /** Whether a session has a turn running or waiting, or is being admitted or maintained. */
@@ -299,11 +299,9 @@ export class SessionTurns {
       return;
     }
     // Runtimes call back from their own context; handle the event inside the turn's trace.
-    const traceContext = active?.trace.context;
+    const trace = active?.trace.ref;
     const handle = (): Promise<void> =>
-      traceContext
-        ? withTraceContext(traceContext, () => this.processRuntimeEvent(sessionId, event))
-        : this.processRuntimeEvent(sessionId, event);
+      withinTrace(trace, () => this.processRuntimeEvent(sessionId, event));
     const task = (slot.runtimeEvents ?? Promise.resolve()).catch(() => {}).then(handle);
     slot.runtimeEvents = task;
     try {
@@ -372,7 +370,7 @@ export class SessionTurns {
   private startPump(sessionId: string, slot: SessionSlot): void {
     if (slot.pump) return;
     // Each turn continues the trace it was queued from, not the one that started the pump.
-    const pump = detached(() => this.pump(sessionId, slot)).catch((error) =>
+    const pump = background(() => this.pump(sessionId, slot)).catch((error) =>
       this.deps.logger.error("session pump failed", { sessionId, error }),
     );
     slot.pump = pump;
@@ -397,7 +395,7 @@ export class SessionTurns {
       const { promise: completed, resolve } = Promise.withResolvers<TurnOutcome | undefined>();
       const active: ActiveTurn = {
         turn,
-        trace: new TurnTrace(queued.traceContext, {
+        trace: new TurnTrace(queued.trace, {
           projectId: this.deps.project.id,
           sessionId,
           turnId: turn.id,
@@ -411,7 +409,7 @@ export class SessionTurns {
         resolve,
       };
       slot.active = active;
-      await withTraceContext(active.trace.context, async () => {
+      await withinTrace(active.trace.ref, async () => {
         try {
           await this.runTurn(route, active);
         } catch (error) {
@@ -441,13 +439,16 @@ export class SessionTurns {
   private async bind(route: SessionRoute, active: ActiveTurn): Promise<BoundSession> {
     const { store, events } = this.deps;
     const entity = await this.entity(route.sessionId);
-    const workspacePath = await withSpan("workspace.prepare", {}, () =>
-      this.deps.workspaces.prepare(route),
+    const workspacePath = await this.deps.workspaces.prepare(route);
+    const { runtimeSessionId, runtime, context } = await measure(
+      { name: "runtime.bind_session", category: "internal" },
+      () => this.deps.agents.bind(entity, workspacePath),
     );
-    const { runtimeSessionId, runtime, context } = await withSpan("runtime.bind_session", {}, () =>
-      this.deps.agents.bind(entity, workspacePath),
+    active.trace.bindRuntime(
+      runtime.type,
+      context.project.runtime?.model,
+      context.tools?.specs.map((spec) => spec.name) ?? [],
     );
-    active.trace.bindRuntime(runtime.type, context.project.runtime?.model);
     const resumed = entity.status === "suspended";
     if (entity.status !== "closing") await entity.transitionTo("active");
     entity.touch();
@@ -476,7 +477,7 @@ export class SessionTurns {
       workspacePath: bound.workspacePath,
       turn: active.turn,
     };
-    const prepared = await withSpan("turn.prepare_input", {}, () =>
+    const prepared = await measure({ name: "turn.prepare_input", category: "internal" }, () =>
       this.deps.extensions.prepare(subject, bound.runtime.type),
     );
     active.prepared = { subject, blocks: prepared.blocks, startedAt };

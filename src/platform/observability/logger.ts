@@ -1,4 +1,4 @@
-import { activeTraceIds } from "./tracing.ts";
+import { activeTraceIds, recordingSpan } from "./telemetry.ts";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -126,6 +126,7 @@ export class Logger {
 
     const timestamp = new Date().toISOString();
     const sanitizedCallFields = sanitize(fields) as Record<string, unknown>;
+    if (shouldWriteSink && levels[level] >= levels.warn) recordOnSpan(level, message, fields);
 
     if (shouldWriteSink) {
       this.sink(
@@ -159,4 +160,22 @@ export class Logger {
     return (Object.entries(levels).find(([, value]) => value === this.minimum)?.[0] ??
       "info") as LogLevel;
   }
+}
+
+/**
+ * Attaches a warning or error to the active span, so a trace shows what went wrong in it. Only the
+ * message and the error's type are recorded: the other fields may hold business data. Logging an
+ * error does not mark the span as failed; the operation decides its own outcome.
+ */
+function recordOnSpan(level: LogLevel, message: string, fields: LogFields): void {
+  const span = recordingSpan();
+  if (!span) return;
+  const error = fields.error;
+  const errorType =
+    error instanceof Error ? error.name : typeof error === "string" ? "Error" : undefined;
+  span.addEvent("log", {
+    "log.severity": level,
+    "log.message": message,
+    ...(errorType ? { "error.type": errorType } : {}),
+  });
 }

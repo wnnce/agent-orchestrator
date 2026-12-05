@@ -1,4 +1,4 @@
-import type { ContextOptions, ScopedContext } from "../../core/context/index.ts";
+import { execute, type ContextOptions, type ScopedContext } from "../../core/context/index.ts";
 import type { Origin, SessionOrigin, SessionOwner } from "../../domain/origin.ts";
 import type { PipelineEngine } from "../../features/pipelines/index.ts";
 import type { ScheduledJobs } from "../../core/session/scheduled-jobs.ts";
@@ -14,6 +14,7 @@ import type {
 import type { SessionTools } from "../../agents/runtime.ts";
 
 export interface AgentToolsDeps {
+  readonly projectId: string;
   readonly registry: ToolRegistry;
   readonly createContext: (origin: Origin, options: ContextOptions) => ScopedContext;
   readonly turns: Pick<SessionTurns, "activeTurn">;
@@ -48,23 +49,39 @@ export class AgentTools {
           sessionId,
           ...(active ? { turnId: active.turnId } : {}),
         };
-        const scoped = this.deps.createContext(origin, {
-          signal: options?.signal ?? new AbortController().signal,
-        });
-        try {
-          const ctx: ToolContext = {
-            ...scoped.context,
-            origin,
-            session: this.session(origin, workspacePath),
-            ...(owner ? { owner: await this.owner(owner, origin.turnId) } : {}),
-          };
-          return await registry.call(name, args, ctx, {
-            input: inputs?.[name as keyof typeof inputs],
-            traceContext: active?.traceContext,
-          });
-        } finally {
-          await scoped.dispose();
-        }
+        // Runtimes call tools from their own I/O callbacks; the call belongs to the turn.
+        return execute(
+          origin,
+          {
+            projectId: this.deps.projectId,
+            parent: active?.trace,
+            signal: options?.signal,
+            name: `tool ${name}`,
+            attributes: {
+              "gen_ai.operation.name": "execute_tool",
+              "gen_ai.tool.name": name,
+              ...(options?.callId ? { "gen_ai.tool.call.id": options.callId } : {}),
+            },
+          },
+          async (execution) => {
+            const scoped = this.deps.createContext(origin, { signal: execution.signal });
+            try {
+              const ctx: ToolContext = {
+                ...scoped.context,
+                origin,
+                session: this.session(origin, workspacePath),
+                ...(owner ? { owner: await this.owner(owner, origin.turnId) } : {}),
+              };
+              const result = await registry.call(name, args, ctx, {
+                input: inputs?.[name as keyof typeof inputs],
+              });
+              if (!result.ok) execution.fail(new Error(result.error ?? "tool call failed"));
+              return result;
+            } finally {
+              await scoped.dispose();
+            }
+          },
+        );
       },
     };
   }

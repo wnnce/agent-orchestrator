@@ -1,4 +1,6 @@
 import type { ContextOptions, ScopedContext } from "../context/project-context.ts";
+import { untilAborted } from "../context/abort.ts";
+import { execute } from "../context/execution.ts";
 import type { ExtensionOrigin, Origin } from "../../domain/origin.ts";
 import type { ContextBlock, ContextStage, TurnInput, TurnOutcome } from "../../domain/turn.ts";
 import type { EventRecord, SessionRoute, TurnRecord } from "../../domain/types.ts";
@@ -246,33 +248,36 @@ export class SessionExtensions {
       sessionId: session.sessionId,
       turnId: turn.id,
     };
-    const controller = new AbortController();
-    const scoped = this.deps.createContext(origin, { signal: controller.signal });
-    const ctx: ExtensionContext = {
-      ...scoped.context,
+    return execute(
       origin,
-      extension: { id: extension.id, name: extension.name, options: extension.options },
-      session: {
-        id: session.sessionId,
-        ...(session.source ? { source: session.source } : {}),
-        ...(session.owner ? { owner: session.owner } : {}),
-        workspace: workspacePath,
+      {
+        projectId: session.projectId,
+        timeoutMs: extension.timeoutMs,
+        timeoutError: () => new ExtensionTimeoutError(extension.timeoutMs),
       },
-    };
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        const error = new ExtensionTimeoutError(extension.timeoutMs);
-        controller.abort(error);
-        reject(error);
-      }, extension.timeoutMs);
-    });
-    try {
-      return await Promise.race([Promise.resolve().then(() => run(ctx)), timeout]);
-    } finally {
-      clearTimeout(timer);
-      await scoped.dispose().catch(() => {});
-    }
+      async ({ signal }) => {
+        const scoped = this.deps.createContext(origin, { signal });
+        const ctx: ExtensionContext = {
+          ...scoped.context,
+          origin,
+          extension: { id: extension.id, name: extension.name, options: extension.options },
+          session: {
+            id: session.sessionId,
+            ...(session.source ? { source: session.source } : {}),
+            ...(session.owner ? { owner: session.owner } : {}),
+            workspace: workspacePath,
+          },
+        };
+        try {
+          return await untilAborted(
+            Promise.resolve().then(() => run(ctx)),
+            signal,
+          );
+        } finally {
+          await scoped.dispose().catch(() => {});
+        }
+      },
+    );
   }
 }
 

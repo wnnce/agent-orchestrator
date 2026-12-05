@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Logger } from "../../platform/observability/logger.ts";
-import {
-  SpanStatusCode,
-  captureTraceContext,
-  withSpan,
-} from "../../platform/observability/tracing.ts";
+import { currentTrace, execute } from "../../core/context/index.ts";
 import type { EventPublisher } from "../../core/events/index.ts";
 import type { Store } from "../../platform/persistence/store.ts";
 import type { TaskExecutorRegistry } from "./registry.ts";
@@ -97,7 +93,7 @@ export class TaskEngine {
       taskId: task.taskId,
       task,
       enqueuedAt: new Date(),
-      traceContext: captureTraceContext(),
+      trace: currentTrace(),
     });
 
     this.logger.info("task enqueued for execution", {
@@ -182,20 +178,26 @@ export class TaskEngine {
     if (!queued) return;
 
     this.activeWorkers++;
+    const executionId = `exec_${randomUUID()}`;
+    const timeoutMs = queued.task.timeoutMs;
     try {
-      await withSpan(
-        `task ${queued.taskKey}`,
+      await execute(
         {
-          parent: queued.traceContext,
-          attributes: {
-            "project.id": queued.projectId,
-            "task.key": queued.taskKey,
-            "task.id": queued.taskId,
-            ...(queued.task.type ? { "task.type": queued.task.type } : {}),
-          },
+          kind: "task",
+          taskId: queued.taskId,
+          taskKey: queued.taskKey,
+          executionId,
         },
-        async (span) => {
-          if (!(await this.runQueued(queued))) span.setStatus({ code: SpanStatusCode.ERROR });
+        {
+          projectId: queued.projectId,
+          parent: queued.trace,
+          timeoutMs,
+          timeoutError: () => new Error(`Task timed out after ${timeoutMs}ms`),
+          ...(queued.task.type ? { attributes: { "task.type": queued.task.type } } : {}),
+        },
+        async (execution) => {
+          const result = await this.runQueued(queued, executionId, execution.signal);
+          if (!result.success) execution.fail(new Error(result.error ?? "task failed"));
         },
       );
     } finally {
@@ -206,20 +208,16 @@ export class TaskEngine {
     }
   }
 
-  /** Runs one queued task and records its execution; returns whether it succeeded. */
-  private async runQueued(queued: QueuedTask): Promise<boolean> {
+  /**
+   * Runs one queued task and records its execution. `signal` aborts when the task times out;
+   * a task that finishes anyway still counts as failed.
+   */
+  private async runQueued(
+    queued: QueuedTask,
+    executionId: string,
+    signal: AbortSignal,
+  ): Promise<{ readonly success: boolean; readonly error?: string | undefined }> {
     const startedAt = new Date();
-    const executionId = `exec_${randomUUID()}`;
-
-    const abortController = new AbortController();
-    let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
-
-    if (queued.task.timeoutMs && queued.task.timeoutMs > 0) {
-      timeoutTimer = setTimeout(() => {
-        abortController.abort(new Error(`Task timed out after ${queued.task.timeoutMs}ms`));
-      }, queued.task.timeoutMs);
-    }
-
     try {
       // 1. Hydrate latest state (in-memory cache or cold-start persistence)
       const stateBefore = await this.getState(queued.taskKey);
@@ -228,7 +226,7 @@ export class TaskEngine {
         executionId,
         task: queued.task,
         stateBefore,
-        signal: abortController.signal,
+        signal,
         updateState: (newState) => {
           this.stateCache.set(queued.taskKey, newState);
         },
@@ -256,7 +254,7 @@ export class TaskEngine {
       }
 
       // Mark as failed if timeout triggered but executor did not catch it
-      if (abortController.signal.aborted && result.success) {
+      if (signal.aborted && result.success) {
         result = {
           ...result,
           success: false,
@@ -299,7 +297,7 @@ export class TaskEngine {
         success: result.success,
         durationMs: result.durationMs,
       });
-      return result.success;
+      return { success: result.success, error: result.error };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.error("task worker execution error", {
@@ -331,9 +329,7 @@ export class TaskEngine {
         durationMs: Date.now() - startedAt.getTime(),
         error: msg,
       });
-      return false;
-    } finally {
-      if (timeoutTimer) clearTimeout(timeoutTimer);
+      return { success: false, error: msg };
     }
   }
 }

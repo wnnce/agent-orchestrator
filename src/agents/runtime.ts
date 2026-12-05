@@ -50,7 +50,11 @@ export interface SessionTools {
   call(
     name: string,
     args: unknown,
-    options?: { signal?: AbortSignal | undefined },
+    options?: {
+      readonly signal?: AbortSignal | undefined;
+      /** The runtime's ID for the call, when it has one at hand. */
+      readonly callId?: string | undefined;
+    },
   ): Promise<ToolCallResult>;
 }
 

@@ -36,7 +36,7 @@ higher one; `tests/architecture.test.ts` enforces this.
 | # | Directory | What lives there |
 | --- | --- | --- |
 | 1 | `src/domain/` | Shared types and rules: IDs, `AppError`s, `Origin`, canonical events, turn input, pipeline records. Imports nothing from `src/` |
-| 2 | `src/platform/` | Infrastructure: `config`, `observability`, `persistence`, `workspace`, `artifacts`, `mcp`, `notifications`, `format` |
+| 2 | `src/platform/` | Infrastructure: `config`, `observability`, `http`, `persistence`, `workspace`, `artifacts`, `mcp`, `notifications`, `format` |
 | 3 | `src/agents/` | Agent runtime adapters, the runtime and tool contracts they implement, skill mounting |
 | 4 | `src/core/` | The orchestration core: `session`, `context`, `events`, `modules`, `prompt`, `tools`, `extensions` |
 | 5 | `src/features/` | Project code with its own engine: `tasks`, `pipelines`, `hooks`, `listeners` |
@@ -167,7 +167,12 @@ higher one; `tests/architecture.test.ts` enforces this.
 - `src/platform/workspace/`: base repository sync and one worktree per session on branch
   `agent/<sessionId>`; a project without a repository gives each session an empty directory. The
   built-in `_global_` project shares the projects directory read-only.
-- `src/platform/observability/`: `Logger` and OpenTelemetry tracing.
+- `src/platform/observability/`: `Logger`, and `telemetry.ts`, the only module that uses
+  OpenTelemetry. Every span is an operation it measures (`measure` / `begin`), with a bounded name,
+  a `category` and an `outcome`. See `docs/architecture/observability.md`.
+- `src/platform/http/`: `HttpClient`, through which every outbound HTTP request goes (the shared
+  `httpClient`; project code gets `ctx.http`). It traces the request, carries `traceparent` and
+  times out by default. Do not call the global `fetch` in `src/`.
 - `src/platform/config/`: `defineConfig` / `orchestrator.config.ts` (the service) and
   `defineProject` / `project.ts` (each project), both checked by zod schemas on load.
 - `src/platform/mcp/`, `src/platform/artifacts/`, `src/platform/format/`: MCP client, artifact
@@ -252,6 +257,11 @@ Puppeteer, or other headless browser dependencies just to verify UI changes. Rel
   (`debug` for noisy detail, `info` for lifecycle, `warn` for recoverable problems, `error` for
   failures). Never log credentials, tokens, webhook secrets, authorization headers, or full
   connection URLs.
+- Tracing comes from the mechanisms, not from feature code. Run project code through
+  `execute(origin, ...)` from `core/context` (its span is named after the origin), send requests
+  through `HttpClient`, and when work is queued or stored for later, record `currentTrace()` with
+  it and pass it on as `parent` (in-process) or `links` (stored). `features/` and `application/`
+  never import `platform/observability/telemetry.ts`; `tests/architecture.test.ts` checks this.
 - Code, comments, log messages, and commit messages are in English.
 - Formatting is Prettier's: run `bun run format` before committing (`bun run check` fails on
   unformatted code). The rules are double quotes, semicolons, trailing commas,

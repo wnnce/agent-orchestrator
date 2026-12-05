@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { HttpClient } from "../src/platform/http/client.ts";
 import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
@@ -23,7 +24,11 @@ describe("SessionTitleGenerator", () => {
       calledUrl = url;
       return Response.json({ choices: [{ message: { content: '"修复登录问题"。' } }] });
     }) as unknown as typeof fetch;
-    const generator = new SessionTitleGenerator(config, quiet, fetchFn);
+    const generator = new SessionTitleGenerator(
+      config,
+      quiet,
+      new HttpClient({ transport: fetchFn }),
+    );
     expect(await generator.generate("登录页面点击没反应")).toBe("修复登录问题");
     expect(calledUrl).toBe("https://llm.example.com/v1/chat/completions");
   });
@@ -33,9 +38,13 @@ describe("SessionTitleGenerator", () => {
       "Fix CI",
     );
     const failing = (async () => new Response("busy", { status: 503 })) as unknown as typeof fetch;
-    expect(await new SessionTitleGenerator(config, quiet, failing).generate("Deploy v2")).toBe(
-      "Deploy v2",
-    );
+    expect(
+      await new SessionTitleGenerator(
+        config,
+        quiet,
+        new HttpClient({ transport: failing }),
+      ).generate("Deploy v2"),
+    ).toBe("Deploy v2");
     expect(await new SessionTitleGenerator(undefined, quiet).generate("   ")).toBeUndefined();
   });
 });

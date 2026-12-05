@@ -7,8 +7,13 @@ import { createChannels } from "./interfaces/channels/index.ts";
 import { Gateway } from "./interfaces/gateway/server.ts";
 import { loadProjects, type AppConfig } from "./platform/config/config.ts";
 import { Logger } from "./platform/observability/logger.ts";
-import { setupTracing } from "./platform/observability/tracing-setup.ts";
-import { MemoryStore, PostgresStore, type Store } from "./platform/persistence/store.ts";
+import { setupTelemetry } from "./platform/observability/setup.ts";
+import {
+  MemoryStore,
+  PostgresStore,
+  traceStore,
+  type Store,
+} from "./platform/persistence/store.ts";
 
 export { loadConfig, type AppConfig } from "./platform/config/config.ts";
 
@@ -24,7 +29,7 @@ export interface Orchestrator {
  */
 export async function startOrchestrator(config: AppConfig): Promise<Orchestrator> {
   const logger = new Logger({ level: config.logging.level });
-  const tracing = setupTracing(config.tracing, { logger });
+  const telemetry = setupTelemetry(config.tracing, { logger });
   const { storage, server } = config;
   logger.info("service bootstrap started", {
     host: server.host,
@@ -41,9 +46,9 @@ export async function startOrchestrator(config: AppConfig): Promise<Orchestrator
     projectCount: projects.length,
   });
 
-  const store: Store = storage.databaseUrl
-    ? PostgresStore.fromUrl(storage.databaseUrl)
-    : new MemoryStore();
+  const store: Store = traceStore(
+    storage.databaseUrl ? PostgresStore.fromUrl(storage.databaseUrl) : new MemoryStore(),
+  );
   const sessionManager = new SessionManager(store);
   const sessionStream = new MemorySessionStream(store, sessionManager);
   const projectManager = new ProjectManager(
@@ -84,7 +89,7 @@ export async function startOrchestrator(config: AppConfig): Promise<Orchestrator
       await Promise.all(channels.map((channel) => channel.stop()));
       await projectManager.stop();
       await store.close();
-      await tracing.shutdown();
+      await telemetry.shutdown();
       logger.info("service shutdown completed");
     },
   };

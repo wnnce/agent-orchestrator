@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { NotificationConfig } from "../../../domain/types.ts";
+import { httpClient } from "../../http/client.ts";
 import type { NotificationMessage, NotificationProvider } from "../types.ts";
 
 /**
@@ -109,7 +110,8 @@ export class FeishuNotificationProvider implements NotificationProvider {
       body.sign = sign;
     }
 
-    const response = await fetch(config.url, {
+    const response = await httpClient.request(config.url, {
+      operation: "notify.feishu",
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

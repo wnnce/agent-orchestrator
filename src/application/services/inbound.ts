@@ -9,7 +9,7 @@ import type {
 import { ConflictError, ValidationError } from "../../domain/errors.ts";
 import type { SessionRoute } from "../../domain/types.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
-import { SpanKind, withSpan } from "../../platform/observability/tracing.ts";
+import { measure } from "../../platform/observability/telemetry.ts";
 import type { Store } from "../../platform/persistence/store.ts";
 import type { ProjectManager } from "../project/manager.ts";
 import { MemoryInbox } from "./inbox.ts";
@@ -57,10 +57,10 @@ export class InboundService {
 
   private process(envelope: InboundEnvelope): Promise<InboundResult> {
     const { channel, conversationId } = envelope.conversation;
-    return withSpan(
-      `inbound ${channel}`,
+    return measure(
       {
-        kind: SpanKind.CONSUMER,
+        name: `inbound ${channel}`,
+        category: "messaging.consume",
         attributes: {
           "messaging.system": channel,
           "messaging.message.id": envelope.messageId,

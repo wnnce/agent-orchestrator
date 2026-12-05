@@ -1,4 +1,5 @@
 import type { NotificationConfig } from "../../../domain/types.ts";
+import { httpClient } from "../../http/client.ts";
 import type { NotificationMessage, NotificationProvider } from "../types.ts";
 
 /**
@@ -59,7 +60,8 @@ export class WeComNotificationProvider implements NotificationProvider {
       };
     }
 
-    const response = await fetch(config.url, {
+    const response = await httpClient.request(config.url, {
+      operation: "notify.wecom",
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

@@ -1,7 +1,10 @@
-import { untilAborted } from "../../core/context/abort.ts";
-import type { ContextOptions, ScopedContext } from "../../core/context/index.ts";
-import { originSpanAttributes, type HookOrigin } from "../../domain/origin.ts";
-import { annotateActiveSpan } from "../../platform/observability/tracing.ts";
+import {
+  execute,
+  untilAborted,
+  type ContextOptions,
+  type ScopedContext,
+} from "../../core/context/index.ts";
+import type { HookOrigin } from "../../domain/origin.ts";
 import type { LoadedHook } from "./loader.ts";
 import type { HookContext } from "./sdk.ts";
 
@@ -18,22 +21,27 @@ export type HookContextFactory = (origin: HookOrigin, options: ContextOptions) =
 export async function deliverHook(
   hook: LoadedHook,
   request: Request,
+  projectId: string,
   createContext: HookContextFactory,
 ): Promise<Response> {
   const deliveryId = `dlv_${crypto.randomUUID()}`;
   const origin: HookOrigin = { kind: "hook", hookId: hook.id, deliveryId };
-  const signal = AbortSignal.timeout(hook.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const scoped = createContext(origin, { signal });
-  annotateActiveSpan({ "project.id": scoped.context.project.id, ...originSpanAttributes(origin) });
-  const ctx: HookContext = {
-    ...scoped.context,
+  return execute(
     origin,
-    hook: { id: hook.id, name: hook.name, deliveryId },
-  };
-  try {
-    const response = await untilAborted(Promise.resolve(hook.handle(request, ctx)), signal);
-    return response ?? new Response(null, { status: 204 });
-  } finally {
-    await scoped.dispose();
-  }
+    { projectId, timeoutMs: hook.timeoutMs ?? DEFAULT_TIMEOUT_MS },
+    async ({ signal }) => {
+      const scoped = createContext(origin, { signal });
+      const ctx: HookContext = {
+        ...scoped.context,
+        origin,
+        hook: { id: hook.id, name: hook.name, deliveryId },
+      };
+      try {
+        const response = await untilAborted(Promise.resolve(hook.handle(request, ctx)), signal);
+        return response ?? new Response(null, { status: 204 });
+      } finally {
+        await scoped.dispose();
+      }
+    },
+  );
 }

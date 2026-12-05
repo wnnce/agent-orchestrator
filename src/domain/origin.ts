@@ -41,7 +41,9 @@ export interface PipelineCleanupOrigin {
   readonly kind: "pipeline_cleanup";
   readonly pipelineId: string;
   readonly runId: string;
-  /** The key the cleanup was registered under. */
+  /** The cleanup's name in the pipeline definition. */
+  readonly cleanup: string;
+  /** The key the cleanup was registered under, e.g. `preview:<envId>`. */
   readonly key: string;
 }
 
@@ -164,6 +166,29 @@ export function originLogFields(origin: Origin): Record<string, string> {
   }
 }
 
+/**
+ * The span name of work done for an origin. Names stay few: they use definition IDs, never the
+ * IDs of executions, runs or sessions, which go into the attributes.
+ */
+export function originSpanName(origin: Origin): string {
+  switch (origin.kind) {
+    case "session":
+      return "session";
+    case "task":
+      return `task ${origin.taskId}`;
+    case "pipeline":
+      return `pipeline.node ${origin.nodeId}`;
+    case "pipeline_cleanup":
+      return `pipeline.cleanup ${origin.cleanup}`;
+    case "hook":
+      return `hook ${origin.hookId}`;
+    case "listener":
+      return `listener ${origin.listenerId}`;
+    case "extension":
+      return `extension ${origin.extensionId} ${origin.stage}`;
+  }
+}
+
 /** Span attributes describing an origin. */
 export function originSpanAttributes(origin: Origin): Record<string, string> {
   switch (origin.kind) {
@@ -185,6 +210,7 @@ export function originSpanAttributes(origin: Origin): Record<string, string> {
       return {
         "pipeline.id": origin.pipelineId,
         "pipeline.run_id": origin.runId,
+        "pipeline.cleanup": origin.cleanup,
         "pipeline.cleanup_key": origin.key,
       };
     case "hook":

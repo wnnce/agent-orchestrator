@@ -1,5 +1,6 @@
 import type { OriginRef } from "../../../domain/origin.ts";
 import { Pool } from "pg";
+import { TracedPool } from "./traced-pool.ts";
 import type {
   ToolExecutionFilter,
   ToolExecutionRecord,
@@ -71,7 +72,7 @@ export class PostgresStore implements Store {
   }
 
   static fromUrl(databaseUrl: string): PostgresStore {
-    return new PostgresStore(new Pool({ connectionString: databaseUrl, max: 10 }));
+    return new PostgresStore(new TracedPool({ connectionString: databaseUrl, max: 10 }));
   }
 
   static fromDrizzle(db: DrizzleDatabase, onClose?: () => Promise<void>): PostgresStore {

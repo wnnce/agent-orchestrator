@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { HttpClient } from "../src/platform/http/client.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { testConfig } from "./helpers/config.ts";
@@ -102,7 +103,7 @@ describe("FeishuClient", () => {
     const client = new FeishuClient({
       appId: "cli_mock_app",
       appSecret: "sec_mock_secret",
-      fetchFn: mockFetch as any,
+      http: new HttpClient({ transport: mockFetch as any }),
     });
 
     const token1 = await client.getTenantAccessToken();
@@ -155,7 +156,7 @@ describe("FeishuClient", () => {
     const client = new FeishuClient({
       appId: "cli_app",
       appSecret: "sec_secret",
-      fetchFn: mockFetch as any,
+      http: new HttpClient({ transport: mockFetch as any }),
     });
 
     const messageId = await client.sendCard({
@@ -192,21 +193,23 @@ describe("FeishuSessionStreamer", () => {
     const client = new FeishuClient({
       appId: "cli_session",
       appSecret: "sec_session",
-      fetchFn: (async (url, init) => {
-        const target = String(url);
-        const body = JSON.parse(String(init?.body ?? "{}"));
-        if (target.includes("tenant_access_token"))
-          return Response.json({ code: 0, tenant_access_token: "token", expire: 7200 });
-        if (init?.method === "PATCH") {
-          updatedCards.push(JSON.parse(body.content));
-          return Response.json({ code: 0 });
-        }
-        sentCards.push(JSON.parse(body.content));
-        return Response.json({
-          code: 0,
-          data: { message_id: `card-${sentCards.length}` },
-        });
-      }) as typeof fetch,
+      http: new HttpClient({
+        transport: async (url, init) => {
+          const target = String(url);
+          const body = JSON.parse(String(init?.body ?? "{}"));
+          if (target.includes("tenant_access_token"))
+            return Response.json({ code: 0, tenant_access_token: "token", expire: 7200 });
+          if (init?.method === "PATCH") {
+            updatedCards.push(JSON.parse(body.content));
+            return Response.json({ code: 0 });
+          }
+          sentCards.push(JSON.parse(body.content));
+          return Response.json({
+            code: 0,
+            data: { message_id: `card-${sentCards.length}` },
+          });
+        },
+      }),
     });
     const streamer = new FeishuSessionStreamer(hub, client, undefined, { throttleMs: 0 });
     const sessionId = "ses_one_subscription";
@@ -260,21 +263,23 @@ describe("FeishuSessionStreamer", () => {
     const client = new FeishuClient({
       appId: "cli_restart",
       appSecret: "sec_restart",
-      fetchFn: (async (url, init) => {
-        const target = String(url);
-        const body = JSON.parse(String(init?.body ?? "{}"));
-        if (target.includes("tenant_access_token"))
-          return Response.json({ code: 0, tenant_access_token: "token", expire: 7200 });
-        if (init?.method === "PATCH") {
-          updates.push({
-            messageId: decodeURIComponent(target.split("/").at(-1)!),
-            card: JSON.parse(body.content),
-          });
-          return Response.json({ code: 0 });
-        }
-        sentCards.push(JSON.parse(body.content));
-        return Response.json({ code: 0, data: { message_id: `card-${sentCards.length}` } });
-      }) as typeof fetch,
+      http: new HttpClient({
+        transport: async (url, init) => {
+          const target = String(url);
+          const body = JSON.parse(String(init?.body ?? "{}"));
+          if (target.includes("tenant_access_token"))
+            return Response.json({ code: 0, tenant_access_token: "token", expire: 7200 });
+          if (init?.method === "PATCH") {
+            updates.push({
+              messageId: decodeURIComponent(target.split("/").at(-1)!),
+              card: JSON.parse(body.content),
+            });
+            return Response.json({ code: 0 });
+          }
+          sentCards.push(JSON.parse(body.content));
+          return Response.json({ code: 0, data: { message_id: `card-${sentCards.length}` } });
+        },
+      }),
     });
     const sessionId = "ses_after_restart";
     const event = (sequence: number, turnId: string, type: EventRecord["type"], payload = {}) => ({
@@ -353,7 +358,7 @@ describe("FeishuSessionStreamer", () => {
     const client = new FeishuClient({
       appId: "cli_test",
       appSecret: "sec_test",
-      fetchFn: mockFetch as any,
+      http: new HttpClient({ transport: mockFetch as any }),
     });
 
     const streamer = new FeishuSessionStreamer(hub, client, undefined, { throttleMs: 50 });
@@ -479,7 +484,7 @@ describe("FeishuSessionStreamer", () => {
     const client = new FeishuClient({
       appId: "cli_test",
       appSecret: "sec_test",
-      fetchFn: mockFetch as any,
+      http: new HttpClient({ transport: mockFetch as any }),
     });
 
     const streamer = new FeishuSessionStreamer(hub, client, undefined, { throttleMs: 10 });
@@ -654,7 +659,7 @@ describe("FeishuSessionStreamer", () => {
     const client = new FeishuClient({
       appId: "cli_test",
       appSecret: "sec_test",
-      fetchFn: mockFetch as any,
+      http: new HttpClient({ transport: mockFetch as any }),
     });
 
     const streamer = new FeishuSessionStreamer(hub, client, undefined, { throttleMs: 20 });
@@ -740,7 +745,7 @@ describe("Feishu /close Command", () => {
     const client = new FeishuClient({
       appId: "cli_app",
       appSecret: "sec_secret",
-      fetchFn: mockFetch as any,
+      http: new HttpClient({ transport: mockFetch as any }),
     });
 
     const project: ProjectConfig = {

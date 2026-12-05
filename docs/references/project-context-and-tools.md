@@ -35,6 +35,9 @@
 | `logger` | 已绑定 `projectId` 与 `origin` 字段的结构化 `Logger` |
 | `signal` | 取消 / 超时 `AbortSignal` |
 | `notify(message, options?)` | 写入项目 `NotificationOutbox`；`message: { title, text, markdown?, level?, metadata? }`，`options: { target?: "all" \| string \| string[] }` |
+| `http.request(url, init?)` | 出站 HTTP，返回 `Response`。`init` 在 `RequestInit` 之外接受 `operation`（span 名，如 `"github.list_issues"`）和 `timeoutMs`（默认 30 秒，`0` 为不限）；请求随 `signal` 中止，并作为本次执行 trace 的一部分 |
+| `http.json<T>(url, init?)` | 同上，解析 JSON；状态码不在 2xx 时抛 `HttpError`（`status`、`operation`、截断的响应体） |
+| `http.fetch` | 与 `fetch` 签名相同的版本，交给接受自定义 fetch 的 SDK；不加默认超时。直接用全局 `fetch` 也能运行，但不被追踪 |
 | `artifacts.create(params)` | 持久化产物文件：`{ kind, content: string \| Uint8Array, contentType? }`（默认 `"text/plain"`） |
 | `mcp.call(server, tool, args?, options?)` | 调用项目 `runtime.mcpServers` 中的 MCP 工具，返回 `{ data, text, content, structuredContent? }`（首次调用时懒连接，作用域结束自动关闭） |
 | `mcp.list(server, options?)` | 列出指定 MCP 服务允许调用的工具清单 |

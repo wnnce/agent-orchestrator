@@ -3,19 +3,19 @@ import type { z } from "zod";
 import { pipelineNextInput } from "./next-input.ts";
 import type { PipelineCleanupOrigin, PipelineOrigin } from "../../domain/origin.ts";
 import type { ProjectConfig, SessionRoute } from "../../domain/types.ts";
-import type { ContextOptions, ScopedContext } from "../../core/context/index.ts";
+import {
+  background,
+  currentTrace,
+  execute,
+  type ContextOptions,
+  type ScopedContext,
+} from "../../core/context/index.ts";
 import {
   readEventCause,
   type EventPublisher,
   type PipelineRunView,
 } from "../../core/events/index.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
-import {
-  activeTraceparent,
-  detached,
-  linksTo,
-  withSpan,
-} from "../../platform/observability/tracing.ts";
 import type { PipelineStore } from "../../platform/persistence/types.ts";
 import type { WorkspaceManager } from "../../platform/workspace/workspace.ts";
 import {
@@ -830,7 +830,7 @@ export class PipelineEngine {
         switch (effect.kind) {
           case "launch_node":
             // The launch runs in the background, outside the trace of this transition.
-            this.track(detached(() => this.launchNode(run.runId, state.nodeRun.nodeRunId)));
+            this.track(background(() => this.launchNode(run.runId, state.nodeRun.nodeRunId)));
             break;
           case "send_reminder":
             await this.sendReminder(state, effect.sessionId);
@@ -872,18 +872,20 @@ export class PipelineEngine {
 
       // A run can last days and wait on people, so each launch is a trace of its own, linked to
       // the operation that created the node run; `pipeline.run_id` gathers a run's traces.
-      await withSpan(
-        `pipeline.node ${node.id}`,
+      await execute(
         {
-          root: true,
-          links: linksTo(state.nodeRun.traceparent),
+          kind: "pipeline",
+          pipelineId: state.run.pipelineId,
+          runId,
+          nodeId: node.id,
+          nodeRunId,
+        },
+        {
+          projectId: state.run.projectId,
+          parent: null,
+          links: [state.nodeRun.traceparent],
           attributes: {
-            "project.id": state.run.projectId,
-            "pipeline.id": state.run.pipelineId,
             "pipeline.version": state.run.pipelineVersion,
-            "pipeline.run_id": runId,
-            "pipeline.node_id": node.id,
-            "pipeline.node_run_id": nodeRunId,
             "pipeline.node.executor": node.executor,
             "pipeline.node.attempt": state.nodeRun.attempt,
           },
@@ -899,7 +901,7 @@ export class PipelineEngine {
   }
 
   private async startNode(state: PipelineMachineState, node: PipelineNodeConfig): Promise<void> {
-    const run = await withSpan("workspace.prepare", {}, () => this.ensureWorkspace(state.run));
+    const run = await this.ensureWorkspace(state.run);
     if (!(await this.isRunning(state.nodeRun))) {
       // The run ended while its workspace was being prepared. A settling run removes the
       // workspace itself once its cleanups have run; one already settled does not come back.
@@ -1273,6 +1275,6 @@ function changesSchedule(transition: PipelineTransition): boolean {
 
 /** Stamps a new node run with the active trace, so launching it can link back to its cause. */
 function withTraceparent(nodeRun: NewPipelineNodeRun): NewPipelineNodeRun {
-  const traceparent = activeTraceparent();
+  const traceparent = currentTrace();
   return traceparent ? { ...nodeRun, traceparent } : nodeRun;
 }

@@ -186,6 +186,7 @@ export function toScheduledJobRecord(row: ScheduledJobRow): ScheduledJobRecord {
     metadata: row.metadata ?? {},
     ...(row.resultSummary !== null ? { resultSummary: row.resultSummary } : {}),
     ...(row.finishedAt !== null ? { finishedAt: row.finishedAt.toISOString() } : {}),
+    ...(row.traceparent !== null ? { traceparent: row.traceparent } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt,

@@ -6,6 +6,7 @@ import {
   describeViolations,
   projectViolations,
   sourceViolations,
+  telemetryViolations,
   type Violation,
 } from "./helpers/architecture.ts";
 
@@ -38,6 +39,11 @@ const rules = (violations: readonly Violation[]) => violations.map((v) => v.rule
 describe("source layers", () => {
   test("src/ keeps its layers", async () => {
     const violations = await sourceViolations(ROOT);
+    expect(violations, describeViolations(violations)).toEqual([]);
+  });
+
+  test("src/ measures work and sends requests only through its telemetry and http modules", async () => {
+    const violations = await telemetryViolations(ROOT);
     expect(violations, describeViolations(violations)).toEqual([]);
   });
 
@@ -129,6 +135,37 @@ describe("layer checks", () => {
       "repo/projects/demo/tasks/deep.ts",
       "repo/projects/demo/tasks/escape.ts",
       "repo/projects/demo/tasks/root.ts",
+    ]);
+  });
+});
+
+describe("telemetry checks", () => {
+  async function files(contents: Record<string, string>): Promise<string> {
+    const root = await mkdtemp(path.join(os.tmpdir(), "architecture-telemetry-"));
+    cleanups.push(() => rm(root, { recursive: true, force: true }));
+    for (const [file, text] of Object.entries(contents)) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), text);
+    }
+    return root;
+  }
+
+  test("reports OpenTelemetry, telemetry and fetch used outside their modules", async () => {
+    const root = await files({
+      "src/platform/observability/telemetry.ts": 'import { trace } from "@opentelemetry/api";\n',
+      "src/platform/http/client.ts": 'export const send = () => fetch("https://x");\n',
+      "src/core/context/execution.ts":
+        'import { measure } from "../../platform/observability/telemetry.ts";\n',
+      "src/features/tasks/engine.ts":
+        'import { measure } from "../../platform/observability/telemetry.ts";\n',
+      "src/application/router/chain.ts": 'import { trace } from "@opentelemetry/api";\n',
+      "src/interfaces/channels/feishu/client.ts":
+        "await fetch(url);\nawait this.http.fetch(url);\n",
+    });
+    expect(rules(await telemetryViolations(root))).toEqual([
+      "only platform/observability uses OpenTelemetry",
+      "feature and application code measures work through core/context",
+      "outbound HTTP goes through platform/http",
     ]);
   });
 });

@@ -1,5 +1,6 @@
 import type { NotificationConfig } from "../../../domain/types.ts";
 import { escapeHtml, markdownToTelegramHtml } from "../../format/telegram.ts";
+import { httpClient } from "../../http/client.ts";
 import type { NotificationMessage, NotificationProvider } from "../types.ts";
 
 export class TelegramNotificationProvider implements NotificationProvider {
@@ -46,7 +47,8 @@ export class TelegramNotificationProvider implements NotificationProvider {
     const formattedHtml = this.formatHtml(message);
 
     // 1. Send via HTML parse_mode
-    let response = await fetch(endpoint, {
+    let response = await httpClient.request(endpoint, {
+      operation: "notify.telegram",
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -65,7 +67,8 @@ export class TelegramNotificationProvider implements NotificationProvider {
         (errText.toLowerCase().includes("parse") || errText.toLowerCase().includes("entities"))
       ) {
         const plainText = this.formatPlainText(message);
-        response = await fetch(endpoint, {
+        response = await httpClient.request(endpoint, {
+          operation: "notify.telegram",
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({

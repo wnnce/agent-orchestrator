@@ -1,3 +1,4 @@
+import { httpClient, type HttpClient } from "../../../platform/http/client.ts";
 import type { Logger } from "../../../platform/observability/logger.ts";
 
 export interface FeishuClientConfig {
@@ -5,7 +6,7 @@ export interface FeishuClientConfig {
   appSecret: string;
   apiBaseUrl?: string;
   tokenRefreshBeforeMs?: number;
-  fetchFn?: typeof fetch;
+  http?: HttpClient;
 }
 
 export class FeishuClient {
@@ -13,7 +14,7 @@ export class FeishuClient {
   private readonly appSecret: string;
   private readonly apiBaseUrl: string;
   private readonly refreshBeforeMs: number;
-  private readonly fetch: typeof fetch;
+  private readonly http: HttpClient;
 
   private cachedToken: string | null = null;
   private tokenExpiresAt = 0;
@@ -27,7 +28,7 @@ export class FeishuClient {
     this.appSecret = config.appSecret.trim();
     this.apiBaseUrl = (config.apiBaseUrl ?? "https://open.feishu.cn").replace(/\/+$/, "");
     this.refreshBeforeMs = config.tokenRefreshBeforeMs ?? 60_000;
-    this.fetch = config.fetchFn ?? fetch;
+    this.http = config.http ?? httpClient;
   }
 
   isConfigured(): boolean {
@@ -51,7 +52,8 @@ export class FeishuClient {
     this.pendingTokenRequest = (async () => {
       try {
         const url = `${this.apiBaseUrl}/open-apis/auth/v3/tenant_access_token/internal`;
-        const res = await this.fetch(url, {
+        const res = await this.http.request(url, {
+          operation: "feishu.token",
           method: "POST",
           headers: { "content-type": "application/json; charset=utf-8" },
           body: JSON.stringify({
@@ -108,7 +110,8 @@ export class FeishuClient {
       payload.root_id = params.rootId;
     }
 
-    const res = await this.fetch(url, {
+    const res = await this.http.request(url, {
+      operation: "feishu.send_card",
       method: "POST",
       headers: {
         authorization: `Bearer ${token}`,
@@ -144,7 +147,8 @@ export class FeishuClient {
 
     const cardContent = typeof params.card === "string" ? params.card : JSON.stringify(params.card);
 
-    const res = await this.fetch(url, {
+    const res = await this.http.request(url, {
+      operation: "feishu.update_card",
       method: "PATCH",
       headers: {
         authorization: `Bearer ${token}`,

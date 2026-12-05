@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { TelegramFetch } from "../../src/interfaces/channels/telegram/client.ts";
+import { HttpClient, type HttpTransport } from "../../src/platform/http/client.ts";
 
 export const telegramConfig = {
   enabled: true,
@@ -41,7 +41,7 @@ export class FakeTelegram {
   }> = [];
   respond: (request: TelegramRequest) => Response | Promise<Response> = () => ok();
 
-  readonly fetch: TelegramFetch = async (url, init) => {
+  readonly fetch: HttpTransport = async (url, init) => {
     const method = new URL(url).pathname.split("/").at(-1)!;
     const signal = init.signal!;
     const body = JSON.parse(String(init.body));
@@ -66,6 +66,9 @@ export class FakeTelegram {
     }
     return this.respond(request);
   };
+
+  /** The fake as the client the channel sends its requests through. */
+  readonly http = new HttpClient({ transport: this.fetch });
 
   async batch(pollIndex: number, ...updates: object[]): Promise<void> {
     await until(() => this.polls.length > pollIndex);

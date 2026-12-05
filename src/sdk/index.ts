@@ -41,6 +41,7 @@ export type {
   TaskState,
 } from "../core/context/types.ts";
 export type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../platform/mcp/index.ts";
+export { HttpError, type HttpClient, type HttpRequestInit } from "../platform/http/client.ts";
 export type {
   MemoryBrowseResult,
   MemoryCategoryEntry,
