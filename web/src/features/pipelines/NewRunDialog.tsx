@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { PipelineSummary } from "@/api/types";
 import { paths } from "@/app/paths";
+import { t, useI18n } from "@/lib/i18n";
 import { useStartRun } from "@/queries/pipelines";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -13,10 +14,10 @@ function parseObject(raw: string): { value?: Record<string, unknown>; error?: st
   try {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-      return { error: "Must be a JSON object" };
+      return { error: t("pipelines.mustBeJsonObject") };
     return { value: parsed as Record<string, unknown> };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Invalid JSON" };
+    return { error: error instanceof Error ? error.message : t("pipelines.invalidJson") };
   }
 }
 
@@ -40,6 +41,7 @@ export function NewRunDialog({
   pipeline: PipelineSummary;
   onClose: () => void;
 }) {
+  const { t: tr } = useI18n();
   const navigate = useNavigate();
   const start = useStartRun(projectId, pipeline.id);
   const [form, setForm] = useState({
@@ -87,18 +89,18 @@ export function NewRunDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={`Start ${pipeline.name}`}
+      title={tr("pipelines.startRunTitle", { name: pipeline.name })}
       description={pipeline.description}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{tr("common.cancel")}</Button>
           <Button
             variant="primary"
             loading={start.isPending}
             disabled={!form.title.trim()}
             onClick={submit}
           >
-            Start run
+            {tr("pipelines.startRun")}
           </Button>
         </>
       }
@@ -110,26 +112,26 @@ export function NewRunDialog({
           submit();
         }}
       >
-        <Field label="Title" required htmlFor="run-title">
+        <Field label={tr("memory.titleLabel")} required htmlFor="run-title">
           <Input id="run-title" autoFocus value={form.title} onChange={set("title")} />
         </Field>
-        <Field label="Description" htmlFor="run-description">
+        <Field label={tr("memory.descriptionLabel")} htmlFor="run-description">
           <Textarea id="run-description" value={form.description} onChange={set("description")} />
         </Field>
         <div className="grid gap-4 md:grid-cols-2">
           <Field
-            label="External key"
-            hint="Starting twice with one key reuses the run."
+            label={tr("pipelines.externalKey")}
+            hint={tr("pipelines.externalKeyHint")}
             htmlFor="run-key"
           >
             <Input
               id="run-key"
               value={form.externalKey}
               onChange={set("externalKey")}
-              placeholder="e.g. PROJ-123"
+              placeholder={tr("pipelines.externalKeyPlaceholder")}
             />
           </Field>
-          <Field label="External URL" htmlFor="run-url">
+          <Field label={tr("pipelines.externalUrl")} htmlFor="run-url">
             <Input
               id="run-url"
               type="url"
@@ -140,9 +142,11 @@ export function NewRunDialog({
           </Field>
         </div>
         <Field
-          label="Entry data (JSON)"
+          label={tr("pipelines.entryDataJson")}
           hint={
-            required.length > 0 ? `Required: ${required.join(", ")}` : "Passed to the first node."
+            required.length > 0
+              ? tr("pipelines.requiredFieldsHint", { fields: required.join(", ") })
+              : tr("pipelines.entryDataHint")
           }
           error={errors.data}
           htmlFor="run-data"
@@ -155,7 +159,7 @@ export function NewRunDialog({
             spellCheck={false}
           />
         </Field>
-        <Field label="Metadata (JSON)" error={errors.metadata} htmlFor="run-metadata">
+        <Field label={tr("pipelines.metadataJson")} error={errors.metadata} htmlFor="run-metadata">
           <Textarea
             id="run-metadata"
             value={form.metadata}

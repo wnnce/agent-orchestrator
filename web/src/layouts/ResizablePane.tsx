@@ -1,6 +1,7 @@
 import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { transition } from "@/lib/motion";
 import { readStored, writeStored } from "@/lib/storage";
 
@@ -35,6 +36,7 @@ export function ResizablePane({
   className,
   children,
 }: ResizablePaneProps) {
+  const { t } = useI18n();
   const [width, setWidth] = useState(() =>
     clamp(readStored(storageKey, defaultWidth), minWidth, maxWidth),
   );
@@ -110,7 +112,7 @@ export function ResizablePane({
           <hr
             tabIndex={0}
             aria-orientation="vertical"
-            aria-label={`Resize ${label ?? "panel"}`}
+            aria-label={t("ui.resizePane", { label: label ?? t("ui.panel") })}
             aria-valuemin={minWidth}
             aria-valuemax={maxWidth}
             aria-valuenow={width}

@@ -1,5 +1,6 @@
 import { Compass } from "lucide-react";
 import { Link, Navigate } from "react-router";
+import { useI18n } from "@/lib/i18n";
 import { readStored } from "@/lib/storage";
 import { useProjects } from "@/queries/projects";
 import { buttonVariants } from "@/ui/Button";
@@ -10,6 +11,7 @@ export const LAST_PROJECT_KEY = "lastProject";
 
 /** `/` opens the project used last, or the first one. */
 export function RootRedirect() {
+  const { t } = useI18n();
   const { data: projects, isPending } = useProjects();
   if (isPending) return <Loading className="h-dvh" />;
   const last = readStored<string | null>(LAST_PROJECT_KEY, null);
@@ -18,8 +20,8 @@ export function RootRedirect() {
     return (
       <EmptyState
         className="h-dvh"
-        title="No projects configured"
-        description="Add a project under projects/ and reload the service."
+        title={t("nav.noProjectsTitle")}
+        description={t("nav.noProjectsDescription")}
       />
     );
   }
@@ -27,15 +29,16 @@ export function RootRedirect() {
 }
 
 export function NotFoundPage() {
+  const { t } = useI18n();
   return (
     <EmptyState
       className="min-h-dvh flex-1"
       icon={<Compass />}
-      title="Page not found"
-      description="The link is wrong or what it pointed to is gone."
+      title={t("nav.notFoundTitle")}
+      description={t("nav.notFoundDescription")}
       action={
         <Link to="/" className={buttonVariants({ variant: "secondary" })}>
-          Go home
+          {t("common.goHome")}
         </Link>
       }
     />

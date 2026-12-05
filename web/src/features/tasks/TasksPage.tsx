@@ -7,6 +7,7 @@ import { ProjectLead } from "@/app/ProjectSwitcher";
 import { Page, PageHeader } from "@/layouts/Page";
 import { ResizablePane } from "@/layouts/ResizablePane";
 import { ResponsivePanel, usePanel } from "@/layouts/ResponsivePanel";
+import { useI18n } from "@/lib/i18n";
 import { readStored, writeStored } from "@/lib/storage";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useCurrentProject } from "@/queries/projects";
@@ -56,8 +57,8 @@ function TaskPicker({
           <StatusDot
             look={
               t.enabled
-                ? { label: "Enabled", tone: "success" }
-                : { label: "Disabled", tone: "neutral" }
+                ? { labelKey: "tasks.enabled", tone: "success" }
+                : { labelKey: "tasks.disabled", tone: "neutral" }
             }
           />
         ),
@@ -78,6 +79,7 @@ function TaskWorkspace({
   task: TaskDefinition;
   executionId?: string | undefined;
 }) {
+  const { t } = useI18n();
   const isDesktop = useIsDesktop();
   const runTask = useRunTask(project.projectId);
   const [sidebarOpen, setSidebarOpen] = useState(() => readStored(SIDEBAR_KEY, true));
@@ -109,7 +111,7 @@ function TaskWorkspace({
         meta={
           isDesktop ? (
             <span className="truncate font-mono text-micro text-fg-muted">
-              {taskType(task)} · {task.isScheduled ? task.cron : "manual"}
+              {taskType(task)} · {task.isScheduled ? task.cron : t("tasks.manualShort")}
             </span>
           ) : undefined
         }
@@ -119,7 +121,7 @@ function TaskWorkspace({
               <>
                 <IconButton
                   size="sm"
-                  label={sidebarOpen ? "Hide executions" : "Show executions"}
+                  label={sidebarOpen ? t("tasks.hideExecutions") : t("tasks.showExecutions")}
                   icon={<PanelLeft />}
                   onClick={() => {
                     writeStored(SIDEBAR_KEY, !sidebarOpen);
@@ -129,7 +131,7 @@ function TaskWorkspace({
                 {execution && (
                   <IconButton
                     size="sm"
-                    label={inspectorOpen ? "Hide details" : "Show details"}
+                    label={inspectorOpen ? t("sessions.hideDetails") : t("sessions.showDetails")}
                     icon={<PanelRight />}
                     onClick={() => {
                       writeStored(INSPECTOR_KEY, !inspectorOpen);
@@ -142,7 +144,7 @@ function TaskWorkspace({
             {!isDesktop && execution && (
               <IconButton
                 size="sm"
-                label="Execution details"
+                label={t("tasks.executionDetails")}
                 icon={<Info />}
                 onClick={() => openMobileInspector(true)}
               />
@@ -154,7 +156,7 @@ function TaskWorkspace({
               loading={runTask.isPending}
               onClick={() => runTask.mutate(task.taskId)}
             >
-              Run now
+              {t("tasks.runNow")}
             </Button>
           </>
         }
@@ -169,7 +171,7 @@ function TaskWorkspace({
             minWidth={210}
             maxWidth={400}
             open={sidebarOpen}
-            label="Executions"
+            label={t("tasks.executions")}
           >
             <div className="min-h-0 flex-1 overflow-y-auto">
               <TaskNav
@@ -191,8 +193,8 @@ function TaskWorkspace({
             ) : (
               <EmptyState
                 className="flex-1"
-                title="Execution not found"
-                description="It is not among this task's recent executions."
+                title={t("tasks.executionNotFoundTitle")}
+                description={t("tasks.executionNotFoundDescription")}
               />
             )
           ) : isDesktop ? (
@@ -214,7 +216,11 @@ function TaskWorkspace({
         </div>
 
         {execution && (
-          <ResponsivePanel name="taskExec" title="Execution details" desktopOpen={inspectorOpen}>
+          <ResponsivePanel
+            name="taskExec"
+            title={t("tasks.executionDetails")}
+            desktopOpen={inspectorOpen}
+          >
             <ExecutionInfo key={execution.executionId} execution={execution} />
           </ResponsivePanel>
         )}
@@ -224,6 +230,7 @@ function TaskWorkspace({
 }
 
 export function TasksPage() {
+  const { t } = useI18n();
   const project = useCurrentProject();
   const { taskId, executionId } = useParams<{ taskId?: string; executionId?: string }>();
   const { data: tasks, isPending } = useTasks(project.projectId);
@@ -231,7 +238,7 @@ export function TasksPage() {
   if (isPending || !tasks) {
     return (
       <Page>
-        <PageHeader leading={<ProjectLead />} title="Tasks" />
+        <PageHeader leading={<ProjectLead />} title={t("nav.tasks")} />
         <Loading className="flex-1" />
       </Page>
     );
@@ -240,12 +247,12 @@ export function TasksPage() {
   if (tasks.length === 0) {
     return (
       <Page>
-        <PageHeader leading={<ProjectLead />} title="Tasks" />
+        <PageHeader leading={<ProjectLead />} title={t("nav.tasks")} />
         <EmptyState
           className="flex-1"
           icon={<ListTodo />}
-          title="No tasks"
-          description="Define one under the project's tasks/ directory."
+          title={t("tasks.emptyTitle")}
+          description={t("tasks.emptyDescription")}
         />
       </Page>
     );

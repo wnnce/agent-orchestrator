@@ -22,6 +22,7 @@ import { Page, PageHeader, PageSubbar } from "@/layouts/Page";
 import { ResizablePane } from "@/layouts/ResizablePane";
 import { usePanel } from "@/layouts/ResponsivePanel";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useDeleteMemoryNode, useMemories, useMemoryTree, useReloadMemory } from "@/queries/memory";
 import { useCurrentProject } from "@/queries/projects";
@@ -117,6 +118,7 @@ function MemoryListItem({
  * - Right: full Markdown reader, editor, related memories, and revision history.
  */
 export function MemoryPage() {
+  const { t } = useI18n();
   const project = useCurrentProject();
   const { hash } = useParams<{ hash?: string }>();
   const navigate = useNavigate();
@@ -150,12 +152,12 @@ export function MemoryPage() {
   if (isGlobal) {
     return (
       <Page>
-        <PageHeader leading={<ProjectLead />} title="Memory" />
+        <PageHeader leading={<ProjectLead />} title={t("nav.memory")} />
         <EmptyState
           className="flex-1"
           icon={<Brain />}
-          title="Not available in the global workspace"
-          description="Project memory is isolated per managed project. Switch to a project to browse its memories."
+          title={t("memory.globalUnavailableTitle")}
+          description={t("memory.globalUnavailableDescription")}
         />
       </Page>
     );
@@ -180,9 +182,12 @@ export function MemoryPage() {
 
   const handleDeleteNode = async (node: SelectedNodeInfo) => {
     const ok = await confirm({
-      title: `Delete ${node.kind} “${node.name}”?`,
-      description: "Only empty categories and keywords can be deleted.",
-      confirmLabel: "Delete",
+      title:
+        node.kind === "category"
+          ? t("memory.deleteCategoryConfirmTitle", { name: node.name })
+          : t("memory.deleteKeywordConfirmTitle", { name: node.name }),
+      description: t("memory.deleteNodeConfirmDescription"),
+      confirmLabel: t("common.delete"),
       danger: true,
     });
     if (!ok) return;
@@ -205,9 +210,9 @@ export function MemoryPage() {
 
   const selectionLabel =
     selection.kind === "all"
-      ? "All active"
+      ? t("memory.allActive")
       : selection.kind === "archived"
-        ? "Archived"
+        ? t("common.archived")
         : selection.kind === "category"
           ? selection.name
           : `${selection.category} / ${selection.name}`;
@@ -220,21 +225,21 @@ export function MemoryPage() {
         setLimit(PAGE_STEP);
         if (mode !== "browse") setMode("browse");
       }}
-      placeholder="Search memories…"
-      aria-label="Search memories"
+      placeholder={t("memory.searchPlaceholder")}
+      aria-label={t("memory.searchAria")}
       className={className}
     />
   );
 
   const modeSwitch = (
     <SegmentedControl
-      label="Memory view"
+      label={t("memory.viewSwitchAria")}
       value={mode}
       onValueChange={setMode}
       className="lg:w-auto"
       items={[
-        { value: "browse", label: "Browse" },
-        { value: "insights", label: "Insights" },
+        { value: "browse", label: t("memory.browse") },
+        { value: "insights", label: t("memory.insights") },
       ]}
     />
   );
@@ -243,7 +248,10 @@ export function MemoryPage() {
   if (!isDesktop && hash) {
     return (
       <Page>
-        <PageHeader back={paths.memory(project.projectId)} title={`Memory ${hash}`} />
+        <PageHeader
+          back={paths.memory(project.projectId)}
+          title={t("memory.detailTitle", { hash })}
+        />
         {tree ? (
           <MemoryDetailPane
             key={hash}
@@ -275,7 +283,9 @@ export function MemoryPage() {
             <Tag className="size-3.5 shrink-0 text-fg-faint" />
           )}
           <span className="truncate text-small font-semibold text-fg">
-            {searching ? `Search: “${deferredQuery.trim()}”` : selectionLabel}
+            {searching
+              ? t("memory.searchHeading", { query: deferredQuery.trim() })
+              : selectionLabel}
           </span>
           <span className="rounded-full border border-border-subtle bg-surface px-1.5 py-0.5 font-mono text-micro text-fg-muted tabular-nums">
             {total}
@@ -286,13 +296,13 @@ export function MemoryPage() {
           <div className="flex shrink-0 items-center gap-0.5">
             <IconButton
               size="sm"
-              label={`Edit ${selectedNode.name}`}
+              label={t("memory.editNodeAria", { name: selectedNode.name })}
               icon={<Pencil />}
               onClick={() => setEditingNode(selectedNode)}
             />
             <IconButton
               size="sm"
-              label={`Merge ${selectedNode.name}`}
+              label={t("memory.mergeNodeAria", { name: selectedNode.name })}
               icon={<GitMerge />}
               disabled={selectedNode.kind === "category" && (tree?.categories.length ?? 0) < 2}
               onClick={() => setMergingNode(selectedNode)}
@@ -302,7 +312,7 @@ export function MemoryPage() {
               : selectedNode.memoryCount === 0) && (
               <IconButton
                 size="sm"
-                label={`Delete ${selectedNode.name}`}
+                label={t("memory.deleteNodeAria", { name: selectedNode.name })}
                 icon={<Trash2 />}
                 onClick={() => void handleDeleteNode(selectedNode)}
               />
@@ -316,7 +326,7 @@ export function MemoryPage() {
       )}
       {selectedNode && selectedNode.aliases.length > 0 && !searching && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="font-mono text-micro text-fg-faint">Aliases:</span>
+          <span className="font-mono text-micro text-fg-faint">{t("memory.aliasesLabel")}</span>
           {selectedNode.aliases.map((alias) => (
             <Badge key={alias} tone="neutral" className="font-mono">
               {alias}
@@ -325,7 +335,7 @@ export function MemoryPage() {
         </div>
       )}
       {searching && selection.kind === "archived" && (
-        <p className="text-micro text-fg-faint">Full-text search covers active memories only.</p>
+        <p className="text-micro text-fg-faint">{t("memory.searchActiveOnlyNote")}</p>
       )}
     </div>
   );
@@ -339,13 +349,13 @@ export function MemoryPage() {
         ) : memories.length === 0 ? (
           <EmptyState
             icon={<Brain />}
-            title={searching ? "No matching memories" : "No memories here"}
+            title={searching ? t("memory.noMatchingTitle") : t("memory.emptyFolderTitle")}
             description={
               searching
-                ? "Try different words or clear the active folder filter."
+                ? t("memory.noMatchingDescription")
                 : selection.kind === "all"
-                  ? "Agents save lessons as they work on this project."
-                  : "No memories match this folder yet."
+                  ? t("memory.emptyAllDescription")
+                  : t("memory.emptyFolderDescription")
             }
             action={
               searching || selection.kind !== "all" ? (
@@ -356,7 +366,7 @@ export function MemoryPage() {
                     setSelection({ kind: "all" });
                   }}
                 >
-                  Show all active
+                  {t("memory.showAllActive")}
                 </Button>
               ) : undefined
             }
@@ -379,7 +389,7 @@ export function MemoryPage() {
                   onClick={() => setLimit((prev) => prev + PAGE_STEP)}
                   loading={listQuery.isFetching}
                 >
-                  Load more ({memories.length}/{total})
+                  {t("memory.loadMore", { shown: memories.length, total })}
                 </Button>
               </div>
             )}
@@ -393,12 +403,14 @@ export function MemoryPage() {
     <Page>
       <PageHeader
         leading={<ProjectLead />}
-        title="Memory"
+        title={t("nav.memory")}
         meta={
           tree && (
             <span className="font-mono text-micro tabular-nums">
               {tree.memories.active}
-              {tree.memories.archived > 0 ? ` · ${tree.memories.archived} archived` : ""}
+              {tree.memories.archived > 0
+                ? t("memory.archivedCountPart", { count: tree.memories.archived })
+                : ""}
             </span>
           )
         }
@@ -412,18 +424,18 @@ export function MemoryPage() {
           <>
             <IconButton
               size="sm"
-              label="Reload snapshot from database"
+              label={t("memory.reloadSnapshot")}
               icon={<RefreshCw className={cn(reload.isPending && "animate-spin")} />}
               disabled={reload.isPending}
               onClick={() => reload.mutate()}
             />
             {isDesktop ? (
               <Button size="sm" icon={<Plus />} onClick={() => setCreatingCategory(true)}>
-                Category
+                {t("memory.category")}
               </Button>
             ) : (
               <IconButton
-                label="New category"
+                label={t("memory.newCategory")}
                 icon={<Plus />}
                 onClick={() => setCreatingCategory(true)}
               />
@@ -450,16 +462,16 @@ export function MemoryPage() {
       </PageSubbar>
 
       {treeQuery.isPending ? (
-        <Loading className="flex-1" label="Loading project memory" />
+        <Loading className="flex-1" label={t("memory.loading")} />
       ) : !tree ? (
         <EmptyState
           className="flex-1"
           icon={<Brain />}
-          title="Could not load project memory"
-          description="Check the service status and try reloading."
+          title={t("memory.loadErrorTitle")}
+          description={t("memory.loadErrorDescription")}
           action={
             <Button icon={<RefreshCw />} onClick={() => void treeQuery.refetch()}>
-              Retry
+              {t("common.retry")}
             </Button>
           }
         />
@@ -512,11 +524,15 @@ export function MemoryPage() {
               <EmptyState
                 className="flex-1"
                 icon={tree.memories.active === 0 ? <Brain /> : <BarChart3 />}
-                title={tree.memories.active === 0 ? "No project memories yet" : "Select a memory"}
+                title={
+                  tree.memories.active === 0
+                    ? t("memory.emptyProjectTitle")
+                    : t("memory.selectTitle")
+                }
                 description={
                   tree.memories.active === 0
-                    ? "Lessons saved by agents during sessions will appear here, organized by category and keyword."
-                    : "Choose a memory from the list to read its full notes, related entries, and revision history."
+                    ? t("memory.emptyProjectDescription")
+                    : t("memory.selectDescription")
                 }
               />
             )}
@@ -527,7 +543,11 @@ export function MemoryPage() {
       )}
 
       {!isDesktop && tree && (
-        <Drawer open={treeDrawerOpen} onOpenChange={setTreeDrawerOpen} title="Directory">
+        <Drawer
+          open={treeDrawerOpen}
+          onOpenChange={setTreeDrawerOpen}
+          title={t("memory.directory")}
+        >
           <MemoryTreeNav
             tree={tree}
             selection={selection}

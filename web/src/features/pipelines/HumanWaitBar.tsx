@@ -1,6 +1,7 @@
 import { AlertTriangle, CircleHelp, RotateCcw, ShieldCheck, XCircle, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { PipelineRunDetail } from "@/api/types";
+import { useI18n } from "@/lib/i18n";
 import { useSignalRun } from "@/queries/pipelines";
 import { Button } from "@/ui/Button";
 import type { RunActionKind } from "./RunActionDialog";
@@ -50,16 +51,17 @@ export function HumanWaitBar({
   detail: PipelineRunDetail;
   onAction: (kind: RunActionKind) => void;
 }) {
+  const { t } = useI18n();
   const can = runPermissions(detail);
   const wait = humanWaitOf(detail);
   const signal = useSignalRun(detail.run.runId);
 
   if (wait?.kind === "input") {
     return (
-      <Bar tone="warning" icon={<CircleHelp />} title="Needs input" text={wait.question}>
-        {can.reject && <Button onClick={() => onAction("reject")}>Reject</Button>}
+      <Bar tone="warning" icon={<CircleHelp />} title={t("status.needsInput")} text={wait.question}>
+        {can.reject && <Button onClick={() => onAction("reject")}>{t("pipelines.reject")}</Button>}
         <Button variant="primary" onClick={() => onAction("respond")}>
-          Answer
+          {t("pipelines.answer")}
         </Button>
       </Bar>
     );
@@ -74,13 +76,17 @@ export function HumanWaitBar({
       <Bar
         tone="warning"
         icon={back ? <AlertTriangle /> : <ShieldCheck />}
-        title={back ? `Loop limit reached: send back to ${target}?` : "Needs approval"}
+        title={
+          back
+            ? t("pipelines.loopLimitAskTitle", { target: target ?? "" })
+            : t("status.needsApproval")
+        }
         text={wait.summary || detail.run.statusSummary}
       >
-        {can.reject && <Button onClick={() => onAction("reject")}>Reject</Button>}
-        {can.revise && <Button onClick={() => onAction("revise")}>Revise</Button>}
+        {can.reject && <Button onClick={() => onAction("reject")}>{t("pipelines.reject")}</Button>}
+        {can.revise && <Button onClick={() => onAction("revise")}>{t("pipelines.revise")}</Button>}
         <Button variant="primary" onClick={() => onAction("approve")}>
-          {back ? "Allow" : "Approve"}
+          {back ? t("pipelines.allow") : t("sessions.approve")}
         </Button>
       </Bar>
     );
@@ -90,11 +96,11 @@ export function HumanWaitBar({
       <Bar
         tone="danger"
         icon={<XCircle />}
-        title="Failed"
+        title={t("status.failed")}
         text={activeNodeRun(detail)?.errorMessage ?? detail.run.statusSummary}
       >
         <Button variant="primary" icon={<RotateCcw />} onClick={() => onAction("retry")}>
-          Retry
+          {t("common.retry")}
         </Button>
       </Bar>
     );
@@ -104,11 +110,11 @@ export function HumanWaitBar({
       <Bar
         tone="accent"
         icon={<Zap />}
-        title="Waiting"
-        text={detail.run.statusSummary ?? "The node checks its condition again on its schedule."}
+        title={t("status.waiting")}
+        text={detail.run.statusSummary ?? t("pipelines.waitingHint")}
       >
         <Button loading={signal.isPending} onClick={() => signal.mutate()}>
-          Check now
+          {t("pipelines.checkNow")}
         </Button>
       </Bar>
     );

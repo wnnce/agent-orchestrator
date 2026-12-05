@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PipelineHumanWait } from "@/api/types";
+import { tFor } from "@/lib/i18n";
 import { actionStatus, executionStatus, jobStatus, runStatus, sessionStatus } from "./status";
 
 test("every status has a look", () => {
@@ -13,7 +14,7 @@ test("every status has a look", () => {
     "failed",
     "cancelled",
   ] as const) {
-    expect(runStatus(s).label).toBeTruthy();
+    expect(tFor("en", runStatus(s).labelKey)).toBeTruthy();
   }
   for (const s of [
     "active",
@@ -24,12 +25,12 @@ test("every status has a look", () => {
     "archived",
     "failed",
   ] as const) {
-    expect(sessionStatus(s).label).toBeTruthy();
+    expect(tFor("en", sessionStatus(s).labelKey)).toBeTruthy();
   }
   for (const s of ["success", "failed", "timeout", "skipped_overlapping"] as const) {
-    expect(executionStatus(s).label).toBeTruthy();
+    expect(tFor("en", executionStatus(s).labelKey)).toBeTruthy();
   }
-  for (const s of [0, 1, 2, 3, 4]) expect(jobStatus(s).label).not.toBe("Unknown");
+  for (const s of [0, 1, 2, 3, 4]) expect(jobStatus(s).labelKey).not.toBe("status.unknown");
   expect(actionStatus("system_loop_breaker").tone).toBe("warning");
 });
 
@@ -50,12 +51,15 @@ test("a human wait says what the person is asked for", () => {
       loop: { edge: "e", count: 3, max: 3 },
     },
   } as PipelineHumanWait;
-  expect(runStatus("waiting_human", input).label).toBe("Needs input");
-  expect(runStatus("waiting_human", approval).label).toBe("Needs approval");
-  expect(runStatus("waiting_human", loop).label).toBe("Loop limit");
+  expect(tFor("en", runStatus("waiting_human", input).labelKey)).toBe("Needs input");
+  expect(tFor("en", runStatus("waiting_human", approval).labelKey)).toBe("Needs approval");
+  expect(tFor("en", runStatus("waiting_human", loop).labelKey)).toBe("Loop limit");
   expect(runStatus("waiting_human").tone).toBe("warning");
 });
 
 test("a working session reads as live", () => {
-  expect(sessionStatus("active", true)).toMatchObject({ label: "Working", live: true });
+  expect(sessionStatus("active", true)).toMatchObject({
+    labelKey: "status.working",
+    live: true,
+  });
 });

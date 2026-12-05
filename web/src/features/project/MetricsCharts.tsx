@@ -1,5 +1,6 @@
 import { m } from "motion/react";
 import { formatTokenCount } from "@/lib/formatters";
+import { useI18n } from "@/lib/i18n";
 import { transition } from "@/lib/motion";
 import { Card, CardHeader } from "@/ui/Card";
 import { Chart, type ChartOption, scaleColor } from "@/ui/Chart";
@@ -72,11 +73,12 @@ const compact = (n: number) =>
   n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n);
 
 function ModelRanking({ items }: { items: readonly ModelRankItem[] }) {
+  const { t } = useI18n();
   if (items.length === 0) {
     return (
       <EmptyState
-        title="No model usage"
-        description="No tokens were recorded in this range."
+        title={t("overview.noModelUsage")}
+        description={t("overview.noModelUsageDescription")}
         className="py-10"
       />
     );
@@ -86,8 +88,15 @@ function ModelRanking({ items }: { items: readonly ModelRankItem[] }) {
     <div className="flex flex-col gap-3.5 px-4 pt-3 pb-4">
       {items.map((item) => {
         const cache =
-          item.cacheHitRate !== null ? ` · ${Math.round(item.cacheHitRate)}% cache` : "";
-        const tooltip = `In ${formatTokenCount(item.inputTokens)} · Cached ${formatTokenCount(item.cacheReadTokens)} · Out ${formatTokenCount(item.outputTokens)}${cache}`;
+          item.cacheHitRate !== null
+            ? t("overview.modelCachePart", { rate: Math.round(item.cacheHitRate) })
+            : "";
+        const tooltip = t("overview.modelTooltip", {
+          input: formatTokenCount(item.inputTokens),
+          cached: formatTokenCount(item.cacheReadTokens),
+          output: formatTokenCount(item.outputTokens),
+          cache,
+        });
         return (
           <div key={item.model} title={tooltip} className="flex flex-col gap-1.5">
             <div className="flex items-baseline justify-between gap-3">
@@ -96,7 +105,10 @@ function ModelRanking({ items }: { items: readonly ModelRankItem[] }) {
                 <span className="font-medium text-fg">{formatTokenCount(item.totalTokens)}</span>
                 <span className="text-micro text-fg-faint">
                   {" "}
-                  · {item.turnCount} {item.turnCount === 1 ? "turn" : "turns"}
+                  ·{" "}
+                  {item.turnCount === 1
+                    ? t("overview.turnCountOne", { count: item.turnCount })
+                    : t("overview.turnsCount", { count: item.turnCount })}
                 </span>
               </span>
             </div>
@@ -117,6 +129,7 @@ function ModelRanking({ items }: { items: readonly ModelRankItem[] }) {
 }
 
 export default function MetricsCharts({ view }: { view: MetricsView }) {
+  const { t } = useI18n();
   const tokens = (): ChartOption => ({
     ...base(),
     xAxis: {
@@ -142,22 +155,22 @@ export default function MetricsCharts({ view }: { view: MetricsView }) {
     ],
     series: [
       lineSeries({
-        name: "Cached input",
+        name: t("overview.cachedInput"),
         data: view.tokens.cachedInput,
         color: scaleColor("blue-9"),
       }),
       lineSeries({
-        name: "Input",
+        name: t("overview.input"),
         data: view.tokens.input,
         color: scaleColor("indigo-9"),
       }),
       lineSeries({
-        name: "Output",
+        name: t("overview.output"),
         data: view.tokens.output,
         color: scaleColor("amber-9"),
       }),
       lineSeries({
-        name: "Cache hit",
+        name: t("overview.cacheHit"),
         data: view.tokens.cacheHit,
         color: scaleColor("green-9"),
         yAxisIndex: 1,
@@ -177,17 +190,17 @@ export default function MetricsCharts({ view }: { view: MetricsView }) {
     yAxis: { type: "value", minInterval: 1, ...axisStyle() },
     series: [
       lineSeries({
-        name: "Tasks succeeded",
+        name: t("overview.tasksSucceeded"),
         data: view.outcomes.taskSuccess,
         color: scaleColor("green-9"),
       }),
       lineSeries({
-        name: "Runs completed",
+        name: t("overview.runsCompleted"),
         data: view.outcomes.pipelineCompleted,
         color: scaleColor("indigo-9"),
       }),
       lineSeries({
-        name: "Failed",
+        name: t("status.failed"),
         data: view.outcomes.failed,
         color: scaleColor("red-9"),
       }),
@@ -198,17 +211,23 @@ export default function MetricsCharts({ view }: { view: MetricsView }) {
     <div className="grid gap-4 md:grid-cols-2">
       <Card padding="none" className="md:col-span-2">
         <CardHeader
-          title="Tokens"
-          description="Per day, with the share of input served from cache."
+          title={t("overview.tokens")}
+          description={t("overview.tokensChartDescription")}
         />
         <Chart option={tokens} className="h-64 px-2 pb-2" />
       </Card>
       <Card padding="none">
-        <CardHeader title="Outcomes" description="Task executions and pipeline runs per day." />
+        <CardHeader
+          title={t("overview.outcomes")}
+          description={t("overview.outcomesChartDescription")}
+        />
         <Chart option={outcomes} className="px-2 pb-2" />
       </Card>
       <Card padding="none">
-        <CardHeader title="By model" description="Ranked by total tokens in the range." />
+        <CardHeader
+          title={t("overview.byModel")}
+          description={t("overview.byModelChartDescription")}
+        />
         <ModelRanking items={view.modelRanking} />
       </Card>
     </div>

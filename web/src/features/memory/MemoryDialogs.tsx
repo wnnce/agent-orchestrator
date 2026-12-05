@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MemoryTree, MemoryView } from "@/api/types";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import {
   useCreateMemoryCategory,
   useMergeMemoryNode,
@@ -28,6 +29,7 @@ export function CreateCategoryDialog({
   onClose: () => void;
   onCreated?: (name: string) => void;
 }) {
+  const { t } = useI18n();
   const create = useCreateMemoryCategory(projectId);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -53,38 +55,38 @@ export function CreateCategoryDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="New category"
-      description="Categories are top-level folders that group related keywords."
+      title={t("memory.newCategory")}
+      description={t("memory.newCategoryDescription")}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             disabled={!canSubmit}
             loading={create.isPending}
             onClick={submit}
           >
-            Create category
+            {t("memory.createCategory")}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Name" required hint="1–32 characters; normalized to lowercase.">
+        <Field label={t("common.name")} required hint={t("memory.categoryNameHint")}>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={32}
-            placeholder="e.g. deployment, database"
+            placeholder={t("memory.categoryNamePlaceholder")}
             autoFocus
           />
         </Field>
-        <Field label="Description" required hint="One-line summary shown in the directory.">
+        <Field label={t("memory.descriptionLabel")} required hint={t("memory.categoryDescHint")}>
           <Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={200}
-            placeholder="Containers, reverse proxies, and releases"
+            placeholder={t("memory.categoryDescPlaceholder")}
             onKeyDown={(e) => {
               if (e.key === "Enter" && canSubmit) submit();
             }}
@@ -108,6 +110,7 @@ export function EditNodeDialog({
   onClose: () => void;
   onUpdated?: (nextName: string, nextCategory: string | null) => void;
 }) {
+  const { t } = useI18n();
   const update = useUpdateMemoryNode(projectId);
   const [name, setName] = useState(node.name);
   const [description, setDescription] = useState(node.description ?? "");
@@ -150,48 +153,52 @@ export function EditNodeDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={isCategory ? `Edit category “${node.name}”` : `Edit keyword “${node.name}”`}
+      title={
+        isCategory
+          ? t("memory.editCategoryTitle", { name: node.name })
+          : t("memory.editKeywordTitle", { name: node.name })
+      }
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             disabled={!canSubmit}
             loading={update.isPending}
             onClick={submit}
           >
-            Save changes
+            {t("memory.saveChanges")}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Name" required>
+        <Field label={t("common.name")} required>
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={32} autoFocus />
         </Field>
         {!isCategory && (
-          <Field label="Category" required hint="Move this keyword to another category folder.">
+          <Field label={t("memory.category")} required hint={t("memory.moveKeywordHint")}>
             <Select
               value={category}
               onValueChange={setCategory}
               options={tree.categories.map((c) => ({
                 value: c.name,
                 label: c.name,
-                hint: `${c.keywordCount} kw`,
+                hint: t("memory.keywordCountShort", { count: c.keywordCount }),
               }))}
             />
           </Field>
         )}
         <Field
-          label="Description"
+          label={t("memory.descriptionLabel")}
           required={isCategory}
-          hint={isCategory ? "Categories require a description." : "Leave empty to clear."}
+          hint={isCategory ? t("memory.categoryDescRequired") : t("memory.leaveEmptyToClear")}
         >
           <Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={200}
-            placeholder="Optional one-line note"
+            placeholder={t("memory.optionalNotePlaceholder")}
           />
         </Field>
       </div>
@@ -212,12 +219,17 @@ export function MergeNodeDialog({
   onClose: () => void;
   onMerged?: (targetName: string, targetCategory: string | null) => void;
 }) {
+  const { t } = useI18n();
   const merge = useMergeMemoryNode(projectId);
   const isCategory = node.kind === "category";
   const targets = isCategory
     ? tree.categories
         .filter((c) => c.name !== node.name)
-        .map((c) => ({ value: c.name, label: c.name, hint: `${c.memoryCount} mem` }))
+        .map((c) => ({
+          value: c.name,
+          label: c.name,
+          hint: t("memory.memoryCountShort", { count: c.memoryCount }),
+        }))
     : allKeywords(tree)
         .filter((k) => k.name !== node.name)
         .map((k) => ({ value: k.name, label: k.name, hint: k.category }));
@@ -229,15 +241,13 @@ export function MergeNodeDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={`Merge “${node.name}”`}
+      title={t("memory.mergeTitle", { name: node.name })}
       description={
-        isCategory
-          ? "Moves all keywords under this category into the target category and keeps this name as an alias."
-          : "Reassigns all memories under this keyword to the target keyword and keeps this name as an alias."
+        isCategory ? t("memory.mergeCategoryDescription") : t("memory.mergeKeywordDescription")
       }
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             disabled={!canSubmit}
@@ -254,17 +264,17 @@ export function MergeNodeDialog({
               )
             }
           >
-            Merge into {into || "…"}
+            {t("memory.mergeIntoTarget", { target: into || "…" })}
           </Button>
         </>
       }
     >
       {targets.length === 0 ? (
         <p className="text-small text-fg-muted">
-          There is no other {isCategory ? "category" : "keyword"} to merge into.
+          {isCategory ? t("memory.noOtherCategoryToMerge") : t("memory.noOtherKeywordToMerge")}
         </p>
       ) : (
-        <Field label={`Target ${isCategory ? "category" : "keyword"}`} required>
+        <Field label={isCategory ? t("memory.targetCategory") : t("memory.targetKeyword")} required>
           <Select value={into} onValueChange={setInto} options={targets} />
         </Field>
       )}
@@ -283,6 +293,7 @@ export function EditMemoryDialog({
   tree: MemoryTree;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const update = useUpdateMemory(projectId);
   const [title, setTitle] = useState(memory.title);
   const [body, setBody] = useState(memory.body);
@@ -307,12 +318,12 @@ export function EditMemoryDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={`Edit memory ${memory.hash}`}
-      description={`Editing version v${memory.version}.`}
+      title={t("memory.editMemoryTitle", { hash: memory.hash })}
+      description={t("memory.editingVersion", { version: memory.version })}
       className="lg:max-w-2xl"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             disabled={!canSubmit}
@@ -332,21 +343,21 @@ export function EditMemoryDialog({
               )
             }
           >
-            Save v{memory.version + 1}
+            {t("memory.saveVersion", { version: memory.version + 1 })}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         <Field
-          label="Title"
+          label={t("memory.titleLabel")}
           required
           error={
             trimmedTitle.length > 0 && !titleValid
-              ? `Title must be ${TITLE_MIN}–${TITLE_MAX} characters.`
+              ? t("memory.titleLengthError", { min: TITLE_MIN, max: TITLE_MAX })
               : undefined
           }
-          hint={`${trimmedTitle.length}/${TITLE_MAX} — a standalone conclusion, not a topic.`}
+          hint={t("memory.titleHint", { count: trimmedTitle.length, max: TITLE_MAX })}
         >
           <Input
             value={title}
@@ -357,9 +368,9 @@ export function EditMemoryDialog({
         </Field>
 
         <Field
-          label="Body (Markdown)"
+          label={t("memory.bodyLabel")}
           required
-          hint={`${trimmedBody.length}/${BODY_MAX} characters.`}
+          hint={t("memory.bodyHint", { count: trimmedBody.length, max: BODY_MAX })}
         >
           <Textarea
             value={body}
@@ -371,9 +382,9 @@ export function EditMemoryDialog({
         </Field>
 
         <Field
-          label={`Keywords (${selectedKeywords.length}/${KEYWORDS_MAX})`}
+          label={t("memory.keywordsLabel", { count: selectedKeywords.length, max: KEYWORDS_MAX })}
           required
-          error={selectedKeywords.length === 0 ? "Select at least one keyword." : undefined}
+          error={selectedKeywords.length === 0 ? t("memory.keywordsRequiredError") : undefined}
         >
           <div className="flex max-h-44 flex-col gap-2.5 overflow-y-auto rounded-sm border border-border-subtle bg-canvas p-2.5">
             {tree.categories.map((cat) =>

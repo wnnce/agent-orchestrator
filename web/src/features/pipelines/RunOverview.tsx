@@ -2,6 +2,7 @@ import { ArrowDownUp, ExternalLink, GitBranch } from "lucide-react";
 import { useState } from "react";
 import type { PipelineActionRecord, PipelineRunDetail } from "@/api/types";
 import { formatDateTime } from "@/lib/formatters";
+import { useI18n } from "@/lib/i18n";
 import { readStored, writeStored } from "@/lib/storage";
 import { AnimatedList } from "@/ui/AnimatedList";
 import { Badge, StatusBadge, StatusDot } from "@/ui/Badge";
@@ -18,12 +19,6 @@ import { activeNodeRun, humanWaitOf, runLinks, runNodes, runTiming } from "./run
 const HISTORY_ORDER_KEY = "runHistoryOrder";
 type HistoryOrder = "desc" | "asc";
 
-const OUTCOME = {
-  completed: "Completed",
-  finished: "Finished early",
-  cancelled: "Cancelled",
-} as const;
-
 function TimelineItem({
   record,
   nodeName,
@@ -33,6 +28,7 @@ function TimelineItem({
   nodeName: (id: string) => string;
   onOpen?: (() => void) | undefined;
 }) {
+  const { t } = useI18n();
   const look = actionStatus(record.action);
   const { context } = record;
   const text =
@@ -50,7 +46,7 @@ function TimelineItem({
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Badge tone={look.tone}>{look.label}</Badge>
+          <Badge tone={look.tone}>{t(look.labelKey)}</Badge>
           <button
             type="button"
             disabled={!onOpen}
@@ -71,7 +67,7 @@ function TimelineItem({
         )}
         {Object.keys(extra).length > 0 && (
           <Collapsible
-            title={<span className="font-mono text-micro">Payload</span>}
+            title={<span className="font-mono text-micro">{t("pipelines.payload")}</span>}
             className="mt-1.5"
             headerClassName="min-h-7 py-1"
           >
@@ -95,6 +91,7 @@ export function RunOverview({
   actions: PipelineActionRecord[];
   onOpenNodeRun: (nodeRunId: string) => void;
 }) {
+  const { t } = useI18n();
   const [order, setOrder] = useState<HistoryOrder>(() =>
     readStored<HistoryOrder>(HISTORY_ORDER_KEY, "asc"),
   );
@@ -118,10 +115,15 @@ export function RunOverview({
       <header className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge look={runStatus(run.status, humanWaitOf(detail))} />
-          {run.outcome?.kind === "finished" && <Badge tone="neutral">{OUTCOME.finished}</Badge>}
+          {run.outcome?.kind === "finished" && (
+            <Badge tone="neutral">{t("pipelines.finishedEarly")}</Badge>
+          )}
           <span className="font-mono text-caption text-fg-muted">
             <LiveDuration {...runTiming(run, activeNodeRun(detail))} />
-            {reworks > 0 && ` · ${reworks} rework${reworks === 1 ? "" : "s"}`}
+            {reworks > 0 &&
+              (reworks === 1
+                ? t("pipelines.reworkCountOne", { count: reworks })
+                : t("pipelines.reworkCountMany", { count: reworks }))}
           </span>
         </div>
         {run.outcome ? (
@@ -143,7 +145,7 @@ export function RunOverview({
 
       {run.description && (
         <section className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
-          <SectionLabel className="px-0">Description</SectionLabel>
+          <SectionLabel className="px-0">{t("memory.descriptionLabel")}</SectionLabel>
           <div className="max-h-96 overflow-y-auto pr-2">
             <Markdown content={run.description} className="leading-relaxed" />
           </div>
@@ -152,7 +154,7 @@ export function RunOverview({
 
       {(links.length > 0 || branch) && (
         <section className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
-          <SectionLabel className="px-0">Deliverables</SectionLabel>
+          <SectionLabel className="px-0">{t("pipelines.deliverables")}</SectionLabel>
           <div className="flex flex-wrap gap-2">
             {links.map((link) => (
               <a
@@ -171,7 +173,7 @@ export function RunOverview({
               <span className="flex h-control-sm max-w-full min-w-0 items-center gap-1.5 rounded-sm border border-border-subtle bg-surface pr-1 pl-2.5 font-mono text-caption text-fg-muted">
                 <GitBranch className="size-3.5 shrink-0 text-fg-faint" />
                 <span className="min-w-0 truncate text-fg">{branch}</span>
-                <CopyButton text={branch} label="Copy branch" />
+                <CopyButton text={branch} label={t("pipelines.copyBranch")} />
               </span>
             )}
           </div>
@@ -182,7 +184,7 @@ export function RunOverview({
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
-          <SectionLabel className="px-0">History</SectionLabel>
+          <SectionLabel className="px-0">{t("pipelines.history")}</SectionLabel>
           {actions.length > 1 && (
             <button
               type="button"
@@ -190,12 +192,14 @@ export function RunOverview({
               className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-caption text-fg-muted transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
             >
               <ArrowDownUp className="size-3.5" />
-              <span>{order === "desc" ? "Newest first" : "Oldest first"}</span>
+              <span>
+                {order === "desc" ? t("pipelines.newestFirst") : t("pipelines.oldestFirst")}
+              </span>
             </button>
           )}
         </div>
         {ordered.length === 0 ? (
-          <EmptyState title="Nothing has happened yet" />
+          <EmptyState title={t("pipelines.nothingHappenedYet")} />
         ) : (
           <div className="relative">
             {ordered.length > 1 && (

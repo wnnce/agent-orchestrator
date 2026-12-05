@@ -1,6 +1,7 @@
 import { AlertTriangle, BookOpen, EyeOff, SearchX } from "lucide-react";
 import { useState } from "react";
 import { PageBody } from "@/layouts/Page";
+import { useI18n } from "@/lib/i18n";
 import { useMemoryMetrics } from "@/queries/memory";
 import { Badge } from "@/ui/Badge";
 import { Card, SectionLabel } from "@/ui/Card";
@@ -37,74 +38,86 @@ export function MemoryMetricsView({
   projectId: string;
   onOpenMemory: (hash: string) => void;
 }) {
+  const { t } = useI18n();
   const [days, setDays] = useState<Days>("30");
   const { data: metrics, isPending } = useMemoryMetrics(projectId, Number(days));
 
-  if (isPending) return <Loading className="flex-1" label="Loading memory insights" />;
-  if (!metrics) return <EmptyState className="flex-1" title="No metrics available" />;
+  if (isPending) return <Loading className="flex-1" label={t("memory.loadingInsights")} />;
+  if (!metrics) return <EmptyState className="flex-1" title={t("memory.noMetrics")} />;
 
   const { lookup, writes, health } = metrics;
   const totalReads = lookup.reads;
   const pathHint =
     totalReads > 0
-      ? `Search ${lookup.readsBy.search} · Browse ${lookup.readsBy.browse} · Direct ${lookup.readsBy.direct}`
-      : "No reads in period";
+      ? t("memory.readBreakdown", {
+          search: lookup.readsBy.search,
+          browse: lookup.readsBy.browse,
+          direct: lookup.readsBy.direct,
+        })
+      : t("memory.noReadsInPeriod");
 
   return (
     <PageBody width="wide">
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-title font-semibold text-fg">Memory insights</h2>
-            <p className="text-small text-fg-muted">
-              Agent lookup behavior, write volume, and memory pool health over the last {days} days.
-            </p>
+            <h2 className="text-title font-semibold text-fg">{t("memory.insightsTitle")}</h2>
+            <p className="text-small text-fg-muted">{t("memory.insightsSubtitle", { days })}</p>
           </div>
           <SegmentedControl
-            label="Metrics period"
+            label={t("memory.metricsPeriodAria")}
             value={days}
             onValueChange={setDays}
             className="w-auto"
             items={[
-              { value: "7", label: "7d" },
-              { value: "30", label: "30d" },
-              { value: "90", label: "90d" },
+              { value: "7", label: t("overview.rangeDays", { count: 7 }) },
+              { value: "30", label: t("overview.rangeDays", { count: 30 }) },
+              { value: "90", label: t("overview.rangeDays", { count: 90 }) },
             ]}
           />
         </div>
 
         <section className="flex flex-col gap-2">
-          <SectionLabel>Pool & Usage</SectionLabel>
+          <SectionLabel>{t("memory.poolAndUsage")}</SectionLabel>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard
-              label="Active memories"
+              label={t("memory.activeMemories")}
               value={health.memories.active}
-              hint={`${health.memories.archived} archived · ${health.categories} cat · ${health.keywords} kw`}
+              hint={t("memory.poolBreakdown", {
+                archived: health.memories.archived,
+                categories: health.categories,
+                keywords: health.keywords,
+              })}
             />
             <StatCard
-              label="Turns using memory"
+              label={t("memory.turnsUsingMemory")}
               value={lookup.turns}
-              hint={`${lookup.searches} searches · ${lookup.browses.root + lookup.browses.category + lookup.browses.keyword} browses`}
+              hint={t("memory.lookupBreakdown", {
+                searches: lookup.searches,
+                browses: lookup.browses.root + lookup.browses.category + lookup.browses.keyword,
+              })}
             />
-            <StatCard label="Reads" value={lookup.reads} hint={pathHint} />
+            <StatCard label={t("memory.reads")} value={lookup.reads} hint={pathHint} />
             <StatCard
-              label="Search adoption"
+              label={t("memory.searchAdoption")}
               value={formatRate(lookup.searchAdoptionRate)}
-              hint={`Zero-result rate: ${formatRate(lookup.zeroResultRate)}`}
+              hint={t("memory.zeroResultRateHint", { rate: formatRate(lookup.zeroResultRate) })}
             />
           </div>
         </section>
 
         <section className="flex flex-col gap-2">
-          <SectionLabel>Writes & Hygiene</SectionLabel>
+          <SectionLabel>{t("memory.writesAndHygiene")}</SectionLabel>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Created" value={writes.created} />
-            <StatCard label="Updated" value={writes.updated} />
-            <StatCard label="Forgotten" value={writes.forgotten} />
+            <StatCard label={t("status.created")} value={writes.created} />
+            <StatCard label={t("status.updated")} value={writes.updated} />
+            <StatCard label={t("memory.forgotten")} value={writes.forgotten} />
             <StatCard
-              label="Single-memory keywords"
+              label={t("memory.singleMemoryKeywords")}
               value={formatRate(health.singleMemoryKeywordRate)}
-              hint={`Duplicate suspects: ${formatRate(writes.duplicateSuspectRate)}`}
+              hint={t("memory.duplicateSuspectsHint", {
+                rate: formatRate(writes.duplicateSuspectRate),
+              })}
             />
           </div>
         </section>
@@ -112,12 +125,12 @@ export function MemoryMetricsView({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <section className="flex flex-col gap-2">
             <SectionLabel>
-              Recent zero-result searches ({lookup.recentZeroResultQueries.length})
+              {t("memory.recentZeroResults", { count: lookup.recentZeroResultQueries.length })}
             </SectionLabel>
             {lookup.recentZeroResultQueries.length === 0 ? (
               <Card padding="sm" className="flex items-center gap-2 text-small text-fg-muted">
                 <SearchX className="size-4 text-fg-faint" />
-                No zero-result searches in the last {days} days.
+                {t("memory.noZeroResults", { days })}
               </Card>
             ) : (
               <Card padding="sm" className="flex flex-wrap gap-1.5">
@@ -131,11 +144,11 @@ export function MemoryMetricsView({
           </section>
 
           <section className="flex flex-col gap-2">
-            <SectionLabel>Noisy memories ({health.noisy.length})</SectionLabel>
+            <SectionLabel>{t("memory.noisyMemories", { count: health.noisy.length })}</SectionLabel>
             {health.noisy.length === 0 ? (
               <Card padding="sm" className="flex items-center gap-2 text-small text-fg-muted">
                 <AlertTriangle className="size-4 text-fg-faint" />
-                No memories matched ≥5 searches without being read.
+                {t("memory.noNoisyMemories")}
               </Card>
             ) : (
               <ListGroup>
@@ -151,7 +164,7 @@ export function MemoryMetricsView({
                     }
                     trailing={
                       <Badge tone="warning" className="font-mono">
-                        {m.found} hits, 0 reads
+                        {t("memory.noisyHits", { count: m.found })}
                       </Badge>
                     }
                   />
@@ -162,11 +175,13 @@ export function MemoryMetricsView({
         </div>
 
         <section className="flex flex-col gap-2">
-          <SectionLabel>Dormant memories ({health.dormant.length})</SectionLabel>
+          <SectionLabel>
+            {t("memory.dormantMemories", { count: health.dormant.length })}
+          </SectionLabel>
           {health.dormant.length === 0 ? (
             <Card padding="sm" className="flex items-center gap-2 text-small text-fg-muted">
               <EyeOff className="size-4 text-fg-faint" />
-              Every active memory was browsed, found, or read in the last {days} days.
+              {t("memory.noDormantMemories", { days })}
             </Card>
           ) : (
             <ListGroup>

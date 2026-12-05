@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 
 /** Rows grouped on one surface with hairline separators. */
 export function ListGroup({ className, ...props }: ComponentProps<"div">) {
@@ -43,6 +44,7 @@ export function ListRow({
   chevron = Boolean(to) && !actions,
   className,
 }: ListRowProps) {
+  const { t } = useI18n();
   const interactive = Boolean(to || onClick);
   const hit =
     "absolute inset-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset";
@@ -57,11 +59,11 @@ export function ListRow({
     >
       {to ? (
         <Link to={to} className={hit} aria-current={active ? "page" : undefined}>
-          <span className="sr-only">{typeof title === "string" ? title : "Open"}</span>
+          <span className="sr-only">{typeof title === "string" ? title : t("common.open")}</span>
         </Link>
       ) : onClick ? (
         <button type="button" onClick={onClick} className={hit}>
-          <span className="sr-only">{typeof title === "string" ? title : "Open"}</span>
+          <span className="sr-only">{typeof title === "string" ? title : t("common.open")}</span>
         </button>
       ) : null}
       {leading && (

@@ -1,13 +1,14 @@
 import { ShieldAlert } from "lucide-react";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import type { ApprovalRequest } from "@/live/session";
 import { useResolveApproval } from "@/queries/sessions";
 import { Button } from "@/ui/Button";
 
-const ACTION_LABEL: Record<ApprovalRequest["actionType"], string> = {
-  command: "Run a command",
-  file_change: "Change files",
-  tool_call: "Call a tool",
-  custom: "Take an action",
+const ACTION_LABEL_KEY: Record<ApprovalRequest["actionType"], MessageKey> = {
+  command: "sessions.approvalRunCommand",
+  file_change: "sessions.approvalFileChange",
+  tool_call: "sessions.approvalToolCall",
+  custom: "sessions.approvalCustomAction",
 };
 
 /** The agent asks for permission; it waits until someone answers. */
@@ -18,6 +19,7 @@ export function ApprovalCard({
   sessionId: string;
   request: ApprovalRequest;
 }) {
+  const { t } = useI18n();
   const resolve = useResolveApproval(sessionId);
   const decide = (decision: "approved" | "rejected") =>
     resolve.mutate({ requestId: request.requestId, decision });
@@ -28,7 +30,7 @@ export function ApprovalCard({
     <div className="rounded-xl border border-warning-line/60 bg-warning-soft p-3.5 shadow-xs">
       <div className="flex items-center gap-2 text-small font-semibold text-warning-text">
         <ShieldAlert className="size-4" />
-        {ACTION_LABEL[request.actionType]}?
+        {t(ACTION_LABEL_KEY[request.actionType])}
       </div>
       <p className="mt-1 text-body break-words text-fg">{request.description}</p>
       {detail && (
@@ -44,7 +46,7 @@ export function ApprovalCard({
           disabled={resolve.isPending}
           onClick={() => decide("approved")}
         >
-          Approve
+          {t("sessions.approve")}
         </Button>
         <Button
           className="flex-1 lg:flex-none"
@@ -52,7 +54,7 @@ export function ApprovalCard({
           disabled={resolve.isPending}
           onClick={() => decide("rejected")}
         >
-          Deny
+          {t("sessions.deny")}
         </Button>
       </div>
     </div>

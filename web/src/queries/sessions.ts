@@ -9,14 +9,14 @@ export const sessionQueries = {
       queryKey: keys.sessions(projectId),
       queryFn: async () =>
         (await unwrap(api.GET("/api/v1/sessions", { params: { query: { projectId } } }))).sessions,
-      meta: { errorTitle: "Failed to load sessions" },
+      meta: { errorTitle: "query.sessionsLoadFailed" },
     }),
   detail: (sessionId: string) =>
     queryOptions({
       queryKey: keys.session(sessionId),
       queryFn: () =>
         unwrap(api.GET("/api/v1/sessions/{sessionId}", { params: { path: { sessionId } } })),
-      meta: { errorTitle: "Failed to load the session" },
+      meta: { errorTitle: "query.sessionLoadFailed" },
     }),
   artifacts: (sessionId: string) =>
     queryOptions({
@@ -68,7 +68,7 @@ export function useCreateSession(projectId: string) {
           body,
         }),
       ),
-    meta: { errorTitle: "Failed to create the session" },
+    meta: { errorTitle: "query.sessionCreateFailed" },
     onSuccess: ({ session }) => {
       queryClient.setQueryData<SessionRoute[]>(keys.sessions(projectId), (list) =>
         list && !list.some((s) => s.sessionId === session.sessionId) ? [session, ...list] : list,
@@ -82,7 +82,7 @@ export function useDeleteSession(projectId: string) {
   return useMutation({
     mutationFn: (sessionId: string) =>
       unwrap(api.DELETE("/api/v1/sessions/{sessionId}", { params: { path: { sessionId } } })),
-    meta: { errorTitle: "Failed to delete the session", successMessage: "Session deleted" },
+    meta: { errorTitle: "query.sessionDeleteFailed", successMessage: "query.sessionDeleted" },
     onSuccess: (_result, sessionId) => {
       queryClient.setQueryData<SessionRoute[]>(keys.sessions(projectId), (list) =>
         list?.filter((s) => s.sessionId !== sessionId),
@@ -102,7 +102,7 @@ export function useRenameSession(projectId: string) {
           body: { title },
         }),
       ),
-    meta: { errorTitle: "Failed to rename the session" },
+    meta: { errorTitle: "query.sessionRenameFailed" },
     onSuccess: ({ sessionId, title }) =>
       patchCachedSession(queryClient, projectId, sessionId, { title }),
   });
@@ -117,7 +117,7 @@ export function useSendTurn(sessionId: string) {
           body: { input },
         }),
       ),
-    meta: { errorTitle: "Failed to send the message" },
+    meta: { errorTitle: "query.messageSendFailed" },
   });
 }
 
@@ -127,7 +127,7 @@ export function useInterruptTurn(sessionId: string) {
       unwrap(
         api.POST("/api/v1/sessions/{sessionId}/interrupt", { params: { path: { sessionId } } }),
       ),
-    meta: { errorTitle: "Failed to stop the turn" },
+    meta: { errorTitle: "query.sessionStopFailed" },
   });
 }
 
@@ -140,6 +140,6 @@ export function useResolveApproval(sessionId: string) {
           body,
         }),
       ),
-    meta: { errorTitle: "Failed to answer the approval" },
+    meta: { errorTitle: "query.approvalFailed" },
   });
 }

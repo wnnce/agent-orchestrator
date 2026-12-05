@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { Dialog as D } from "radix-ui";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { IconButton } from "./IconButton";
 
 export interface DialogProps {
@@ -28,6 +29,7 @@ export function Dialog({
   footer,
   className,
 }: DialogProps) {
+  const { t } = useI18n();
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
@@ -54,7 +56,13 @@ export function Dialog({
               )}
             </div>
             <D.Close asChild>
-              <IconButton label="Close" icon={<X />} size="sm" tooltip={false} className="-mr-2" />
+              <IconButton
+                label={t("common.close")}
+                icon={<X />}
+                size="sm"
+                tooltip={false}
+                className="-mr-2"
+              />
             </D.Close>
           </div>
           {children && <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>}

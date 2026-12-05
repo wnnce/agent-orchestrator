@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatCountdown, formatDateTime, formatDuration, formatTimeAgo } from "@/lib/formatters";
+import { useLocale } from "@/lib/i18n";
+import { usePreferences } from "@/lib/preferences";
 import { useNow } from "@/lib/useNow";
 
 interface TimeTextProps {
@@ -58,6 +60,7 @@ function Countdown({
   unit = "seconds",
   ...textProps
 }: TimeTextProps & { target: number; unit?: "seconds" | "minutes" }) {
+  useLocale();
   const [expired, setExpired] = useState(() => target <= Date.now());
   const now = useNow(1_000, !expired) ?? Date.now();
   const remainingMs = expired ? 0 : target - now;
@@ -69,11 +72,24 @@ function Countdown({
   return <TimeText {...textProps}>{formatCountdown(remainingMs, unit)}</TimeText>;
 }
 
-/** "5m ago", refreshed every 30 seconds; the exact time is in the hover title. */
+/** "5m ago" (or exact timestamp when preferred), refreshed every 30s; the other format is in title. */
 export function RelativeTime({ at, ...textProps }: TimeTextProps & { at?: string | undefined }) {
-  const now = useNow(30_000, Number.isFinite(Date.parse(at ?? ""))) ?? Date.now();
+  useLocale();
+  const { preferences } = usePreferences();
+  const valid = Number.isFinite(Date.parse(at ?? ""));
+  const isAbsolute = preferences.timeDisplay === "absolute";
+  const now = useNow(30_000, valid && !isAbsolute) ?? Date.now();
+  const exact = formatDateTime(at);
+  if (!valid) return <TimeText {...textProps}>-</TimeText>;
+  if (isAbsolute) {
+    return (
+      <TimeText title={formatTimeAgo(at, now)} {...textProps}>
+        {exact}
+      </TimeText>
+    );
+  }
   return (
-    <TimeText title={formatDateTime(at)} {...textProps}>
+    <TimeText title={exact} {...textProps}>
       {formatTimeAgo(at, now)}
     </TimeText>
   );

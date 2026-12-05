@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import type { StatusLook } from "./status";
 
 export const badgeVariants = cva(
@@ -38,10 +39,11 @@ const DOT = {
 } as const;
 
 export function StatusDot({ look, className }: { look: StatusLook; className?: string }) {
+  const { t } = useI18n();
   return (
     <span
       role="img"
-      aria-label={look.label}
+      aria-label={t(look.labelKey)}
       className={cn("relative inline-flex size-2 shrink-0 rounded-full", DOT[look.tone], className)}
     >
       {look.live && (
@@ -55,10 +57,11 @@ export function StatusDot({ look, className }: { look: StatusLook; className?: s
 
 /** The one way a status is shown: a dot and its label in the status's tone. */
 export function StatusBadge({ look, className }: { look: StatusLook; className?: string }) {
+  const { t } = useI18n();
   return (
     <Badge tone={look.tone} className={className}>
       <StatusDot look={look} className="size-1.5" />
-      {look.label}
+      {t(look.labelKey)}
     </Badge>
   );
 }
