@@ -47,5 +47,6 @@
 | 23 | [Agent 扩展（Extensions）与结构化回合输入](23-agent-extensions/README.md) | Implemented | 2026-12-04 |
 | 24 | [后端源码分层目录与统一 SDK 入口](24-source-layout/README.md) | Implemented | 2026-12-04 |
 | 25 | [项目记忆（Project Memory）](25-project-memory/README.md) | Implemented | 2026-12-04 |
+| 26 | [服务包化与 TS 配置](26-sdk-package/README.md) | Implemented | 2026-12-05 |
 
 返回 [文档首页](../README.md)。
