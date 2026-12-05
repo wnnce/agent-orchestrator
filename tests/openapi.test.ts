@@ -1,41 +1,38 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { describe, expect, it } from "bun:test";
-import type { AppConfig } from "../src/platform/config/config.ts";
+import type { OrchestratorConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import type { Gateway } from "../src/interfaces/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const sampleProject: ProjectConfig = {
   id: "test-proj",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Test Project",
   description: "Test Project Description",
-  routing: {
-    projectId: "test-proj",
-    displayName: "Test Project",
-    summary: "Test Summary",
-    keywords: ["test"],
-  },
+  routing: { keywords: ["test"] },
   runtime: { type: "fake" },
-  repository: { url: "", baseBranch: "main" },
 };
 
-function createTestGateway(customConfig?: Partial<AppConfig>): Gateway {
-  const config: AppConfig = {
-    port: 7070,
-    host: "127.0.0.1",
-    dataDir: "/tmp/openapi-test-data",
-    artifactDir: "/tmp/openapi-test-artifacts",
-    projectConfigPath: "/tmp/openapi-test-projects",
-    allowUnauthenticated: true,
-    routerModel: "gpt-4o",
-    routerBaseUrl: "http://localhost:8317/v1",
-    logLevel: "error",
-    feishu: { enabled: false },
+function createTestGateway(customConfig?: OrchestratorConfig): Gateway {
+  const config = testConfig({
+    server: { port: 7070, host: "127.0.0.1" },
+    storage: {
+      dataDir: "/tmp/openapi-test-data",
+      artifactDir: "/tmp/openapi-test-artifacts",
+      projectsDir: "/tmp/openapi-test-projects",
+    },
+    auth: { allowUnauthenticated: true },
+    router: { model: "gpt-4o", baseUrl: "http://localhost:8317/v1" },
+    logging: { level: "error" },
+    channels: { feishu: { enabled: false } },
     ...customConfig,
-  };
+  });
   const store = new MemoryStore();
   const logger = new Logger();
   const projectManager = new ProjectManager([sampleProject], store, config, logger);
@@ -124,8 +121,7 @@ describe("Gateway OpenAPI & Docs (@hono/zod-openapi + Scalar)", () => {
 
   it("keeps /openapi.json and /docs accessible when Bearer auth is enforced", async () => {
     const gateway = createTestGateway({
-      allowUnauthenticated: false,
-      apiToken: "secret-api-token",
+      auth: { allowUnauthenticated: false, token: "secret-api-token" },
     });
 
     const specRes = await gateway.handle(new Request("http://localhost/openapi.json"));

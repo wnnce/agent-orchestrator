@@ -59,7 +59,6 @@ async function startEngine(
   tempDirs.push(root);
   const project = testProject({
     projectDir: root,
-    repository: { url: "", baseBranch: "main" },
   });
   const bus = testEventBus();
   const events = recordEvents(bus, "demo");

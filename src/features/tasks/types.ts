@@ -3,7 +3,7 @@ import { REASONING_EFFORTS, type ReasoningEffort } from "../../domain/types.ts";
 import type { Context } from "../../platform/observability/tracing.ts";
 
 /**
- * Optional per-task runtime override schema (mirrors project.yaml `runtime:` shape).
+ * Optional per-task runtime override schema (mirrors the `runtime` settings of `project.ts`).
  */
 export const taskRuntimeSchema = z
   .object({

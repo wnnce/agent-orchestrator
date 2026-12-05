@@ -1,4 +1,5 @@
 import { test, expect } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, mkdtemp, writeFile, chmod, rm, realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -12,15 +13,9 @@ import { contextBlockText } from "../src/agents/turn-input.ts";
 
 const project: ProjectConfig = {
   id: "codex-test",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Codex Test",
   description: "test",
-  routing: {
-    projectId: "codex-test",
-    displayName: "Codex Test",
-    summary: "test",
-    keywords: [],
-    routingHints: [],
-  },
   runtime: { type: "codex" },
 };
 

@@ -31,7 +31,7 @@
 
 **正文可用模板变量**（`{{ path }}` / `{{ path | default }}`）：
 - `project.*`：`id`、`displayName`、`description`、`repo.{baseBranch, slug, committerName, committerEmail}`
-- `vars.*`：`project.yaml` 中的 `vars`
+- `vars.*`：`project.ts` 中的 `vars`
 - `task.*`：`id`、`key`、`name`、`cron`、`timezone`
 - `state` / `state.*`：上一次成功执行提交的状态 JSON
 - `now.*`：`iso`、`date`（`YYYY-MM-DD`）、`local`（`YYYY-MM-DD HH:mm:ss`）
@@ -58,7 +58,7 @@ timezone: Asia/Shanghai
 ### 1.2 TypeScript 任务（`tasks/*.ts`）
 
 ```ts
-import { defineTask } from "../../../src/sdk/index.ts";
+import { defineTask } from "agent-orchestrator/sdk";
 ```
 
 默认导出单个 `defineTask(...)` 或非空数组（导出多于 1 个任务时，每个任务都必须显式写 `id`）。
@@ -86,7 +86,7 @@ import { defineTask } from "../../../src/sdk/index.ts";
 **示例（`tasks/poll-issues.ts`）**：
 
 ```ts
-import { defineTask } from "../../../src/sdk/index.ts";
+import { defineTask } from "agent-orchestrator/sdk";
 
 interface PollState {
   lastCheckedAt?: string;
@@ -113,7 +113,7 @@ export default defineTask<PollState>({
 ## 2. HTTP Hooks（`projects/<projectId>/hooks/*.ts`）
 
 ```ts
-import { defineHook } from "../../../src/sdk/index.ts";
+import { defineHook } from "agent-orchestrator/sdk";
 ```
 
 每个 `.ts` 文件默认导出**单个** `defineHook(...)`（不支持数组导出），加载后自动挂载在：
@@ -148,7 +148,7 @@ ALL /hooks/<projectId>/<hookId>
 ### 2.3 最小示例
 
 ```ts
-import { defineHook } from "../../../src/sdk/index.ts";
+import { defineHook } from "agent-orchestrator/sdk";
 
 export default defineHook({
   id: "deploy-webhook",

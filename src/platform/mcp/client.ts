@@ -82,10 +82,7 @@ export interface ProjectMcpClientPoolOptions {
 }
 
 function buildHttpHeaders(server: McpServerConfig): Record<string, string> {
-  const headers: Record<string, string> = {
-    ...(server.headers ?? {}),
-    ...(server.http_headers ?? {}),
-  };
+  const headers: Record<string, string> = { ...server.headers };
   if (server.auth) {
     const hasAuthHeader = Object.keys(headers).some((k) => k.toLowerCase() === "authorization");
     if (!hasAuthHeader) {
@@ -245,7 +242,7 @@ export const createSdkMcpClient: McpClientFactory = async (server, context) => {
  *
  * - Lazily connects to each configured MCP server on first use (deduplicating concurrent callers).
  * - Reuses the established client for all subsequent calls within the same execution.
- * - Enforces `enabledTools` / `disabledTools` policies from `project.yaml`.
+ * - Enforces `enabledTools` / `disabledTools` policies from `project.ts`.
  * - Releases all open HTTP sessions and stdio subprocesses on `close()`.
  */
 export class ProjectMcpClientPool {

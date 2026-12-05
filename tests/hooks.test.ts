@@ -17,6 +17,7 @@ import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { contextFactory, testContextServices, testProject } from "./helpers/project-context.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const SDK = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
@@ -199,10 +200,12 @@ describe("ProjectRuntime hooks", () => {
         handle: (_request, ctx) => Response.json({ pong: ctx.hook.id, project: ctx.project.id }),
       }`),
     );
-    const config = {
-      dataDir: path.join(projectDir, "data"),
-      artifactDir: path.join(projectDir, "artifacts"),
-    } as AppConfig;
+    const config = testConfig({
+      storage: {
+        dataDir: path.join(projectDir, "data"),
+        artifactDir: path.join(projectDir, "artifacts"),
+      },
+    });
     const project = testProject({ runtime: { type: "fake" }, projectDir });
     manager = new ProjectManager(
       [project],
@@ -302,16 +305,16 @@ describe("/hooks gateway routes", () => {
     for (const [name, spec] of Object.entries(hooks)) {
       await writeFile(path.join(hooksDir, name), hookFile(spec));
     }
-    const config = {
-      host: "127.0.0.1",
-      port: 0,
-      dataDir: path.join(projectDir, "data"),
-      artifactDir: path.join(projectDir, "artifacts"),
-      routerBaseUrl: "http://localhost:1/v1",
-      allowUnauthenticated: false,
-      apiToken: "api-token",
-      feishu: { enabled: false },
-    } as AppConfig;
+    const config = testConfig({
+      server: { host: "127.0.0.1", port: 0 },
+      storage: {
+        dataDir: path.join(projectDir, "data"),
+        artifactDir: path.join(projectDir, "artifacts"),
+      },
+      router: { baseUrl: "http://localhost:1/v1" },
+      auth: { allowUnauthenticated: false, token: "api-token" },
+      channels: { feishu: { enabled: false } },
+    });
     const store = new MemoryStore();
     const logger = new Logger({ sink: () => {} });
     const project = testProject({ runtime: { type: "fake" }, projectDir });

@@ -1,4 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { MemoryStore, newSessionRoute } from "../src/platform/persistence/store.ts";
 import { ProjectRouter } from "../src/application/router/project-router.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
@@ -12,17 +13,11 @@ import { testEventBus } from "./helpers/events.ts";
 
 const project: ProjectConfig = {
   id: "alpha",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Alpha",
   description: "Alpha repository for issue and API work",
-  routing: {
-    projectId: "alpha",
-    displayName: "Alpha",
-    summary: "Alpha repository for issue and API work",
-    keywords: ["alpha", "api"],
-    routingHints: [],
-  },
+  routing: { keywords: ["alpha", "api"] },
   runtime: { type: "fake" },
-  repository: { url: "", baseBranch: "main" },
 };
 
 describe("project routing", () => {
@@ -37,12 +32,6 @@ describe("project routing", () => {
       ...project,
       id: "beta",
       displayName: "Beta",
-      routing: {
-        ...project.routing,
-        projectId: "beta",
-        displayName: "Beta",
-        summary: "Alpha repository for issue and API work",
-      },
     };
     expect(router.route("api issue", [project, other])).rejects.toThrow("ambiguous");
   });

@@ -6,27 +6,14 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 describe("resolveGitAuthEnv", () => {
-  test("generates SSH command when ssh-key path is provided", () => {
-    const env = resolveGitAuthEnv({
-      type: "ssh-key",
-      keyPath: "/keys/id_ed25519",
-    });
+  test("generates the SSH command for the key file the project's key resolved to", () => {
+    const env = resolveGitAuthEnv(
+      { type: "ssh-key", keyPath: "keys/id_ed25519" },
+      "/keys/id_ed25519",
+    );
     expect(env.GIT_SSH_COMMAND).toBe(
       'ssh -i "/keys/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new',
     );
-  });
-
-  test("generates SSH command from keyEnv", () => {
-    process.env.TEST_GIT_KEY = "/secrets/custom_key";
-    try {
-      const env = resolveGitAuthEnv({
-        type: "ssh-key",
-        keyEnv: "TEST_GIT_KEY",
-      });
-      expect(env.GIT_SSH_COMMAND).toContain("/secrets/custom_key");
-    } finally {
-      delete process.env.TEST_GIT_KEY;
-    }
   });
 
   test("generates git http extraheader for token auth", () => {
@@ -37,19 +24,6 @@ describe("resolveGitAuthEnv", () => {
     expect(env.GIT_CONFIG_COUNT).toBe("1");
     expect(env.GIT_CONFIG_KEY_0).toBe("http.extraheader");
     expect(env.GIT_CONFIG_VALUE_0).toBe("Authorization: Bearer ghp_secret_token_123");
-  });
-
-  test("generates token auth from tokenEnv", () => {
-    process.env.TEST_GIT_TOKEN = "glpat-xyz789";
-    try {
-      const env = resolveGitAuthEnv({
-        type: "token",
-        tokenEnv: "TEST_GIT_TOKEN",
-      });
-      expect(env.GIT_CONFIG_VALUE_0).toBe("Authorization: Bearer glpat-xyz789");
-    } finally {
-      delete process.env.TEST_GIT_TOKEN;
-    }
   });
 });
 
@@ -98,7 +72,6 @@ describe("WorkspaceManager worktree isolation", () => {
       displayName: "Service",
       description: "Testing worktrees",
       projectDir: path.join(tempDir, "project"),
-      routing: { projectId: "service" },
       repository: { url: remoteDir, baseBranch: "main" },
     };
   });

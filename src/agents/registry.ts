@@ -206,7 +206,7 @@ export function createDefaultRuntimeRegistry(logger = new Logger()): RuntimeRegi
 
   registry.register(
     "claude",
-    (ctx) => new ClaudeRuntime(ctx.logger, ctx.globalProject, ctx.config.dataDir),
+    (ctx) => new ClaudeRuntime(ctx.logger, ctx.globalProject, ctx.config.storage.dataDir),
     {
       description: "Claude Code runtime adapter (Claude Agent SDK)",
       capabilities: CLAUDE_CAPABILITIES,

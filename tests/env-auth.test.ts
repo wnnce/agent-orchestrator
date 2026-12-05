@@ -1,17 +1,12 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import {
-  parseDotenv,
-  resolveEnvString,
-  interpolateEnv,
-  loadProjects,
-} from "../src/platform/config/config.ts";
+import { parseDotenv } from "../src/platform/config/config.ts";
 import { resolveCommitter, WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import { mkdir, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 
-describe("Dotenv parser and env interpolation", () => {
+describe("Dotenv parser", () => {
   test("parseDotenv parses standard, quoted, multiline, and escaped variables", () => {
     const dotenvContent = `
 # Comment line
@@ -35,53 +30,12 @@ WITH_INLINE_COMMENT=foo # comment here
     expect(parsed.EMPTY_KEY).toBe("");
     expect(parsed.WITH_INLINE_COMMENT).toBe("foo");
   });
-
-  test("resolveEnvString resolves {env:VAR} from envMap or process.env", () => {
-    const envMap = {
-      DEPLOY_KEY: "my-secret-key-123",
-      API_HOST: "api.internal.net",
-    };
-    process.env.GLOBAL_VAR = "global-value";
-
-    try {
-      expect(resolveEnvString("{env:DEPLOY_KEY}", envMap)).toBe("my-secret-key-123");
-      expect(resolveEnvString("https://{env:API_HOST}/v1", envMap)).toBe(
-        "https://api.internal.net/v1",
-      );
-      expect(resolveEnvString("prefix-{env:GLOBAL_VAR}", envMap)).toBe("prefix-global-value");
-      expect(resolveEnvString("{env:UNDEFINED_KEY}", envMap)).toBe("{env:UNDEFINED_KEY}");
-    } finally {
-      delete process.env.GLOBAL_VAR;
-    }
-  });
-
-  test("interpolateEnv recursively interpolates objects and arrays", () => {
-    const input = {
-      name: "test",
-      auth: {
-        type: "ssh-key",
-        key: "{env:MY_KEY}",
-      },
-      tags: ["tag1", "{env:MY_TAG}"],
-      nested: {
-        list: [{ value: "{env:MY_KEY}" }],
-      },
-    };
-    const envMap = {
-      MY_KEY: "secret-key",
-      MY_TAG: "prod",
-    };
-    const interpolated = interpolateEnv(input, envMap) as typeof input;
-    expect(interpolated.auth.key).toBe("secret-key");
-    expect(interpolated.tags[1]).toBe("prod");
-    expect(interpolated.nested.list[0]!.value).toBe("secret-key");
-  });
 });
 
 describe("Committer", () => {
   test("uses the repository committer", () => {
     const committer = resolveCommitter({
-      url: "",
+      url: "git@github.com:org/repo.git",
       baseBranch: "main",
       committer: { name: "Repo Committer", email: "repo@example.com" },
     });
@@ -89,7 +43,7 @@ describe("Committer", () => {
   });
 
   test("falls back to the default committer", () => {
-    expect(resolveCommitter({ url: "", baseBranch: "main" })).toEqual({
+    expect(resolveCommitter({ url: "git@github.com:org/repo.git", baseBranch: "main" })).toEqual({
       name: "Agent Orchestrator",
       email: "agent-orchestrator@localhost",
     });
@@ -130,13 +84,13 @@ fake-test-key-content
       id: "sec-proj",
       displayName: "Secure Project",
       description: "Project with secret key",
-      routing: { projectId: "sec-proj" },
+      projectDir: tempDir,
       repository: {
-        url: "",
+        url: "git@github.com:org/repo.git",
         baseBranch: "main",
         auth: {
           type: "ssh-key",
-          key: rawKey,
+          privateKey: rawKey,
         },
       },
     };
@@ -163,13 +117,13 @@ fake-test-key-content
       id: "b64-proj",
       displayName: "Base64 Project",
       description: "Project with base64 key",
-      routing: { projectId: "b64-proj" },
+      projectDir: tempDir,
       repository: {
-        url: "",
+        url: "git@github.com:org/repo.git",
         baseBranch: "main",
         auth: {
           type: "ssh-key",
-          key: base64Key,
+          privateKey: base64Key,
         },
       },
     };
@@ -181,86 +135,21 @@ fake-test-key-content
     expect(saved).toContain("-----BEGIN OPENSSH PRIVATE KEY-----");
   });
 
-  test("throws informative error when {env:KEY} was not set", async () => {
+  test("uses a key file, relative to the project directory", async () => {
     const project: ProjectConfig = {
-      id: "missing-env-proj",
-      displayName: "Missing Env",
-      description: "Project with unfulfilled env",
-      routing: { projectId: "missing-env-proj" },
+      id: "file-key-proj",
+      displayName: "Key File",
+      description: "Project with a key file",
+      projectDir: tempDir,
       repository: {
-        url: "",
+        url: "git@github.com:org/repo.git",
         baseBranch: "main",
-        auth: {
-          type: "ssh-key",
-          key: "{env:UNDEFINED_DEPLOY_KEY}",
-        },
+        auth: { type: "ssh-key", keyPath: "keys/id_ed25519" },
       },
     };
 
-    const result = await manager.ensureAuthKeyFile(project, project.repository!.auth!);
-    expect(result).toBeUndefined();
-  });
-
-  test("loadProjects loads project with project-level .env interpolation", async () => {
-    const projDir = path.join(tempDir, "custom-proj");
-    await mkdir(projDir, { recursive: true });
-    await writeFile(
-      path.join(projDir, ".env"),
-      'PROJECT_TOKEN="my-secret-token"\nPROJECT_AUTHOR="Alice"\n',
-    );
-    await writeFile(
-      path.join(projDir, "project.yaml"),
-      `id: custom-proj
-displayName: Custom
-description: Custom project
-routing:
-  projectId: custom-proj
-repository:
-  url: ./repo1
-  baseBranch: main
-  committer:
-    name: "{env:PROJECT_AUTHOR}"
-    email: alice@example.com
-  auth:
-    type: token
-    token: "{env:PROJECT_TOKEN}"
-`,
-    );
-
-    const loaded = await loadProjects(projDir);
-    expect(loaded.length).toBe(1);
-    expect(loaded[0]!.repository?.committer?.name).toBe("Alice");
-    expect(loaded[0]!.repository?.auth?.token).toBe("my-secret-token");
-    expect(loaded[0]!.env?.PROJECT_TOKEN).toBe("my-secret-token");
-  });
-
-  test("loadProjects interpolates http_headers for HTTP MCP servers", async () => {
-    const projDir = path.join(tempDir, "mcp-proj");
-    await mkdir(projDir, { recursive: true });
-    await writeFile(path.join(projDir, ".env"), 'GITHUB_TOKEN="ghp_super_secret_12345"\n');
-    await writeFile(
-      path.join(projDir, "project.yaml"),
-      `id: mcp-proj
-displayName: MCP Project
-description: MCP project test
-routing:
-  projectId: mcp-proj
-repository:
-  url: ./repo1
-  baseBranch: main
-runtime:
-  mcpServers:
-    - name: github
-      url: https://api.githubcopilot.com/mcp
-      http_headers:
-        Authorization: "Bearer {env:GITHUB_TOKEN}"
-`,
-    );
-
-    const loaded = await loadProjects(projDir);
-    expect(loaded.length).toBe(1);
-    expect(loaded[0]!.runtime?.mcpServers?.[0]?.http_headers?.Authorization).toBe(
-      "Bearer ghp_super_secret_12345",
-    );
+    const keyInfo = await manager.ensureAuthKeyFile(project, project.repository!.auth!);
+    expect(keyInfo?.keyPath).toBe(path.join(tempDir, "keys/id_ed25519"));
+    expect(keyInfo?.sshCommand).toContain(path.join(tempDir, "keys/id_ed25519"));
   });
 });

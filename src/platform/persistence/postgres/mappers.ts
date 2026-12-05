@@ -38,7 +38,6 @@ export function toSessionRoute(row: SessionRow): SessionRoute {
     ...(row.model !== null ? { model: row.model } : {}),
     ...(row.reasoningEffort !== null ? { reasoningEffort: row.reasoningEffort } : {}),
     ...(row.workspacePath !== null ? { workspacePath: row.workspacePath } : {}),
-    configRevision: row.configRevision,
     status: row.status,
     source: row.source ?? "unknown",
     ...(row.owner !== null ? { owner: row.owner } : {}),

@@ -86,7 +86,7 @@ export function createProjectContext(
   });
   const env = Object.freeze({ ...(project.env ?? {}) });
   const vars = Object.freeze({ ...(project.vars ?? {}) });
-  const dir = project.projectDir ?? process.cwd();
+  const dir = project.projectDir;
   const ref = originRef(origin);
 
   let mcpPool: ProjectMcpClientPool | undefined;

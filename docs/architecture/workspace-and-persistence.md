@@ -69,7 +69,7 @@ flowchart LR
   1. 修改 `src/platform/persistence/schema.ts`。
   2. 运行 `bun run db:generate` 生成新的 SQL 迁移和 `database/migrations/meta/` 快照（不手改快照）。
   3. 同步更新 `MemoryStore` 与 `PostgresStore` 并补测试。
-  4. 已有数据库运行 `bun run db:init`（`scripts/init-database.ts`）按 `config.yaml` 的 `storage.databaseUrl` 执行 Drizzle `migrate()`。
+  4. 已有数据库在项目仓库里运行 `orchestrator db migrate`（`src/platform/persistence/migrate.ts`），按服务配置的 `storage.databaseUrl` 应用包内 `database/migrations/` 的 Drizzle 迁移。
 
 ## 4. 关键约束
 

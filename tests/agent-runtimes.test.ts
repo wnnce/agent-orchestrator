@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { ValidationError } from "../src/domain/errors.ts";
 import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { MemorySessionStream } from "../src/core/session/stream.ts";
@@ -16,10 +17,9 @@ function namedRuntime(name: string): AgentRuntime {
 
 const project: ProjectConfig = {
   id: "agents",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Agents",
   description: "test",
-  routing: { projectId: "agents" },
-  repository: { url: "", baseBranch: "main" },
   runtime: { type: "fake", model: "project-model", reasoningEffort: "high" },
 };
 
@@ -49,7 +49,6 @@ function route(fields: Partial<SessionRoute>): SessionRoute {
     projectId: project.id,
     projectRuntimeId: `project-runtime:${project.id}`,
     runtimeSessionId: null,
-    configRevision: 1,
     status: "active",
     lastActiveAt: new Date().toISOString(),
     ...fields,

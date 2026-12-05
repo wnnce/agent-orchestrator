@@ -513,8 +513,6 @@ describe("Task Real-World Scenarios Simulation", () => {
         id: "hybrid-proj",
         displayName: "Hybrid Project",
         description: "Integration test for mixed task types",
-        routing: { projectId: "hybrid-proj" },
-        repository: { url: "", baseBranch: "main" },
         projectDir: tmpDir,
       };
 

@@ -29,6 +29,6 @@ export function createACPAdapter(profile: ACPProfile): RuntimeAdapter {
       : {}),
     ...(profile.listModels !== undefined ? { listModels: profile.listModels } : {}),
     create: (ctx: RuntimeFactoryContext) =>
-      new ACPRuntime(profile, ctx.logger, ctx.globalProject, ctx.config.dataDir),
+      new ACPRuntime(profile, ctx.logger, ctx.globalProject, ctx.config.storage.dataDir),
   };
 }

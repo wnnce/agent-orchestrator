@@ -71,13 +71,13 @@ flowchart LR
 
 ### 聊天驱动的开发会话
 
-在飞书或企业微信里发起对话，自动匹配到对应项目并开启独立工作区，实时查看执行过程，需要时可以随时打断或补充指令。 Telegram 白名单内的用户可以在 Bot 私聊或话题中查看流式回复，并用 `/cancel` 取消回合或用 `/close` 关闭会话。 [Telegram 配置](docs/references/config-and-project-yaml.md#telegram-私聊)
+在飞书或企业微信里发起对话，自动匹配到对应项目并开启独立工作区，实时查看执行过程，需要时可以随时打断或补充指令。 Telegram 白名单内的用户可以在 Bot 私聊或话题中查看流式回复，并用 `/cancel` 取消回合或用 `/close` 关闭会话。 [Telegram 配置](docs/references/configuration.md#telegram-私聊)
 
 ### Webhook 触发自动化
 
 通过 `/hooks/<project>/<hook>` 接收 GitHub、Jira 或内部系统的回调，在项目代码里验证签名后直接启动会话或流水线。
 
-完整的参考项目见 [`projects/example/`](projects/example/)。
+完整的参考项目见 [`example/projects/example/`](example/projects/example/)。
 
 ## 快速开始
 
@@ -89,6 +89,8 @@ flowchart LR
 
 ### 安装并启动
 
+编排服务是一个包：你自己的仓库依赖它，放服务配置（`orchestrator.config.ts`）和你的项目（`projects/<id>/project.ts` 及其代码）。[`example/`](example/) 就是这样一个仓库。从克隆的仓库里试用：
+
 ```bash
 git clone https://github.com/wnnce/agent-orchestrator.git
 cd agent-orchestrator
@@ -96,11 +98,9 @@ cd agent-orchestrator
 bun install
 cd web && bun install && bun run build && cd ..
 
-cp config.example.yaml config.yaml
-# 如使用 PostgreSQL，填写 storage.databaseUrl 后执行：
-bun run db:init
-
-bun run dev
+cd example
+cp .env.example .env    # 使用 PostgreSQL 时设置 DATABASE_URL，再执行 bun run db:migrate
+bun run start
 ```
 
 默认配置会启动：
@@ -123,13 +123,13 @@ curl -X POST http://127.0.0.1:7070/api/v1/sessions \
   -d '{"projectId": "my-app", "query": "总结最近的提交变更"}'
 ```
 
-Docker 部署与生产配置见 [快速开始指南](docs/guides/getting-started.md)。
+自己的仓库、Docker 部署与生产配置见 [快速开始指南](docs/guides/getting-started.md)。
 
 ## 核心概念
 
 | 概念 | 职责 |
 | --- | --- |
-| **Project** | 位于 `projects/<id>/` 的代码仓库及其配置、脚本、任务、流水线、工具、Hook 和监听器。 |
+| **Project** | 位于 `projects/<id>/` 的项目：可选的代码仓库，以及配置、脚本、任务、流水线、工具、Hook 和监听器。 |
 | **Session** | 绑定到单个项目的长期会话，按顺序执行每次对话，提供实时事件流和独立 Git worktree。 |
 | **Pipeline** | 由 Agent、代码和人工节点组成的线性流水线，支持节点间数据校验、打回重做、人工审批/补充输入和结束后清理。 |
 | **Task** | 按 cron 调度的 Markdown 或 TypeScript 任务，支持在多次执行间保存状态。 |
@@ -151,7 +151,7 @@ Docker 部署与生产配置见 [快速开始指南](docs/guides/getting-started
 
 ```bash
 bun run check             # 类型检查、Lint、格式检查和后端测试
-bun run build             # 构建后端产物
+bun run dev               # 在 example/ 下启动服务，改动后自动重启
 cd web && bun run check   # 前端格式检查、单测、类型检查和构建
 ```
 
@@ -159,23 +159,18 @@ cd web && bun run check   # 前端格式检查、单测、类型检查和构建
 
 ```text
 src/
-  gateway/        HTTP API、OpenAPI 契约与 Web Studio 静态文件服务
-  app/            会话与聊天入站处理
-  project/        项目生命周期、上下文创建与热重载
-  session/        会话状态、回合队列、事件流与延迟唤醒
-  runtime/        编码 Agent 适配器与事件归一化
-  pipeline/       流水线状态机、调度器、代码节点执行与收尾清理
-  task/           Markdown 与 TypeScript 定时任务
-  hooks/          项目级 HTTP Hooks
-  events/         进程内领域事件总线
-  listeners/      事件监听器与告警预设
-  tools/          工具注册表、审计与内置 Agent 工具
-  workspace/      基础仓库同步与 Git worktree 管理
-  persistence/    Store 接口、Drizzle Schema 与 Postgres/内存实现
-  channels/       飞书、企业微信和 Telegram 聊天通道
-  notifications/  单向通知 Provider 与派发队列
+  cli.ts          orchestrator 命令：start、db migrate、check
+  orchestrator.ts startOrchestrator()：装配并启动服务
+  sdk/            agent-orchestrator/sdk，项目代码唯一导入的模块
+  domain/         共享类型、schema、错误与事件
+  platform/       配置、持久化、工作区、MCP、通知、可观测性
+  agents/         编码 Agent 适配器与事件归一化
+  core/           会话、项目上下文、工具、扩展、记忆、事件
+  features/       定时任务、流水线、Hook、监听器
+  application/    项目运行时、路由、共享服务
+  interfaces/     HTTP 网关与聊天通道
+example/          使用这个包的项目仓库示例
 web/              Web Studio 前端
-projects/         托管项目目录（含 example 示例）
 database/         SQL 迁移文件
 docs/             架构、指南、参考、设计提案与 ADR
 ```
@@ -191,7 +186,7 @@ docs/             架构、指南、参考、设计提案与 ADR
 | [编写托管项目](docs/guides/authoring-projects.md) | 配置项目并编写任务、流水线、工具、Hook 和监听器。 |
 | [运维、升级与排障](docs/guides/operations.md) | 平滑升级、数据库迁移、热重载与日志追踪排查。 |
 | [运行时与项目配置](docs/references/runtime-setup.md) | 各编码 Agent 运行时的原生配置边界。 |
-| [配置参考](docs/references/config-and-project-yaml.md) | `config.yaml` 与 `project.yaml` 字段说明。 |
+| [配置参考](docs/references/configuration.md) | `orchestrator.config.ts` 与 `project.ts` 字段说明。 |
 | [Pipeline SDK](docs/references/pipeline-sdk.md) | 编写 TypeScript 流水线、人工停靠与收尾清理。 |
 | [架构与模块逻辑](docs/architecture/README.md) | 各子系统内部逻辑、状态机与恢复机制。 |
 | [设计与决策](docs/designs/README.md) | 历史设计提案与架构决策记录（ADR）。 |

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { testConfig } from "./helpers/config.ts";
 import {
   RoutingPipeline,
   SessionStickyHandler,
@@ -32,12 +33,7 @@ const mockProjects: ProjectConfig[] = [
     displayName: "短链服务",
     description: "企业短链生成、跳转与统计分析系统",
     projectDir: "/tmp/mock/shortlink",
-    routing: {
-      projectId: "shortlink",
-      displayName: "短链服务",
-      summary: "短链生成与重定向服务",
-      keywords: ["短链", "url", "redirect", "shortlink"],
-    },
+    routing: { keywords: ["短链", "url", "redirect", "shortlink"] },
     repository: { url: "https://github.com/example/shortlink-api.git", baseBranch: "main" },
   },
   {
@@ -45,12 +41,7 @@ const mockProjects: ProjectConfig[] = [
     displayName: "聚合支付中台",
     description: "提供微信、支付宝及银行卡清结算能力",
     projectDir: "/tmp/mock/payment",
-    routing: {
-      projectId: "payment",
-      displayName: "聚合支付中台",
-      summary: "支付通道与对账中心",
-      keywords: ["支付", "pay", "wechat", "alipay"],
-    },
+    routing: { keywords: ["支付", "pay", "wechat", "alipay"] },
     repository: { url: "https://github.com/example/payment-core.git", baseBranch: "master" },
   },
 ];
@@ -64,7 +55,6 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
         projectId: "payment",
         runtimeSessionId: null,
         projectRuntimeId: "project-runtime:payment",
-        configRevision: 1,
         status: "active",
         lastActiveAt: new Date().toISOString(),
       };
@@ -88,7 +78,6 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
         projectId: "payment",
         runtimeSessionId: null,
         projectRuntimeId: "project-runtime:payment",
-        configRevision: 1,
         status: "archived",
         lastActiveAt: new Date().toISOString(),
       };
@@ -157,14 +146,14 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
           displayName: "Service A",
           description: "Service A",
           projectDir: "/tmp/a",
-          routing: { projectId: "service-a", summary: "A", keywords: ["common", "service"] },
+          routing: { keywords: ["common", "service"] },
         },
         {
           id: "service-b",
           displayName: "Service B",
           description: "Service B",
           projectDir: "/tmp/b",
-          routing: { projectId: "service-b", summary: "B", keywords: ["common", "service"] },
+          routing: { keywords: ["common", "service"] },
         },
       ];
 
@@ -325,7 +314,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
 
   describe("Tier 4: GlobalWorkspaceFallbackHandler", () => {
     test("returns global read-only project with fallback tier and flag", async () => {
-      const globalConfig = createGlobalProjectConfig("/workspace/projects");
+      const globalConfig = createGlobalProjectConfig("/workspace/projects", "codex");
       const handler = new GlobalWorkspaceFallbackHandler(globalConfig);
 
       const result = await handler.handle({
@@ -342,7 +331,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
 
   describe("Full Routing Pipeline & ProjectRouter Integration", () => {
     test("Pipeline prioritizes Session > Keyword > Jev > Global Fallback", async () => {
-      const globalConfig = createGlobalProjectConfig();
+      const globalConfig = createGlobalProjectConfig("/workspace/projects", "codex");
       const pipeline = new RoutingPipeline()
         .addHandler(new SessionStickyHandler())
         .addHandler(new KeywordMatchHandler())
@@ -357,7 +346,6 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
           projectId: "payment",
           runtimeSessionId: null,
           projectRuntimeId: "rt:p",
-          configRevision: 1,
           status: "active",
           lastActiveAt: new Date().toISOString(),
         },
@@ -387,6 +375,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
       const router = new ProjectRouter();
       const decision = await router.route("完全无关的通用问答", mockProjects, {
         enableGlobalFallback: true,
+        globalProject: createGlobalProjectConfig("/workspace/projects", "codex"),
       });
 
       expect(decision.project.id).toBe(GLOBAL_PROJECT_ID);
@@ -408,7 +397,7 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
 
     test("WorkspaceManager uses the projects directory as the global workspace, without git", async () => {
       const globalProjectsDir = path.join(testDir, "projects");
-      const globalProject = createGlobalProjectConfig(globalProjectsDir);
+      const globalProject = createGlobalProjectConfig(globalProjectsDir, "codex");
       const workspaces = new WorkspaceManager(
         path.join(testDir, "sessions"),
         path.join(testDir, "bases"),
@@ -443,13 +432,15 @@ describe("3-Tier Decision Chain Router & Global Fallback", () => {
 
       const store = new MemoryStore();
       const logger = new Logger();
-      const config = {
-        dataDir: path.join(rootDir, "data"),
-        artifactDir: path.join(rootDir, "artifacts"),
-        workspaceRoot: path.join(rootDir, "workspaces"),
+      const config = testConfig({
+        storage: {
+          dataDir: path.join(rootDir, "data"),
+          artifactDir: path.join(rootDir, "artifacts"),
+          projectsDir,
+        },
         server: { port: 0 },
         defaultRuntime: "fake",
-      } as any;
+      });
       const projectManager = new ProjectManager(
         [
           {

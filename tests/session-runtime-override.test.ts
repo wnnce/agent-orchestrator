@@ -20,6 +20,7 @@ import {
   type RuntimeTurn,
 } from "../src/agents/runtime.ts";
 import type { TurnInput } from "../src/domain/turn.ts";
+import { testConfig } from "./helpers/config.ts";
 
 class CapturingRuntime implements AgentRuntime {
   readonly name: string;
@@ -109,8 +110,6 @@ describe("dynamic session runtime, model, and reasoningEffort selection", () => 
       displayName: "Demo",
       description: "Demo project",
       projectDir,
-      routing: { projectId: "demo", displayName: "Demo" },
-      repository: { url: "", baseBranch: "main" },
       runtime: {
         type: "codex",
         model: "gpt-5.6-terra",
@@ -118,18 +117,19 @@ describe("dynamic session runtime, model, and reasoningEffort selection", () => 
       },
     };
 
-    const config: AppConfig = {
+    const config = testConfig({
+      server: { host: "127.0.0.1", port: 7070 },
+      logging: { level: "error" },
+      storage: {
+        dataDir: path.join(root, "data"),
+        artifactDir: path.join(root, "artifacts"),
+        projectsDir: path.join(root, "projects"),
+      },
+      auth: { allowUnauthenticated: true },
+      router: { baseUrl: "http://localhost:8317/v1" },
+      channels: { feishu: { enabled: false } },
       defaultRuntime: "codex",
-      host: "127.0.0.1",
-      port: 7070,
-      logLevel: "error",
-      dataDir: path.join(root, "data"),
-      artifactDir: path.join(root, "artifacts"),
-      projectConfigPath: path.join(root, "projects"),
-      allowUnauthenticated: true,
-      routerBaseUrl: "http://localhost:8317/v1",
-      feishu: { enabled: false },
-    };
+    });
 
     manager = new ProjectManager([project], store, config, logger, undefined, undefined, registry);
     await manager.start();
@@ -243,7 +243,6 @@ describe("dynamic session runtime, model, and reasoningEffort selection", () => 
       runtime: "claude",
       model: "claude-sonnet-5-5",
       reasoningEffort: "medium",
-      configRevision: 1,
       status: "suspended",
       source: "web",
       lastActiveAt: new Date().toISOString(),

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
@@ -40,10 +41,9 @@ describe("runtime session binding", () => {
     agent = new ResumableRuntime();
     const project: ProjectConfig = {
       id: "reset",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Reset",
       description: "test",
-      routing: { projectId: "reset" },
-      repository: { url: "", baseBranch: "main" },
       runtime: { type: "fake" },
     };
     runtime = new ProjectRuntime({
@@ -70,7 +70,6 @@ describe("runtime session binding", () => {
       projectRuntimeId: "project-runtime:reset",
       runtimeSessionId: "old-runtime-session",
       runtime: runtimeName,
-      configRevision: 1,
       status: "suspended",
       source: "web",
       lastActiveAt: new Date().toISOString(),

@@ -3,24 +3,33 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/orchestrator.ts",
+    "./sdk": "./src/sdk/index.ts"
+  },
+  "bin": {
+    "orchestrator": "./src/cli.ts"
+  },
+  "workspaces": [
+    "example"
+  ],
   "scripts": {
-    "dev": "bun run src/main.ts",
-    "start": "bun run dist/main.js",
-    "build": "bun build src/main.ts --target bun --outdir dist --external pg",
+    "dev": "cd example && bun --watch ../src/cli.ts start",
     "db:generate": "drizzle-kit generate",
-    "db:init": "bun run scripts/init-database.ts",
-    "typecheck": "tsc --noEmit",
-    "lint": "biome lint --diagnostic-level=error src scripts tests",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p example",
+    "lint": "biome lint --diagnostic-level=error src scripts tests example",
     "test": "bun test",
     "check": "bun run typecheck && bun run lint && bun run formatCheck && bun test",
     "generate:codex": "codex app-server generate-ts --out src/agents/codex/generated",
     "generate:openapi": "bun run scripts/generate-openapi.ts",
-    "format": "prettier --write src scripts tests",
-    "formatCheck": "prettier --check src scripts tests"
+    "format": "prettier --write src scripts tests example",
+    "formatCheck": "prettier --check src scripts tests example"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.8.0",
     "@anthropic-ai/claude-agent-sdk": "0.3.328",
+    "@earendil-works/pi-agent-core": "^1.5.2",
+    "@earendil-works/pi-ai": "^1.5.2",
     "@earendil-works/pi-coding-agent": "^1.5.2",
     "@hono/zod-openapi": "^1.6.3",
     "@larksuiteoapi/node-sdk": "^1.76.0",

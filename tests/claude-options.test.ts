@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { z } from "zod";
 import type { ProjectConfig, ProjectRuntimeConfig } from "../src/domain/types.ts";
 import {
@@ -10,9 +11,9 @@ import { fakeSessionTools } from "./helpers/session-tools.ts";
 
 const project = (runtime: ProjectRuntimeConfig = {}): ProjectConfig => ({
   id: "p",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "P",
   description: "test",
-  routing: { projectId: "p" },
   runtime: { type: "claude", ...runtime },
 });
 

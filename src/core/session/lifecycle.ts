@@ -44,8 +44,6 @@ export interface SessionLifecycleDeps {
   readonly logger: Logger;
   /** Whether a session still has a wake-up pending; such a session is not archived. */
   readonly hasPendingJobs: (sessionId: string) => Promise<boolean>;
-  /** Sessions may be created without a repository (the global project). */
-  readonly allowWithoutRepository?: boolean | undefined;
 }
 
 /**
@@ -59,9 +57,6 @@ export class SessionLifecycle {
 
   async create(params: CreateSessionParams = {}): Promise<SessionRoute> {
     const { project, agents, store, events, logger } = this.deps;
-    if (!project.repository && !this.deps.allowWithoutRepository) {
-      throw new Error(`project ${project.id} has no repository`);
-    }
     const settings = agents.settingsFor(params.runtime);
     const sessionId = `ses_${randomUUID()}`;
     const workspacePath = params.workspacePath ?? (await this.deps.workspaces.create(sessionId));
@@ -79,7 +74,6 @@ export class SessionLifecycle {
       runtimeSessionId,
       ...agent,
       workspacePath,
-      configRevision: project.revision ?? 1,
       status: "active",
       source: params.source ?? "api",
       ...(params.owner ? { owner: params.owner } : {}),

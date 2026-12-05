@@ -16,7 +16,7 @@
   - `ProjectRuntime`：只做部件组装、生命周期编排（`start` / `stop`）和 `createContext()` 工厂，**不提供转发方法**，调用方直接访问其公开部件（`sessions`、`turns`、`scheduledJobs`、`tasks`、`pipelines`、`hooks`、`listeners`、`extensions`、`reloads`、`tools`、`agentTools`）。
   - `src/core/context/`：基于显式 `Origin` 构造统一能力上下文 `ProjectContext`（通知、产物、MCP、拉起会话、流水线、自定义事件、模板渲染、日志、取消信号）。
   - `src/core/modules/`：六类项目代码（tools、hooks、listeners、extensions、pipelines、tasks）共用的文件扫描、隔离打包导入和容错加载。
-  - `src/core/extensions/`：扩展 SDK（`defineExtension`）、加载与 `ProjectExtensions` 注册表；按内置 → 共享 → 项目的顺序加载，按 `project.yaml` 的 `extensions` 配置启停和校验选项，并整组替换扩展带来的工具。每轮的调用由 `src/core/session/extensions.ts` 负责，见 [Session 与 Agent Runtime](session-and-runtime.md)。
+  - `src/core/extensions/`：扩展 SDK（`defineExtension`）、加载与 `ProjectExtensions` 注册表；按内置 → 共享 → 项目的顺序加载，按 `project.ts` 的 `extensions` 配置启停和校验选项，并整组替换扩展带来的工具。每轮的调用由 `src/core/session/extensions.ts` 负责，见 [Session 与 Agent Runtime](session-and-runtime.md)。
   - `src/core/tools/`：工具注册表、按场景可见性过滤（`when`）、JSON Schema 生成、统一执行与审计脱敏。
 - **不负责**：具体任务/流水线/Hook/Listener 的业务调度细节（在各自目录）；HTTP 路由映射（在 `src/interfaces/gateway/`）。
 - **依赖方向**：核心能力均为必选构造依赖，缺失时构造即失败，不静默降级。
@@ -70,7 +70,7 @@ flowchart TB
 1. **文件筛选**：按文件名排序扫描 `.ts` 文件，自动跳过 `_*.ts`（共享辅助模块）、`*.d.ts`、`*.test.ts`、`*.spec.ts`；目录不存在视为 0 个模块。
 2. **隔离打包**：每次加载都在系统临时目录创建独立快照，使用 `Bun.build` 打包：
    - 指向项目目录（`rootDir`）内部的相对导入（如 `./_helper.ts`）会被打进快照，因此改辅助文件也能热生效；
-   - 指向项目目录外部的导入（如 `../../../src/...` SDK 与第三方包）保持 `external` 绝对路径，共享主进程的运行期类、Zod 实例和品牌标记；
+   - 指向项目目录外部的导入（`agent-orchestrator/sdk` 与第三方包）保持 `external` 绝对路径，共享主进程的运行期类、Zod 实例和品牌标记；
    - 自动改写源码中的 `import.meta.{url,dir,path,dirname,filename}` 为原始文件路径，保证相对读取提示词/配置文件不失效。
 3. **超时与故障隔离**：单个文件的构建 + 写入 + 导入共享 10 秒超时；任意文件报错只记 `error` 日志并跳过，不影响同目录其他文件；重复 ID 按文件名排序保留先加载的，后续跳过并记 `warn`。
 4. **热重载并发控制（`ProjectReload`）**：对同一 `kind` 的并发重载共享同一个在途 Promise（去重），不同 `kind` 严格串行排队执行；单个重载失败不影响后续重载。

@@ -1,4 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
+import { testConfig } from "./helpers/config.ts";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { SkillManager } from "../src/agents/skill-manager.ts";
@@ -17,7 +18,7 @@ function makeProject(id: string, projectDir: string): ProjectConfig {
     displayName: id,
     description: `Test project ${id}`,
     projectDir,
-    routing: { projectId: id, keywords: [id] },
+    routing: { keywords: [id] },
     repository: { url: `file://${projectDir}/repo`, baseBranch: "main" },
   };
 }
@@ -127,13 +128,14 @@ Be careful.`;
     const project = makeProject("proj-api", projDir);
     const store = new MemoryStore();
     const logger = new Logger({ level: "error" });
-    const appConfig = {
-      dataDir: path.join(testBaseDir, "data"),
-      artifactDir: path.join(testBaseDir, "artifacts"),
-      port: 0,
-      host: "localhost",
-      codex: {},
-    } as any;
+    const appConfig = testConfig({
+      storage: {
+        dataDir: path.join(testBaseDir, "data"),
+        artifactDir: path.join(testBaseDir, "artifacts"),
+        projectsDir: path.join(testBaseDir, "projects"),
+      },
+      server: { port: 0, host: "localhost" },
+    });
 
     const projectManager = new ProjectManager([project], store, appConfig, logger);
     const gateway = createGateway(appConfig, store, projectManager, logger);

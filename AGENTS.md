@@ -7,7 +7,9 @@ precedence.
 ## What This Project Is
 
 Agent Orchestrator is a self-hosted Bun/TypeScript service that runs long-lived, project-scoped
-coding agents. Each managed project (defined under `projects/<id>/`) gets its own agent runtime
+coding agents. It is a package: a project repository depends on it, configures it in
+`orchestrator.config.ts`, and starts it with its `orchestrator` command. Each managed project
+(defined under that repository's `projects/<id>/`) gets its own agent runtime
 (Codex, Claude Code, Pi, or an ACP agent such as Antigravity `agy`), its own Git worktree per
 session, and its own project code: scheduled tasks, pipelines, custom agent tools, and HTTP hooks.
 Users reach the agents through the Web Studio, the REST/SSE API, webhooks, and Feishu or WeCom
@@ -18,8 +20,8 @@ It is a personal project. That shapes how changes should be made:
 - Readability and maintainability come first. Prefer the straightforward design over a clever or
   defensive one.
 - Badly shaped existing code may be refactored directly. Do not keep old names, forwarding
-  methods, or compatibility layers alive; migrate callers, `projects/example`, and tests in the
-  same change.
+  methods, or compatibility layers alive; migrate callers, `example/`, and tests in the same
+  change.
 - Do not add large, special-cased workarounds. Vendor quirks belong inside the runtime adapter
   that needs them, not in shared code.
 - Extreme edge cases do not need elaborate handling. Fail clearly instead.
@@ -45,11 +47,13 @@ higher one; `tests/architecture.test.ts` enforces this.
   `src/features/` do not import each other at all; what they share belongs in `core` or `domain`.
 - A module goes in the lowest layer its users need: the core runs turns with tools and extensions,
   so those are in `core`; nothing in the core needs tasks or pipelines, so they are features.
-- `src/sdk/index.ts` is the only module project code imports. Nothing in `src/` imports it; add
-  every new project-code API there.
-- `src/main.ts` is the composition root: it loads config and projects, creates the `Store`,
-  `SessionManager`, `SessionStream`, `ProjectManager`, chat channels, the application services,
-  and the HTTP `Gateway`, and owns startup and shutdown order.
+- `src/sdk/index.ts` is the only module project code imports, as `agent-orchestrator/sdk`.
+  Nothing in `src/` imports it; add every new project-code API there.
+- `src/orchestrator.ts` is the composition root: `startOrchestrator(config)` loads the projects,
+  creates the `Store`, `SessionManager`, `SessionStream`, `ProjectManager`, chat channels, the
+  application services, and the HTTP `Gateway`, and owns startup and shutdown order.
+- `src/cli.ts` is the `orchestrator` command (`start`, `db migrate`, `check`): it loads
+  `orchestrator.config.ts` and calls into the rest. These two files sit above every layer.
 
 ### Interfaces
 
@@ -161,10 +165,13 @@ higher one; `tests/architecture.test.ts` enforces this.
 - `src/platform/notifications/`: one-way outbound notifications (provider registry + outbox).
   Keep it separate from the two-way `interfaces/channels/`.
 - `src/platform/workspace/`: base repository sync and one worktree per session on branch
-  `agent/<sessionId>`. The built-in `_global_` project shares the `projects/` directory read-only.
+  `agent/<sessionId>`; a project without a repository gives each session an empty directory. The
+  built-in `_global_` project shares the projects directory read-only.
 - `src/platform/observability/`: `Logger` and OpenTelemetry tracing.
-- `src/platform/config/`, `src/platform/mcp/`, `src/platform/artifacts/`,
-  `src/platform/format/`: config loading, MCP client, artifact storage, message formatting.
+- `src/platform/config/`: `defineConfig` / `orchestrator.config.ts` (the service) and
+  `defineProject` / `project.ts` (each project), both checked by zod schemas on load.
+- `src/platform/mcp/`, `src/platform/artifacts/`, `src/platform/format/`: MCP client, artifact
+  storage, message formatting.
 - `src/domain/`: shared types, canonical events, IDs, origins, turn input, pipeline records, and
   the `AppError` hierarchy.
 
@@ -174,24 +181,26 @@ higher one; `tests/architecture.test.ts` enforces this.
   `package.json`, `bun.lock`, Biome and Prettier config, and a looser `tsconfig.json` than the
   backend's. Its types are generated from the gateway's OpenAPI contract. See
   `docs/references/web-ui.md`.
-- `infra/agent-runtime-base/`, `docker-compose.yaml`: container images for deployment.
+- `example/`: a project repository laid out like the user's own, a workspace member that depends on
+  this package. Development runs the service from it (`bun run dev`).
+- `infra/agent-runtime-base/`: the base image project repositories build their images from.
 
 When behavior and a design document disagree, the code wins; most designs end with an
 implementation-notes section that records where the implementation diverged.
 
-## Managed Projects (`projects/`)
+## Project Repositories (`example/`)
 
-- Each project is `projects/<id>/` with `project.yaml`, optional `.env`, `scripts/init.sh` and
-  `scripts/sync.sh`, and optional `tasks/`, `pipelines/`, `tools/`, `hooks/`, `listeners/`,
-  `extensions/`, `.skills/`. `projects/.listeners/`, `projects/.extensions/` and
+- A project repository has `orchestrator.config.ts`, `.env`, and `projects/`. Each project is
+  `projects/<id>/` (the directory name is the id) with `project.ts`, optional `.env`,
+  `scripts/init.sh` and `scripts/sync.sh`, and optional `tasks/`, `pipelines/`, `tools/`, `hooks/`,
+  `listeners/`, `extensions/`, `.skills/`. `projects/.listeners/`, `projects/.extensions/` and
   `projects/.skills/` apply to every project.
-- Only `projects/example/`, `projects/AGENTS.md`, `projects/Taskfile.yaml`, and
-  `projects/*.example.*` are tracked. Other project directories are the user's local projects; do
-  not commit them.
-- `projects/example/` is the reference for every project-code SDK. Update it whenever an SDK or
-  project convention changes. Project code imports the orchestrator only from `src/sdk/index.ts`.
-- `projects/AGENTS.md` is not development guidance. It is the prompt that agents in the read-only
-  `_global_` workspace receive; edit it only to change that runtime behavior.
+- `example/` is the reference for every project-code SDK and for the repository layout. Update it
+  whenever an SDK or project convention changes; `orchestrator check` must pass on it. Project code
+  imports the orchestrator only as `agent-orchestrator/sdk`.
+- The user's own projects live in their own repositories, outside this one.
+- `example/projects/AGENTS.md` is not development guidance. It is the prompt that agents in the
+  read-only `_global_` workspace receive.
 
 ## Development Workflow
 
@@ -199,8 +208,8 @@ implementation-notes section that records where the implementation diverged.
 2. Keep changes scoped to the task. Preserve unrelated user changes in a dirty worktree.
 3. Add or update tests for every behavior change. A regression test should fail on the old code.
 4. Run targeted tests while iterating, then the checks listed under Validation before handing off.
-5. Never commit generated output (`dist/`, `web/dist/`, coverage, `.data/`), `config.yaml`,
-   `.env` files, or secrets.
+5. Never commit generated output (`dist/`, `web/dist/`, coverage, `.data/`), `.env` files, or
+   secrets.
 
 Use Bun for package management and scripts, in both the root and `web/`. Keep each `bun.lock` in
 sync when dependencies change; do not add npm, pnpm, or Yarn lockfiles.
@@ -211,7 +220,7 @@ sync when dependencies change; do not add npm, pnpm, or Yarn lockfiles.
 2. Run `bun run db:generate` and commit the new migration and its `meta/` snapshot together with
    the schema change. Do not hand-edit generated snapshots.
 3. Implement the change in both `MemoryStore` and `PostgresStore`, and cover it in tests.
-4. Existing databases are upgraded with `bun run db:init`.
+4. Existing databases are upgraded with `orchestrator db migrate` from the project repository.
 
 ### Live verification
 
@@ -252,7 +261,8 @@ Puppeteer, or other headless browser dependencies just to verify UI changes. Rel
 
 - Backend tests live in `tests/` and run with `bun test` (`bunfig.toml` sets the test root). They
   use `MemoryStore` and the `fake` runtime, so they need no database, network, or agent login.
-- Reuse the helpers in `tests/helpers/` (`createGateway` wires the gateway the way `main.ts` does;
+- Reuse the helpers in `tests/helpers/` (`createGateway` wires the gateway the way `orchestrator.ts` does;
+  `testConfig` gives a checked service configuration;
   project-context and session-tool helpers build contexts for tool and task tests).
 - Test business rules through the object that owns them (services, session parts, registries), not
   only through HTTP.
@@ -264,21 +274,21 @@ Puppeteer, or other headless browser dependencies just to verify UI changes. Rel
 Run from the repository root unless noted.
 
 ```bash
-bun run typecheck     # tsc --noEmit
+bun run typecheck     # tsc --noEmit, for the package and for example/
 bun run lint          # biome lint
-bun run formatCheck   # prettier --check src scripts tests
+bun run formatCheck   # prettier --check src scripts tests example
 bun test              # backend tests (tests/)
 bun run check         # all four above
-bun run build         # backend bundle
+cd example && bun run check   # orchestrator check: load every example project's code
 cd web && bun run check   # web format, unit tests, type check, and production build
 ```
 
 CI runs the backend and web checks in separate workflows, each only when its files change. Pushes
 to `main` and pull requests run every step; pushes to other branches skip the tests.
 
-Before handoff, run every check the change affects (always `bun run check`; `bun run build` for
-backend code; the web tests and build for anything under `web/` or any API contract the web
-uses). Report
+Before handoff, run every check the change affects (always `bun run check`; `orchestrator check`
+on `example/` for anything project code or configuration uses; the web tests and build for
+anything under `web/` or any API contract the web uses). Report
 commands that could not be run. Never claim a test or manual check passed unless it was actually
 executed.
 
@@ -305,9 +315,9 @@ contracts, and use `.agents/skills/orchestrator-docs/SKILL.md` with the template
   renaming a document.
 - Write documentation in clear, human-readable Chinese as local files in the repository, not in
   external document services.
-- Never expose information about local gitignored `projects/<id>/` projects (project names, repo
-  URLs, internal pipelines/tasks, or business details) in tracked documentation; use
-  `projects/example` or generic placeholders instead.
+- Never expose information about the user's own project repositories (project names, repo URLs,
+  internal pipelines/tasks, or business details) in tracked documentation; use `example/` or
+  generic placeholders instead.
 - Leave a new or substantially rewritten design document uncommitted until the user has reviewed it
   and asked for it to be committed.
 
@@ -347,8 +357,7 @@ title and this body:
 ## Testing
 
 - `bun run check`
-- `bun run build`
-- Any targeted, web, or live checks that were run.
+- Any targeted, example, web, or live checks that were run.
 
 ## Notes
 

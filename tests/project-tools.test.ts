@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { testConfig } from "./helpers/config.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -156,8 +157,8 @@ export default defineTool({
     expect(spec?.description).toBe("Project-customized notification tool");
   });
 
-  test("loads and executes the repository's projects/example/tools/current-time.ts template cleanly", async () => {
-    const exampleDir = path.resolve(import.meta.dir, "../projects/example");
+  test("loads and executes the example repository's projects/example/tools/current-time.ts template cleanly", async () => {
+    const exampleDir = path.resolve(import.meta.dir, "../example/projects/example");
     const loaded = await loadProjectTools(exampleDir, "example", new Logger({ sink: () => {} }));
     const timeTool = loaded.find((t) => t.name === "get_current_time");
     expect(timeTool).toBeDefined();
@@ -247,8 +248,6 @@ export default [
       description: "Test",
       projectDir,
       env: { API_REGION: "cn-shanghai" },
-      routing: { projectId: "shop" },
-      repository: { url: "", baseBranch: "main" },
       runtime: { type: "fake" },
     };
     const runtime = new ProjectRuntime({
@@ -308,8 +307,6 @@ export default defineTool({
         displayName: "Global",
         description: "Global",
         projectDir,
-        routing: { projectId: GLOBAL_PROJECT_ID },
-        repository: { url: "", baseBranch: "main" },
         runtime: { type: "fake" },
       },
       store,
@@ -373,18 +370,19 @@ export default [
       create: () => new FakeRuntime(),
     });
 
-    const config: AppConfig = {
+    const config = testConfig({
+      server: { host: "127.0.0.1", port: 7070 },
+      logging: { level: "error" },
+      storage: {
+        dataDir: path.join(root, "data"),
+        artifactDir: path.join(root, "artifacts"),
+        projectsDir: path.join(root, "projects"),
+      },
+      auth: { allowUnauthenticated: true },
+      router: { baseUrl: "http://localhost" },
+      channels: { feishu: { enabled: false } },
       defaultRuntime: "fake",
-      host: "127.0.0.1",
-      port: 7070,
-      logLevel: "error",
-      dataDir: path.join(root, "data"),
-      artifactDir: path.join(root, "artifacts"),
-      projectConfigPath: path.join(root, "projects"),
-      allowUnauthenticated: true,
-      routerBaseUrl: "http://localhost",
-      feishu: { enabled: false },
-    };
+    });
 
     const projectsConfig: ProjectConfig[] = [
       {
@@ -392,8 +390,6 @@ export default [
         displayName: "Shop",
         description: "Shop project",
         projectDir: shopDir,
-        routing: { projectId: "shop" },
-        repository: { url: "", baseBranch: "main" },
         runtime: { type: "fake" },
       },
       {
@@ -401,8 +397,6 @@ export default [
         displayName: "Empty",
         description: "No custom tools",
         projectDir: emptyDir,
-        routing: { projectId: "empty" },
-        repository: { url: "", baseBranch: "main" },
         runtime: { type: "fake" },
       },
     ];

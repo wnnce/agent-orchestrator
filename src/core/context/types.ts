@@ -112,7 +112,7 @@ export interface ProjectArtifacts {
 }
 
 export interface ProjectMcp {
-  /** Calls a tool on one of the project's MCP servers (`project.yaml` `runtime.mcpServers`). */
+  /** Calls a tool on one of the project's MCP servers (`project.ts` `runtime.mcpServers`). */
   call<T = unknown>(
     server: string,
     tool: string,

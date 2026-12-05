@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
 import { ErrorCode, NotFoundError } from "../src/domain/errors.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
@@ -6,20 +7,22 @@ import { Logger } from "../src/platform/observability/logger.ts";
 import { fetchPage } from "../src/platform/persistence/pagination.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const project: ProjectConfig = {
   id: "lookup-proj",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Lookup",
   description: "",
-  routing: { projectId: "lookup-proj", displayName: "Lookup", summary: "", keywords: [] },
   runtime: { type: "fake" },
-  repository: { url: "", baseBranch: "main" },
 };
 
-const config = {
-  dataDir: "/tmp/project-lookup-test-data",
-  artifactDir: "/tmp/project-lookup-test-artifacts",
-} as AppConfig;
+const config = testConfig({
+  storage: {
+    dataDir: "/tmp/project-lookup-test-data",
+    artifactDir: "/tmp/project-lookup-test-artifacts",
+  },
+});
 
 describe("ProjectManager lookups", () => {
   const store = new MemoryStore();

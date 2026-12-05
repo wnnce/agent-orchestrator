@@ -223,7 +223,6 @@ export class ProjectRuntime {
       artifacts: deps.artifacts,
       logger,
       hasPendingJobs: (sessionId) => this.scheduledJobs.hasPending(sessionId),
-      allowWithoutRepository: isGlobal,
     });
     this.tasks = new ProjectTasks({
       project,

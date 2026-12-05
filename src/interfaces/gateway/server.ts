@@ -83,8 +83,7 @@ export class Gateway {
 
     // 2. Health, Readiness & OpenAPI Docs (root paths, no authentication)
     const modelCatalog = new RuntimeModelCatalog({
-      modelsFile: this.config.runtimeModelsFile ?? "runtime-models.json",
-      logger: this.logger,
+      overrides: this.config.runtimeModels,
     });
     app.route("/", createHealthRouter());
     app.route("/", createDocsRouter(app));
@@ -100,11 +99,11 @@ export class Gateway {
 
     // Bearer authentication middleware scoped strictly to /api/v1 domain routes
     apiV1.use("*", async (c, next) => {
-      if (this.config.allowUnauthenticated || !this.config.apiToken) {
+      if (this.config.auth.allowUnauthenticated || !this.config.auth.token) {
         return next();
       }
       const auth = c.req.header("authorization");
-      if (auth === `Bearer ${this.config.apiToken}`) {
+      if (auth === `Bearer ${this.config.auth.token}`) {
         return next();
       }
       throw new UnauthorizedError("Missing or invalid Bearer API token");
@@ -149,7 +148,7 @@ export class Gateway {
   }
 
   private serveWebUi(app: OpenAPIHono): void {
-    const webDir = this.config.webDir;
+    const webDir = this.config.server.webDir;
     if (webDir && existsSync(path.join(webDir, "index.html"))) {
       mountWebUi(app, webDir);
       this.logger.info("web ui mounted", { webDir });
@@ -164,8 +163,8 @@ export class Gateway {
 
   listen(): Bun.Server<undefined> {
     return Bun.serve({
-      hostname: this.config.host,
-      port: this.config.port,
+      hostname: this.config.server.host,
+      port: this.config.server.port,
       fetch: this.app.fetch,
       idleTimeout: 0,
     });

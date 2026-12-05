@@ -1,4 +1,5 @@
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -41,12 +42,9 @@ describe("Session-Only Delayed Trigger / ScheduledJob (Minute-Level Delayed Queu
     await createLocalGitRepo(localRepo);
     dummyProject = {
       id: "proj_delay",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Delayed Trigger Project",
       description: "Project for delayed triggers",
-      routing: {
-        projectId: "proj_delay",
-        displayName: "Delayed Trigger Project",
-      },
       repository: { url: localRepo, baseBranch: "main" },
     };
   });

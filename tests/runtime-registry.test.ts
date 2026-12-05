@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import {
   RuntimeRegistry,
   createDefaultRuntimeRegistry,
@@ -20,35 +21,28 @@ import { type RuntimeAdapter, type RuntimeFactoryContext } from "../src/agents/a
 import path from "node:path";
 import os from "node:os";
 import fs from "node:fs/promises";
+import { testConfig } from "./helpers/config.ts";
 
 function createSampleProject(id: string, runtimeType?: string): ProjectConfig {
   return {
     id,
     displayName: `Project ${id}`,
     description: `Description for ${id}`,
-    routing: {
-      projectId: id,
-      displayName: `Project ${id}`,
-      summary: `Summary for ${id}`,
-      keywords: [id],
-    },
+    projectDir: EMPTY_PROJECT_DIR,
+    routing: { keywords: [id] },
     ...(runtimeType ? { runtime: { type: runtimeType } } : {}),
   };
 }
 
 function createSampleConfig(dataDir: string, artifactDir: string): AppConfig {
-  return {
-    port: 7070,
-    host: "127.0.0.1",
-    dataDir,
-    artifactDir,
-    projectConfigPath: path.join(dataDir, "projects"),
-    allowUnauthenticated: true,
-    routerModel: "gpt-4o",
-    routerBaseUrl: "http://localhost:8317/v1",
-    logLevel: "info",
-    feishu: { enabled: false },
-  };
+  return testConfig({
+    server: { port: 7070, host: "127.0.0.1" },
+    storage: { dataDir, artifactDir, projectsDir: path.join(dataDir, "projects") },
+    auth: { allowUnauthenticated: true },
+    router: { model: "gpt-4o", baseUrl: "http://localhost:8317/v1" },
+    logging: { level: "info" },
+    channels: { feishu: { enabled: false } },
+  });
 }
 
 describe("RuntimeRegistry", () => {
@@ -219,14 +213,10 @@ describe("ProjectManager Runtime Extensibility", () => {
 
     const project: ProjectConfig = {
       id: "custom-project",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Custom Agent Project",
       description: "Custom Agent Project Description",
-      routing: {
-        projectId: "custom-project",
-        displayName: "Custom Agent Project",
-        summary: "Custom Agent Project Summary",
-        keywords: ["custom"],
-      },
+      routing: { keywords: ["custom"] },
       runtime: { type: "third-party" },
     };
 
@@ -260,14 +250,10 @@ describe("ProjectManager Runtime Extensibility", () => {
 
     const project: ProjectConfig = {
       id: "unsupported-proj",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Unsupported Project",
       description: "Unsupported Project Description",
-      routing: {
-        projectId: "unsupported-proj",
-        displayName: "Unsupported Project",
-        summary: "Unsupported Project Summary",
-        keywords: ["unsupported"],
-      },
+      routing: { keywords: ["unsupported"] },
       runtime: {
         type: "non-existent-agent-type",
       },
@@ -292,18 +278,13 @@ describe("ProjectManager Runtime Extensibility", () => {
 
     const project: ProjectConfig = {
       id: "runtime-track-proj",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Runtime Track Project",
       description: "Testing session runtime tracking",
-      routing: {
-        projectId: "runtime-track-proj",
-        displayName: "Runtime Track Project",
-        summary: "Testing session runtime tracking",
-        keywords: ["track"],
-      },
+      routing: { keywords: ["track"] },
       runtime: {
         type: "fake",
       },
-      repository: { url: "", baseBranch: "main" },
     };
 
     const store = new MemoryStore();

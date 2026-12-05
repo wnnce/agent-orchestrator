@@ -24,23 +24,26 @@
 
 ### 2.2 平滑停服
 
-向 `bun run dist/main.js` 发送 `SIGTERM`（不要直接 `kill -9`）：
+向 `orchestrator start` 的进程发送 `SIGTERM` 或 `SIGINT`（不要直接 `kill -9`）：
 
 - 服务会按顺序停止 HTTP 监听 → 排空入站消息 → 关闭飞书/企微连接 → 停止流水线、任务、回合与定时唤醒 → 等待监听器收尾并排空通知队列 → 关闭数据库连接和 OTel 追踪。
 - 在日志中看到 `service shutdown completed` 即表示优雅退出完成。
 
 ### 2.3 构建、迁移与拉起
 
-1. **同步代码时保留运行时数据**：切勿覆盖 `config.yaml`、`.data/`、各项目下的 `.env` 和 `repos/`。
-2. **仅改动前端 `web/` 时**：在 `web/` 下执行 `bun run build` 生成 `web/dist/` 即可，`Gateway` 直接从磁盘读取静态文件，**不需要重启后端**。
-3. **改动后端代码或数据库 schema 时**：
+1. **同步代码时保留运行时数据**：切勿覆盖项目仓库的 `.env`、`.data/`、各项目下的 `.env` 和 `repos/`。
+2. **仅改动前端 `web/` 时**：在服务的 `web/` 下执行 `bun run build` 生成 `web/dist/` 即可，`Gateway` 直接从磁盘读取静态文件，**不需要重启后端**。
+3. **升级服务版本时**（项目仓库里更新 submodule 指向的提交，或更新链接的本地服务仓库）：
 
 ```bash
-bun run build
-cd web && bun install --frozen-lockfile && bun run build && cd ..
-bun run db:init
+bun install --frozen-lockfile
+(cd agent-orchestrator/web && bun install --frozen-lockfile && bun run build)
+bun run check        # 新版本下项目代码与配置都还能加载
+bun run db:migrate   # 使用 PostgreSQL 时
 bun run start
 ```
+
+服务直接运行 TS 源码，没有单独的构建步骤。
 
 ## 3. 验证方式
 
@@ -71,7 +74,7 @@ curl -X POST http://127.0.0.1:7070/api/v1/projects/<projectId>/reload/<kind>
 ## 5. 日志与 OpenTelemetry 链路追踪
 
 - **结构化日志**：输出 JSON 行，自动注入当前请求的 `traceId` 和 `spanId`，并对字段名包含 `token`、`secret`、`password`、`authorization`、`cookie`、`private_key`、`api_key` 的值自动脱敏为 `[REDACTED]`。
-- **OTel 链路追踪**：在 `config.yaml` 中开启 `tracing.enabled: true` 并配置 `endpoint`（OTLP/HTTP），或通过标准 `OTEL_*` 环境变量配置。每次 HTTP 请求都会返回 `x-trace-id` 与 `x-request-id` 响应头，方便跨接口、回合、工具、MCP、任务、流水线和监听器串联排查。
+- **OTel 链路追踪**：在 `orchestrator.config.ts` 中开启 `tracing.enabled: true` 并配置 `endpoint`（OTLP/HTTP），或通过标准 `OTEL_*` 环境变量配置。每次 HTTP 请求都会返回 `x-trace-id` 与 `x-request-id` 响应头，方便跨接口、回合、工具、MCP、任务、流水线和监听器串联排查。
 
 ## 6. 常见问题
 
@@ -85,5 +88,5 @@ curl -X POST http://127.0.0.1:7070/api/v1/projects/<projectId>/reload/<kind>
 
 ## 7. 相关文档
 
-- 配置说明：[配置参考](../references/config-and-project-yaml.md)
+- 配置说明：[配置参考](../references/configuration.md)
 - 存储与恢复机制：[Workspace 与持久化层](../architecture/workspace-and-persistence.md) · [Pipeline](../architecture/pipeline.md)

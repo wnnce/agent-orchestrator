@@ -21,7 +21,7 @@ what to look for. Thresholds are prompts to look closer, not automatic findings.
   chat-platform handling inside its channel directory.
 - **Rules sit where every caller passes through them.** A rule that only one entry point (one HTTP
   route) applies is bypassed by the others (webhook, chat, tools, tasks).
-- **Layers are respected.** Routes are thin (section 5). `src/main.ts` assembles; `ProjectRuntime`
+- **Layers are respected.** Routes are thin (section 5). `src/orchestrator.ts` assembles; `ProjectRuntime`
   only assembles a project and does not get forwarding methods. Shared code does not branch on a
   runtime type or channel name.
 - **Dependencies point one way.** New imports do not point from a lower module (`domain/`,
@@ -35,7 +35,7 @@ what to look for. Thresholds are prompts to look closer, not automatic findings.
   `fetchPage`, `withSpan` / `startSpan`, the `AppError` classes, `createContext`, `defineTool` and
   the other SDKs, the test helpers.
 - **No leftovers.** Replaced code, old names, forwarding methods, compatibility shims, and flags
-  for the old behavior are removed, and callers, `projects/example/`, tests, and docs are migrated.
+  for the old behavior are removed, and callers, `example/`, tests, and docs are migrated.
 - **No speculative structure.** No interface with one implementation "for later", no config knob
   nobody sets, no handling for states that cannot occur.
 
@@ -101,7 +101,7 @@ Also look for:
   minimum the callers need.
 - More than two optional parameters become an options object. Inputs and records are `readonly`.
 - The project SDKs (`defineTool`, `defineTask`, `definePipeline` / `node.*`, `defineHook`, the
-  context types) are a contract for `projects/*`. A change to them updates `projects/example/` and
+  context types) are a contract for project repositories. A change to them updates `example/` and
   `docs/references/`.
 - Built-in agent tool names and parameters are referenced by project prompts; changing them needs
   a reason and a migration.
@@ -188,4 +188,4 @@ Judge with the `orchestrator-testing` skill. In short:
   `_global_` workspace stays read-only.
 - **Hygiene**: no generated output, local config, `.env`, or local `projects/*` directories; no
   hand edits under `src/runtime/codex/generated/`; configuration changes are reflected in
-  `config.example.yaml` or `projects/example/`; docs describing changed behavior are updated.
+  `example/`; docs describing changed behavior are updated.

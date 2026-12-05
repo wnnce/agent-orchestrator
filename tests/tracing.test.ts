@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -16,7 +17,6 @@ import { defineTool, type ToolContext, ToolRegistry } from "../src/core/tools/in
 import { testContextServices, testProject } from "./helpers/project-context.ts";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
-import { loadConfig } from "../src/platform/config/service.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
 import type { Gateway } from "../src/interfaces/gateway/server.ts";
 import { createGateway } from "./helpers/gateway.ts";
@@ -41,6 +41,7 @@ import { TaskEngine } from "../src/features/tasks/engine.ts";
 import type { TaskDefinition } from "../src/features/tasks/types.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const PIPELINE_SDK_PATH = path.resolve(import.meta.dir, "../src/sdk/index.ts");
 
@@ -122,18 +123,13 @@ describe("tracing setup", () => {
     expect(JSON.parse(lines[0]!)).not.toHaveProperty("traceId");
   });
 
-  test("reads the tracing section of the service config", async () => {
-    const dir = await tempDir("ao-tracing-config-");
-    const file = path.join(dir, "config.yaml");
-    await writeFile(file, "tracing:\n  enabled: true\n  sampleRate: 0.25\n", "utf8");
-    expect((await loadConfig(file)).tracing).toEqual({
+  test("reads the tracing section of the service config", () => {
+    expect(testConfig({ tracing: { enabled: true, sampleRate: 0.25 } }).tracing).toEqual({
       enabled: true,
       headers: {},
       sampleRate: 0.25,
     });
-
-    await writeFile(file, "server:\n  port: 7071\n", "utf8");
-    expect((await loadConfig(file)).tracing).toEqual({
+    expect(testConfig({ server: { port: 7071 } }).tracing).toEqual({
       enabled: false,
       headers: {},
       sampleRate: 1,
@@ -188,17 +184,18 @@ describe("tracing setup", () => {
 
 describe("HTTP tracing", () => {
   function createLoggedGateway(lines: string[]): Gateway {
-    const config: AppConfig = {
-      port: 7070,
-      host: "127.0.0.1",
-      dataDir: "/tmp/tracing-gateway-data",
-      artifactDir: "/tmp/tracing-gateway-artifacts",
-      projectConfigPath: "/tmp/tracing-gateway-projects",
-      allowUnauthenticated: true,
-      routerBaseUrl: "http://localhost:8317/v1",
-      logLevel: "info",
-      feishu: { enabled: false },
-    };
+    const config = testConfig({
+      server: { port: 7070, host: "127.0.0.1" },
+      storage: {
+        dataDir: "/tmp/tracing-gateway-data",
+        artifactDir: "/tmp/tracing-gateway-artifacts",
+        projectsDir: "/tmp/tracing-gateway-projects",
+      },
+      auth: { allowUnauthenticated: true },
+      router: { baseUrl: "http://localhost:8317/v1" },
+      logging: { level: "info" },
+      channels: { feishu: { enabled: false } },
+    });
     const store = new MemoryStore();
     const logger = new Logger({ sink: (line) => lines.push(line) });
     return createGateway(config, store, new ProjectManager([], store, config, logger), logger);
@@ -315,10 +312,9 @@ describe("agent turn tracing", () => {
     const agent = new ToolCallingRuntime();
     const project: ProjectConfig = {
       id: "traced",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Traced",
       description: "test",
-      routing: { projectId: "traced" },
-      repository: { url: "", baseBranch: "main" },
       runtime: { type: "fake", model: "gpt-test" },
     };
     const runtime = new ProjectRuntime({
@@ -519,9 +515,7 @@ export default definePipeline({
       id: "traced",
       displayName: "Traced",
       description: "test",
-      routing: { projectId: "traced" },
       projectDir,
-      repository: { url: "", baseBranch: "main" },
       runtime: { type: "fake" },
     };
     const dataDir = path.join(root, "data");

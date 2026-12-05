@@ -71,13 +71,13 @@ Run cron tasks in Markdown (delegated to an agent) or TypeScript (deterministic 
 
 ### Chat-driven coding sessions
 
-Mention the bot in Feishu or WeCom to start a session in the matching repository, follow live progress, steer or cancel an active turn, and keep the conversation pinned to its workspace. Telegram users can message an allowlisted bot in a private chat or topic, follow streaming replies, and use `/cancel` or `/close`. [Telegram configuration](docs/references/config-and-project-yaml.md#telegram-私聊)
+Mention the bot in Feishu or WeCom to start a session in the matching repository, follow live progress, steer or cancel an active turn, and keep the conversation pinned to its workspace. Telegram users can message an allowlisted bot in a private chat or topic, follow streaming replies, and use `/cancel` or `/close`. [Telegram configuration](docs/references/configuration.md#telegram-私聊)
 
 ### Webhook-triggered workflows
 
 Expose project webhooks at `/hooks/<project>/<hook>` to verify payloads from GitHub, Jira, or internal systems and kick off sessions or pipelines automatically.
 
-A reference project covering all of these lives in [`projects/example/`](projects/example/).
+A reference project covering all of these lives in [`example/projects/example/`](example/projects/example/).
 
 ## Quick Start
 
@@ -89,6 +89,10 @@ A reference project covering all of these lives in [`projects/example/`](project
 
 ### Build and run
 
+The orchestrator is a package. Your own repository depends on it and holds the service
+configuration (`orchestrator.config.ts`) and your projects (`projects/<id>/project.ts` and their
+code); [`example/`](example/) is such a repository. To try it from a clone:
+
 ```bash
 git clone https://github.com/wnnce/agent-orchestrator.git
 cd agent-orchestrator
@@ -96,11 +100,9 @@ cd agent-orchestrator
 bun install
 cd web && bun install && bun run build && cd ..
 
-cp config.example.yaml config.yaml
-# Set storage.databaseUrl if using PostgreSQL, then run:
-bun run db:init
-
-bun run dev
+cd example
+cp .env.example .env    # set DATABASE_URL to use PostgreSQL, then: bun run db:migrate
+bun run start
 ```
 
 The default configuration starts:
@@ -123,13 +125,13 @@ curl -X POST http://127.0.0.1:7070/api/v1/sessions \
   -d '{"projectId": "my-app", "query": "Summarize recent changes"}'
 ```
 
-For Docker setup and production deployment, see [Getting Started](docs/guides/getting-started.md).
+For your own repository, Docker and production deployment, see [Getting Started](docs/guides/getting-started.md).
 
 ## Core Concepts
 
 | Concept | Role |
 | --- | --- |
-| **Project** | A managed repository and its configuration, scripts, tasks, pipelines, tools, hooks, and listeners under `projects/<id>/`. |
+| **Project** | Optionally a managed repository, with its configuration, scripts, tasks, pipelines, tools, hooks, and listeners under `projects/<id>/`. |
 | **Session** | A long-lived conversation pinned to one project, with serialized turns, live event streaming, and an isolated Git worktree. |
 | **Pipeline** | A linear workflow of agent, code, and human stages with typed handoffs, loop limits, structured human waits, and cleanup handlers. |
 | **Task** | A cron-scheduled Markdown or TypeScript job with persistent state across runs. |
@@ -151,7 +153,7 @@ For Docker setup and production deployment, see [Getting Started](docs/guides/ge
 
 ```bash
 bun run check             # Type check, lint, format check, and backend tests
-bun run build             # Build backend bundle
+bun run dev               # Run the service from example/, restarting on changes
 cd web && bun run check   # Web format check, tests, type check, and build
 ```
 
@@ -159,23 +161,18 @@ Repository layout:
 
 ```text
 src/
-  gateway/        HTTP API, OpenAPI contracts, and Web Studio static serving
-  app/            Shared session and inbound message services
-  project/        Project lifecycle, context factory, and hot reload
-  session/        Session state, turn queue, event stream, and wake-up jobs
-  runtime/        Coding agent adapters and event normalizers
-  pipeline/       Pipeline state machine, scheduler, code runner, and cleanups
-  task/           Scheduled Markdown and TypeScript tasks
-  hooks/          Project HTTP hooks
-  events/         In-process domain event bus
-  listeners/      Event listeners and alert presets
-  tools/          Tool registry, audit, and built-in agent tools
-  workspace/      Base repo sync and Git worktrees
-  persistence/    Store interface, Drizzle schema, Postgres and memory stores
-  channels/       Feishu, WeCom, and Telegram chat channels
-  notifications/  Outbound notification providers and outbox
+  cli.ts          The orchestrator command: start, db migrate, check
+  orchestrator.ts startOrchestrator(): assembles and starts the service
+  sdk/            agent-orchestrator/sdk, the only module project code imports
+  domain/         Shared types, schemas, errors and events
+  platform/       Config, persistence, workspaces, MCP, notifications, observability
+  agents/         Coding agent adapters and event normalizers
+  core/           Sessions, project context, tools, extensions, memory, events
+  features/       Tasks, pipelines, hooks, listeners
+  application/    Project runtimes, routing, shared services
+  interfaces/     HTTP gateway and chat channels
+example/          A project repository using the package
 web/              Web Studio frontend
-projects/         Managed project definitions (example included)
 database/         SQL migrations
 docs/             Architecture, guides, references, designs, and ADRs
 ```
@@ -191,7 +188,7 @@ Full index: [docs/README.md](docs/README.md) (in Chinese).
 | [Authoring Projects](docs/guides/authoring-projects.md) | How to configure a project and add tasks, pipelines, tools, hooks, and listeners. |
 | [Operations](docs/guides/operations.md) | Upgrades, migrations, hot reload, logging, and tracing. |
 | [Runtime Setup](docs/references/runtime-setup.md) | Native configuration boundaries for supported coding agent runtimes. |
-| [Config Reference](docs/references/config-and-project-yaml.md) | `config.yaml` and `project.yaml` schema reference. |
+| [Config Reference](docs/references/configuration.md) | `orchestrator.config.ts` and `project.ts` reference. |
 | [Pipeline SDK](docs/references/pipeline-sdk.md) | Authoring TypeScript pipelines, human waits, and cleanups. |
 | [Architecture](docs/architecture/README.md) | Subsystem internals, state machines, and recovery behavior. |
 | [Designs & ADRs](docs/designs/README.md) | Design proposals and architectural decision records. |

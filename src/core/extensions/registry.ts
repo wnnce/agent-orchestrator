@@ -6,7 +6,7 @@ import type { ToolRegistry } from "../tools/registry.ts";
 import { loadExtensions, toLoadedExtension, type LoadedExtension } from "./loader.ts";
 import type { DefinedExtension } from "./sdk.ts";
 
-/** An extension a project runs, with its settings from `project.yaml` already validated. */
+/** An extension a project runs, with its settings from `project.ts` already validated. */
 export interface ActiveExtension extends LoadedExtension {
   readonly options: unknown;
 }
@@ -24,7 +24,7 @@ export interface ProjectExtensionsDeps {
   readonly logger: Logger;
 }
 
-/** What an extension without an options schema accepts in `project.yaml`: nothing. */
+/** What an extension without an options schema accepts in `project.ts`: nothing. */
 const NO_OPTIONS = z.object({}).strict();
 
 /**
@@ -66,7 +66,7 @@ export class ProjectExtensions {
       if (enabled === false) continue;
       const parsed = (extension.optionsSchema ?? NO_OPTIONS).safeParse(options);
       if (!parsed.success) {
-        logger.error("extension skipped: invalid settings in project.yaml", {
+        logger.error("extension skipped: invalid settings in project.ts", {
           ...fields,
           error: parsed.error.issues.map((issue) => issue.message).join("; "),
         });
@@ -89,7 +89,7 @@ export class ProjectExtensions {
     }
     for (const id of Object.keys(settings)) {
       if (!seen.has(id)) {
-        logger.error("project.yaml configures an extension that does not exist", {
+        logger.error("project.ts configures an extension that does not exist", {
           projectId: project.id,
           extensionId: id,
         });

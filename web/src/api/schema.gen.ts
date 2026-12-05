@@ -2724,14 +2724,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Session metadata, project routing info, and usage summary */
+                /** @description Session metadata, its project, and usage summary */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            project: components["schemas"]["ProjectRouting"];
+                            project: components["schemas"]["ProjectInfo"];
                             session: components["schemas"]["SessionRoute"];
                             usage: components["schemas"]["SessionUsageSummary"];
                         };
@@ -4374,6 +4374,11 @@ export interface components {
             name: string;
             path: string;
         };
+        ProjectInfo: {
+            description: string;
+            displayName: string;
+            projectId: string;
+        };
         ProjectListener: {
             description?: string;
             id: string;
@@ -4548,14 +4553,6 @@ export interface components {
                 total: number;
             };
         };
-        ProjectRouting: {
-            displayName?: string;
-            jiraProjectKeys?: string[];
-            keywords?: string[];
-            projectId: string;
-            routingHints?: string[];
-            summary?: string;
-        };
         ProjectSkill: {
             description?: string;
             dirPath?: string;
@@ -4568,7 +4565,9 @@ export interface components {
             skillFilePath?: string;
             source?: string;
         };
-        ProjectSummary: components["schemas"]["ProjectRouting"] & {
+        ProjectSummary: components["schemas"]["ProjectInfo"] & {
+            hints: string[];
+            keywords: string[];
             /** @description Configured repository URL */
             repository?: string;
             runtime: {
@@ -4627,7 +4626,6 @@ export interface components {
             updatedAt?: string;
         };
         SessionRoute: {
-            configRevision: number;
             createdAt?: string;
             cursors?: {
                 [key: string]: number;

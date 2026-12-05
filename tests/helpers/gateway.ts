@@ -5,7 +5,7 @@ import type { Logger } from "../../src/platform/observability/logger.ts";
 import type { Store } from "../../src/platform/persistence/store.ts";
 import type { ProjectManager } from "../../src/application/project/manager.ts";
 
-/** A gateway wired the way `src/main.ts` wires it, without chat channels. */
+/** A gateway wired the way `src/orchestrator.ts` wires it, without chat channels. */
 export function createGateway(
   config: AppConfig,
   store: Store,

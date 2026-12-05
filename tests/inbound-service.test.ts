@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { createAppServices } from "../src/application/services/index.ts";
 import type {
   ChannelHooks,
@@ -11,21 +12,23 @@ import type { ProjectConfig, SessionRoute } from "../src/domain/types.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const project: ProjectConfig = {
   id: "inbound-proj",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Inbound",
   description: "",
-  routing: { projectId: "inbound-proj", displayName: "Inbound", summary: "", keywords: [] },
   runtime: { type: "fake" },
-  repository: { url: "", baseBranch: "main" },
 };
 
-const config = {
-  dataDir: "/tmp/inbound-service-test-data",
-  artifactDir: "/tmp/inbound-service-test-artifacts",
-  routerBaseUrl: "http://localhost:1/v1",
-} as AppConfig;
+const config = testConfig({
+  storage: {
+    dataDir: "/tmp/inbound-service-test-data",
+    artifactDir: "/tmp/inbound-service-test-artifacts",
+  },
+  router: { baseUrl: "http://localhost:1/v1" },
+});
 
 /** Records what the inbound service asks of its channel. */
 class RecordingChannel implements ChannelHooks {

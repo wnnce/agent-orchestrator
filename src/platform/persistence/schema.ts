@@ -62,7 +62,6 @@ export const sessions = pgTable(
     projectId: varchar("project_id", { length: 100 }).notNull(),
     projectRuntimeId: varchar("project_runtime_id", { length: 100 }).notNull(),
     runtimeSessionId: varchar("runtime_session_id", { length: 100 }),
-    configRevision: integer("config_revision").notNull().default(1),
     status: varchar("status", { length: 50 }).$type<SessionStatus>().notNull(),
     source: varchar("source", { length: 50 }).notNull().default("unknown"),
     runtime: varchar("runtime", { length: 50 }).notNull().default("unknown"),

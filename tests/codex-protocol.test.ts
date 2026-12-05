@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ProjectConfig } from "../src/domain/types.ts";
@@ -58,9 +59,9 @@ describe("Codex app-server protocol", () => {
     events = [];
     const project: ProjectConfig = {
       id: "codex-protocol",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Codex Protocol",
       description: "test",
-      routing: { projectId: "codex-protocol" },
       runtime: { type: "codex" },
     };
     context = { project, workspacePath: root, onEvent: (event) => void events.push(event) };

@@ -1,26 +1,30 @@
 import { z } from "zod";
 import { REASONING_EFFORTS } from "./types.ts";
 
-export const gitIdentitySchema = z.object({
+export const gitIdentitySchema = z.strictObject({
   name: z.string().min(1).optional(),
   email: z.string().optional(),
 });
 
-export const repoAuthConfigSchema = z.object({
-  type: z.enum(["ssh-key", "token"]),
-  key: z.string().optional(),
-  keyPath: z.string().optional(),
-  keyEnv: z.string().optional(),
-  keyContent: z.string().optional(),
-  keyContentEnv: z.string().optional(),
-  token: z.string().optional(),
-  tokenEnv: z.string().optional(),
-});
+/** SSH with a private key, given as PEM text (or base64 of it) or as a key file; or an HTTP token. */
+export const repoAuthConfigSchema = z.discriminatedUnion("type", [
+  z
+    .strictObject({
+      type: z.literal("ssh-key"),
+      privateKey: z.string().trim().min(1).optional(),
+      /** Relative to the project directory. */
+      keyPath: z.string().trim().min(1).optional(),
+    })
+    .refine((auth) => (auth.privateKey === undefined) !== (auth.keyPath === undefined), {
+      message: "ssh-key auth needs privateKey or keyPath, not both",
+    }),
+  z.strictObject({ type: z.literal("token"), token: z.string().trim().min(1) }),
+]);
 
-/** A project's repository. An empty `url` gives each session a plain directory without git. */
+/** A project's repository: each session works in its own git worktree of it. */
 export const repositoryConfigSchema = z.strictObject({
-  url: z.string(),
-  baseBranch: z.string().min(1),
+  url: z.string().trim().min(1),
+  baseBranch: z.string().trim().min(1).default("main"),
   /** A local checkout to use as the base repository, relative to the project directory. */
   path: z.string().min(1).optional(),
   auth: repoAuthConfigSchema.optional(),
@@ -28,14 +32,13 @@ export const repositoryConfigSchema = z.strictObject({
 });
 
 export const mcpServerConfigSchema = z
-  .object({
+  .strictObject({
     name: z.string().min(1),
     url: z.string().url().optional(),
     command: z.string().min(1).optional(),
     args: z.array(z.string()).optional(),
     auth: z.string().min(1).optional(),
     headers: z.record(z.string(), z.string()).optional(),
-    http_headers: z.record(z.string(), z.string()).optional(),
     required: z.boolean().optional(),
     startupTimeoutSec: z.number().positive().optional(),
     toolTimeoutSec: z.number().positive().optional(),
@@ -58,26 +61,18 @@ export const mcpServerConfigSchema = z
     }
   });
 
-export const routingDescriptionSchema = z.object({
-  projectId: z.string().min(1),
-  displayName: z.string().optional(),
-  summary: z.string().optional(),
-  keywords: z.array(z.string()).optional().default([]),
-  jiraProjectKeys: z.array(z.string()).optional().default([]),
-  routingHints: z.array(z.string()).optional().default([]),
-});
+/** An empty string, as an unset environment variable gives in a configuration, counts as unset. */
+const unsetWhenEmpty = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
 
 export const notificationConfigSchema = z
-  .object({
+  .strictObject({
     type: z.string().min(1),
     name: z.string().min(1),
-    url: z.string().url().optional(),
-    secret: z.string().min(1).optional(),
-    botToken: z.string().min(1).optional(),
-    chatId: z
-      .union([z.string(), z.number()])
-      .transform((v) => String(v))
-      .optional(),
+    url: unsetWhenEmpty(z.url()),
+    secret: unsetWhenEmpty(z.string()),
+    botToken: unsetWhenEmpty(z.string()),
+    chatId: unsetWhenEmpty(z.union([z.string(), z.number()]).transform((v) => String(v))),
     enabled: z.boolean().optional(),
   })
   .superRefine((config, ctx) => {
@@ -100,96 +95,57 @@ export const notificationConfigSchema = z
     }
   });
 
-export const projectMetaConfigSchema = z.object({
-  id: z
-    .string()
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)
+/** What a project's `project.ts` declares; the project's id is the name of its directory. */
+export const projectFileSchema = z.strictObject({
+  displayName: z.string().trim().min(1),
+  /** What the project is about; the router reads it to pick a project for a message. */
+  description: z.string().trim().min(1),
+  /** A disabled project is not loaded. */
+  enabled: z.boolean().default(true),
+  routing: z
+    .strictObject({
+      /** Words that route a message straight to this project. */
+      keywords: z.array(z.string().trim().min(1)).default([]),
+      /** More guidance for the model that picks a project. */
+      hints: z.array(z.string().trim().min(1)).default([]),
+    })
+    .prefault({}),
+  runtime: z
+    .strictObject({
+      /** Runtime adapter; defaults to the service's `defaultRuntime`. */
+      type: z.string().min(1).optional(),
+      /** Interpreted by the runtime; defaults to the runtime's own default model. */
+      model: z.string().min(1).optional(),
+      /** Runtimes ignore levels they do not support. */
+      reasoningEffort: z.enum(REASONING_EFFORTS).optional(),
+      /** Added to the MCP servers of the runtime's own configuration. */
+      mcpServers: z.array(mcpServerConfigSchema).optional(),
+    })
     .optional(),
-  displayName: z.string().min(1).optional(),
-  description: z.string().min(1).optional(),
-  tags: z.array(z.string()).optional(),
-  enabled: z.boolean().optional(),
+  session: z
+    .strictObject({
+      /** Inactivity after which a session's runtime is released (default 30 minutes). */
+      idleTimeoutMs: z.number().int().positive().optional(),
+      /** Inactivity after which a session is archived and its workspace removed (default 1 hour). */
+      archiveTimeoutMs: z.number().int().positive().optional(),
+    })
+    .optional(),
+  vars: z
+    .record(
+      z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/),
+      z.union([z.string(), z.number(), z.boolean()]),
+    )
+    .optional(),
+  /** Without one, each session and pipeline run gets an empty directory and no git. */
+  repository: repositoryConfigSchema.optional(),
+  notifications: z.array(notificationConfigSchema).optional(),
+  extensions: z
+    .record(
+      z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/),
+      z.looseObject({ enabled: z.boolean().optional() }),
+    )
+    .optional(),
 });
 
-export const projectConfigSchema = z
-  .preprocess(
-    (val) => {
-      if (typeof val === "object" && val !== null && !Array.isArray(val)) {
-        const obj = { ...(val as Record<string, unknown>) };
-        const parent = obj.project as Record<string, unknown> | undefined;
-        if (parent && typeof parent === "object" && !Array.isArray(parent)) {
-          if (obj.id === undefined && parent.id !== undefined) obj.id = parent.id;
-          if (obj.displayName === undefined && parent.displayName !== undefined)
-            obj.displayName = parent.displayName;
-          if (obj.description === undefined && parent.description !== undefined)
-            obj.description = parent.description;
-          if (obj.tags === undefined && parent.tags !== undefined) obj.tags = parent.tags;
-          if (obj.enabled === undefined && parent.enabled !== undefined)
-            obj.enabled = parent.enabled;
-        }
-        if (!obj.routing && obj.id) {
-          obj.routing = {
-            projectId: obj.id,
-            displayName: obj.displayName ?? obj.id,
-            summary: obj.description ?? obj.displayName ?? obj.id,
-          };
-        } else if (typeof obj.routing === "object" && obj.routing !== null && obj.id) {
-          const routing = { ...(obj.routing as Record<string, unknown>) };
-          if (!routing.projectId) routing.projectId = obj.id;
-          obj.routing = routing;
-        }
-        return obj;
-      }
-      return val;
-    },
-    z.strictObject({
-      id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/),
-      revision: z.number().int().positive().optional(),
-      displayName: z.string().min(1),
-      description: z.string().min(1),
-      projectDir: z.string().optional(),
-      tags: z.array(z.string()).optional(),
-      enabled: z.boolean().optional(),
-      project: projectMetaConfigSchema.optional(),
-      routing: routingDescriptionSchema,
-      runtime: z
-        .strictObject({
-          type: z.string().min(1).optional(),
-          model: z.string().min(1).optional(),
-          reasoningEffort: z.enum(REASONING_EFFORTS).optional(),
-          mcpServers: z.array(mcpServerConfigSchema).optional(),
-        })
-        .optional(),
-      session: z
-        .strictObject({
-          idleTimeoutMs: z.number().int().positive().optional(),
-          archiveTimeoutMs: z.number().int().positive().optional(),
-        })
-        .optional(),
-      vars: z
-        .record(
-          z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/),
-          z.union([z.string(), z.number(), z.boolean()]),
-        )
-        .optional(),
-      env: z.record(z.string(), z.string()).optional(),
-      repository: repositoryConfigSchema.optional(),
-      credentials: z.record(z.string(), z.string()).optional(),
-      notifications: z.array(notificationConfigSchema).optional(),
-      extensions: z
-        .record(
-          z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/),
-          z.looseObject({ enabled: z.boolean().optional() }),
-        )
-        .optional(),
-    }),
-  )
-  .superRefine((project, ctx) => {
-    if (project.routing.projectId !== project.id) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["routing", "projectId"],
-        message: "routing.projectId must match id",
-      });
-    }
-  });
+/** A project id, which is the name of the project's directory. */
+export const PROJECT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;

@@ -62,7 +62,7 @@ export interface ExtensionSpec<TOptions extends z.ZodType = z.ZodType> {
   /** A name for people, shown in logs and listings. */
   readonly name: string;
   readonly description?: string | undefined;
-  /** Validates the extension's settings in `project.yaml`; no settings are accepted without it. */
+  /** Validates the extension's settings in `project.ts`; no settings are accepted without it. */
   readonly options?: TOptions | undefined;
   /** Agent tools the extension brings; offered while the extension is enabled. */
   readonly tools?: readonly ToolDefinition[] | undefined;

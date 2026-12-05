@@ -41,8 +41,8 @@ describe("source layers", () => {
     expect(violations, describeViolations(violations)).toEqual([]);
   });
 
-  test("the example project imports the orchestrator only through the sdk", async () => {
-    const violations = await projectViolations(ROOT, path.join(ROOT, "projects", "example"));
+  test("the example repository imports the orchestrator only through the sdk", async () => {
+    const violations = await projectViolations(ROOT, path.join(ROOT, "example"));
     expect(violations, describeViolations(violations)).toEqual([]);
   });
 });
@@ -57,7 +57,8 @@ describe("layer checks", () => {
       "src/features/tasks/engine.ts": ["src/core/session/turns.ts"],
       "src/application/project/runtime.ts": ["src/features/tasks/engine.ts"],
       "src/interfaces/gateway/app.ts": ["src/application/project/runtime.ts"],
-      "src/main.ts": ["src/interfaces/gateway/app.ts"],
+      "src/orchestrator.ts": ["src/interfaces/gateway/app.ts"],
+      "src/cli.ts": ["src/orchestrator.ts", "src/platform/config/config.ts"],
       "src/sdk/index.ts": ["src/features/tasks/engine.ts", "src/core/session/turns.ts"],
     });
     expect(await sourceViolations(root)).toEqual([]);
@@ -111,14 +112,23 @@ describe("layer checks", () => {
     ]);
   });
 
-  test("project code reaching into src/ past the sdk is reported", async () => {
-    const root = await tree({
-      "src/sdk/index.ts": [],
-      "src/features/tasks/sdk.ts": [],
-      "projects/demo/tasks/ok.ts": ["src/sdk/index.ts"],
-      "projects/demo/tasks/bad.ts": ["src/features/tasks/sdk.ts"],
-    });
-    const violations = await projectViolations(root, path.join(root, "projects", "demo"));
-    expect(violations.map((v) => v.file)).toEqual(["projects/demo/tasks/bad.ts"]);
+  test("project code using the orchestrator past its sdk, or leaving the repository, is reported", async () => {
+    const repo = await tree({ "repo/projects/demo/lib/util.ts": [] });
+    const write = async (file: string, specifier: string) => {
+      const full = path.join(repo, "repo", file);
+      await mkdir(path.dirname(full), { recursive: true });
+      await writeFile(full, `import { x } from "${specifier}";\n`);
+    };
+    await write("orchestrator.config.ts", "agent-orchestrator/sdk");
+    await write("projects/demo/tasks/ok.ts", "../lib/util.ts");
+    await write("projects/demo/tasks/deep.ts", "agent-orchestrator/src/core/tools/types.ts");
+    await write("projects/demo/tasks/root.ts", "agent-orchestrator");
+    await write("projects/demo/tasks/escape.ts", "../../../../src/sdk/index.ts");
+    const violations = await projectViolations(repo, path.join(repo, "repo"));
+    expect(violations.map((v) => v.file).sort()).toEqual([
+      "repo/projects/demo/tasks/deep.ts",
+      "repo/projects/demo/tasks/escape.ts",
+      "repo/projects/demo/tasks/root.ts",
+    ]);
   });
 });

@@ -96,9 +96,9 @@ function runBench(
 
 const sampleProject: ProjectConfig = {
   id: "example-service",
+  projectDir: "/srv/projects/demo",
   displayName: "Example Service",
   description: "Benchmark project configuration",
-  routing: { projectId: "example-service" },
   repository: {
     url: "git@github.com:example/example-service.git",
     baseBranch: "main",

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -6,39 +7,35 @@ import { createGateway } from "./helpers/gateway.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
-import type { AppConfig } from "../src/platform/config/config.ts";
+import type { OrchestratorConfig } from "../src/platform/config/config.ts";
 import type { ProjectConfig } from "../src/domain/types.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const sampleProject: ProjectConfig = {
   id: "test-proj",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Test Project",
   description: "Test Project Description",
-  routing: {
-    projectId: "test-proj",
-    displayName: "Test Project",
-    summary: "Test Summary",
-    keywords: ["test", "sample"],
-  },
+  routing: { keywords: ["test", "sample"] },
   runtime: {
     type: "fake",
   },
-  repository: { url: "", baseBranch: "main" },
 };
 
-function createTestGateway(customConfig?: Partial<AppConfig>, project = sampleProject) {
-  const config: AppConfig = {
-    port: 7070,
-    host: "127.0.0.1",
-    dataDir: "/tmp/gateway-test-data",
-    artifactDir: "/tmp/gateway-test-artifacts",
-    projectConfigPath: "/tmp/gateway-test-projects",
-    allowUnauthenticated: true,
-    routerModel: "gpt-4o",
-    routerBaseUrl: "http://localhost:8317/v1",
-    logLevel: "info",
-    feishu: { enabled: false },
+function createTestGateway(customConfig?: OrchestratorConfig, project = sampleProject) {
+  const config = testConfig({
+    server: { port: 7070, host: "127.0.0.1" },
+    storage: {
+      dataDir: "/tmp/gateway-test-data",
+      artifactDir: "/tmp/gateway-test-artifacts",
+      projectsDir: "/tmp/gateway-test-projects",
+    },
+    auth: { allowUnauthenticated: true },
+    router: { model: "gpt-4o", baseUrl: "http://localhost:8317/v1" },
+    logging: { level: "info" },
+    channels: { feishu: { enabled: false } },
     ...customConfig,
-  };
+  });
   const store = new MemoryStore();
   const logger = new Logger();
   const projectManager = new ProjectManager([project], store, config, logger);
@@ -89,9 +86,8 @@ describe("Gateway with Hono", () => {
     const projectDir = await mkdtemp(path.join(os.tmpdir(), "ao-reload-api-"));
     const { gateway, projectManager } = createTestGateway(
       {
-        allowUnauthenticated: false,
-        apiToken: "reload-test-token",
-        dataDir: path.join(projectDir, "data"),
+        auth: { allowUnauthenticated: false, token: "reload-test-token" },
+        storage: { dataDir: path.join(projectDir, "data") },
       },
       { ...sampleProject, projectDir },
     );
@@ -167,7 +163,7 @@ describe("Gateway with Hono", () => {
   it("starts scheduling pipelines after reloading a directory that failed at startup", async () => {
     const projectDir = await mkdtemp(path.join(os.tmpdir(), "ao-reload-recovery-"));
     const { gateway, projectManager } = createTestGateway(
-      { dataDir: path.join(projectDir, "data") },
+      { storage: { dataDir: path.join(projectDir, "data") } },
       { ...sampleProject, projectDir },
     );
     const pipelines = path.join(projectDir, "pipelines");
@@ -207,8 +203,7 @@ describe("Gateway with Hono", () => {
 
   it("enforces authentication when configured", async () => {
     const { gateway } = createTestGateway({
-      allowUnauthenticated: false,
-      apiToken: "super-secret-token",
+      auth: { allowUnauthenticated: false, token: "super-secret-token" },
     });
 
     // Unauthenticated request should be rejected
@@ -558,7 +553,7 @@ async function expectJsonNotFound(res: Response, method: string, route: string):
 
 describe("Gateway without a web UI", () => {
   it("answers unknown paths with the API's JSON 404", async () => {
-    const { gateway } = createTestGateway();
+    const { gateway } = createTestGateway({ server: { webDir: "/nonexistent/web/dist" } });
     for (const route of ["/api/v1/nonexistent-endpoint", "/hooks/demo", "/projects/x/sessions"]) {
       await expectJsonNotFound(
         await gateway.handle(new Request(`http://localhost${route}`)),
@@ -569,7 +564,7 @@ describe("Gateway without a web UI", () => {
   });
 
   it("serves the API when the configured web directory has no build", async () => {
-    const { gateway } = createTestGateway({ webDir: "/nonexistent/web/dist" });
+    const { gateway } = createTestGateway({ server: { webDir: "/nonexistent/web/dist" } });
     expect((await gateway.handle(new Request("http://localhost/healthz"))).status).toBe(200);
     await expectJsonNotFound(await gateway.handle(new Request("http://localhost/")), "GET", "/");
   });
@@ -588,7 +583,7 @@ describe("Gateway with a web UI", () => {
   });
 
   it("serves built files and the app shell for client-side routes", async () => {
-    const { gateway } = createTestGateway({ webDir });
+    const { gateway } = createTestGateway({ server: { webDir } });
     const asset = await gateway.handle(new Request("http://localhost/assets/app.js"));
     expect(asset.status).toBe(200);
     expect(await asset.text()).toBe("console.log('studio')");
@@ -603,7 +598,7 @@ describe("Gateway with a web UI", () => {
   });
 
   it("keeps the API's JSON 404 for server paths and missing files", async () => {
-    const { gateway } = createTestGateway({ webDir });
+    const { gateway } = createTestGateway({ server: { webDir } });
     for (const route of ["/api/v1/nonexistent-endpoint", "/hooks/demo", "/assets/missing.js"]) {
       await expectJsonNotFound(
         await gateway.handle(new Request(`http://localhost${route}`)),

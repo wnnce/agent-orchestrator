@@ -1,61 +1,26 @@
 export * from "./events.ts";
 export * from "./origin.ts";
+import type { z } from "zod";
 import type { OriginKind, SessionOwner } from "./origin.ts";
+import type {
+  gitIdentitySchema,
+  mcpServerConfigSchema,
+  notificationConfigSchema,
+  projectFileSchema,
+  repoAuthConfigSchema,
+  repositoryConfigSchema,
+} from "./schemas.ts";
 
 export type SessionStatus =
   "active" | "idle" | "suspended" | "closing" | "closed" | "archived" | "failed";
 export type TurnStatus = "queued" | "in_progress" | "completed" | "failed" | "interrupted";
 
-export interface GitIdentity {
-  name?: string;
-  email?: string;
-}
-
-export interface RepoAuthConfig {
-  type: "ssh-key" | "token";
-  key?: string;
-  keyPath?: string;
-  keyEnv?: string;
-  keyContent?: string;
-  keyContentEnv?: string;
-  token?: string;
-  tokenEnv?: string;
-}
-
-/** A project's repository. An empty `url` gives each session a plain directory without git. */
-export interface RepositoryConfig {
-  url: string;
-  baseBranch: string;
-  /** A local checkout to use as the base repository, relative to the project directory. */
-  path?: string;
-  auth?: RepoAuthConfig;
-  committer?: GitIdentity;
-}
-
-export interface McpServerConfig {
-  name: string;
-  url?: string;
-  command?: string;
-  args?: string[];
-  auth?: string;
-  headers?: Record<string, string>;
-  http_headers?: Record<string, string>;
-  required?: boolean;
-  startupTimeoutSec?: number;
-  toolTimeoutSec?: number;
-  enabledTools?: string[];
-  disabledTools?: string[];
-  approvalMode?: "auto" | "prompt" | "writes" | "approve";
-}
-
-export interface ProjectRoutingDescription {
-  projectId: string;
-  displayName?: string;
-  summary?: string;
-  keywords?: string[];
-  jiraProjectKeys?: string[];
-  routingHints?: string[];
-}
+export type GitIdentity = z.output<typeof gitIdentitySchema>;
+/** SSH with a private key (PEM text or its base64) or a key file; or an HTTP token. */
+export type RepoAuthConfig = z.output<typeof repoAuthConfigSchema>;
+/** A project's repository: each session works in its own git worktree of it. */
+export type RepositoryConfig = z.output<typeof repositoryConfigSchema>;
+export type McpServerConfig = z.output<typeof mcpServerConfigSchema>;
 
 export const REASONING_EFFORTS = [
   "off",
@@ -76,79 +41,41 @@ export interface SessionRuntimeOverride {
   readonly reasoningEffort?: string | undefined;
 }
 
+type ProjectSettings = z.output<typeof projectFileSchema>;
+
 /**
  * What a project chooses about its agent. Everything else (login, providers, default model,
  * permissions, global MCP servers) comes from the runtime's own configuration.
  */
-export interface ProjectRuntimeConfig {
-  /** Runtime adapter; defaults to the service's `defaultRuntime`. */
-  type?: string;
-  /** Interpreted by the runtime; defaults to the runtime's own default model. */
-  model?: string;
-  /** Runtimes ignore levels they do not support. */
-  reasoningEffort?: ReasoningEffort;
-  /** Added to the MCP servers of the runtime's own configuration. */
-  mcpServers?: McpServerConfig[];
-}
-
+export type ProjectRuntimeConfig = NonNullable<ProjectSettings["runtime"]>;
 /** How long a project's sessions stay open. */
-export interface ProjectSessionConfig {
-  /** Inactivity after which a session's runtime is released (default 30 minutes). */
-  idleTimeoutMs?: number;
-  /** Inactivity after which a session is archived and its worktree removed (default 1 hour). */
-  archiveTimeoutMs?: number;
-}
-
-export interface ProjectMetaConfig {
-  id?: string;
-  displayName?: string;
-  description?: string;
-  tags?: string[];
-  enabled?: boolean;
-}
-
+export type ProjectSessionConfig = NonNullable<ProjectSettings["session"]>;
 export type ProjectVarValue = string | number | boolean;
 export type ProjectVars = Record<string, ProjectVarValue>;
-
-export interface ProjectConfig {
-  id: string;
-  revision?: number;
-  displayName: string;
-  description: string;
-  projectDir?: string;
-  tags?: string[];
-  enabled?: boolean;
-  project?: ProjectMetaConfig;
-  routing: ProjectRoutingDescription;
-  runtime?: ProjectRuntimeConfig;
-  session?: ProjectSessionConfig;
-  /** Non-sensitive project variables explicitly exposed to prompt templates and TS tasks. */
-  vars?: ProjectVars;
-  env?: Record<string, string>;
-  repository?: RepositoryConfig;
-  credentials?: Record<string, string>;
-  notifications?: NotificationConfig[];
-  /** Per-extension settings, by extension id. */
-  extensions?: Record<string, ExtensionSettings>;
-}
-
 /**
  * How a project sets up one extension: `enabled: false` turns it off, and every other field is
  * an option the extension validates with its own schema.
  */
-export interface ExtensionSettings {
-  enabled?: boolean | undefined;
-  [option: string]: unknown;
+export type ExtensionSettings = NonNullable<ProjectSettings["extensions"]>[string];
+export type NotificationConfig = z.output<typeof notificationConfigSchema>;
+
+/** A loaded project: what its `project.ts` declares, plus where it lives. */
+export interface ProjectConfig extends Omit<ProjectSettings, "enabled" | "routing"> {
+  /** The name of the project's directory. */
+  id: string;
+  /** Where the project's code and `.env` are. */
+  projectDir: string;
+  routing?: ProjectRouting | undefined;
+  /** The project's `.env`: given to its configuration, its lifecycle scripts and `ctx.project.env`. */
+  env?: Readonly<Record<string, string>> | undefined;
 }
 
-export interface NotificationConfig {
-  type: "log" | "webhook" | "feishu" | "wecom" | "telegram" | (string & {});
-  name: string;
-  url?: string | undefined;
-  secret?: string | undefined;
-  botToken?: string | undefined;
-  chatId?: string | undefined;
-  enabled?: boolean | undefined;
+/** How the router finds a project besides its id, name and description. */
+export interface ProjectRouting {
+  /** Words that route a message straight to this project. */
+  keywords?: readonly string[] | undefined;
+  /** More guidance for the model that picks a project. */
+  hints?: readonly string[] | undefined;
 }
 
 /** Sentinel value stored in `deletedAt` for active (non-deleted) entities. */
@@ -211,7 +138,6 @@ export interface SessionRoute extends BaseEntity {
   reasoningEffort?: string;
   /** Absolute path of the session's working directory, fixed when the session is created. */
   workspacePath?: string;
-  configRevision: number;
   status: SessionStatus;
   source?: string;
   /** The task execution or pipeline node this session works for; fixed at creation. */

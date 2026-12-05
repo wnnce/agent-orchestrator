@@ -64,7 +64,7 @@ export function scoreProjectKeywords(
   const text = query.toLowerCase();
   return projects
     .map((project) => {
-      const phrases = [project.id, project.displayName, ...(project.routing.keywords ?? [])];
+      const phrases = [project.id, project.displayName, ...(project.routing?.keywords ?? [])];
       const words = [...phrases, project.description]
         .join(" ")
         .toLowerCase()
@@ -136,7 +136,7 @@ export class JevDecisionHandler implements RoutingHandler {
 
     const criteria: Record<string, string> = {};
     for (const p of context.projects) {
-      criteria[p.id] = `${p.displayName}: ${p.description || p.routing.summary || p.id}`;
+      criteria[p.id] = `${p.displayName}: ${p.description}`;
     }
 
     // Resolve and normalize standard Jev / System One API endpoint
@@ -244,7 +244,13 @@ export class OpenAiDecisionHandler implements RoutingHandler {
     const fetchFn = this.config.fetchFn ?? fetch;
 
     try {
-      const catalog = context.projects.map((p) => p.routing);
+      const catalog = context.projects.map((p) => ({
+        projectId: p.id,
+        displayName: p.displayName,
+        description: p.description,
+        keywords: p.routing?.keywords ?? [],
+        hints: p.routing?.hints ?? [],
+      }));
       const response = await fetchFn(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },

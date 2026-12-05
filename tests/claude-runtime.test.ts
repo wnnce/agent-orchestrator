@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, mkdtemp, readlink, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -132,9 +133,9 @@ describe("ClaudeRuntime", () => {
     root = await mkdtemp(join(tmpdir(), "claude-runtime-"));
     project = {
       id: "claude-test",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Claude",
       description: "test",
-      routing: { projectId: "claude-test" },
       runtime: { type: "claude" },
     };
     queries = [];

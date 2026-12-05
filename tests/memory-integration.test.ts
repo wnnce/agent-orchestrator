@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -17,6 +18,7 @@ import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { WorkspaceManager } from "../src/platform/workspace/workspace.ts";
 import { testEventBus } from "./helpers/events.ts";
 import { createGateway } from "./helpers/gateway.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
@@ -38,8 +40,7 @@ function project(overrides: Partial<ProjectConfig> = {}): ProjectConfig {
     id: "mem-proj",
     displayName: "Memory",
     description: "test",
-    routing: { projectId: "mem-proj" },
-    repository: { url: "", baseBranch: "main" },
+    projectDir: EMPTY_PROJECT_DIR,
     runtime: { type: "fake" },
     ...overrides,
   };
@@ -135,18 +136,18 @@ describe("the memory extension", () => {
 
 describe("project memory in the project runtime", () => {
   function manager() {
-    const config: AppConfig = {
-      port: 7070,
-      host: "127.0.0.1",
-      dataDir: "/tmp/memory-test-data",
-      artifactDir: "/tmp/memory-test-artifacts",
-      projectConfigPath: "/tmp/memory-test-projects",
-      allowUnauthenticated: true,
-      routerModel: "gpt-4o",
-      routerBaseUrl: "http://localhost:8317/v1",
-      logLevel: "info",
-      feishu: { enabled: false },
-    };
+    const config = testConfig({
+      server: { port: 7070, host: "127.0.0.1" },
+      storage: {
+        dataDir: "/tmp/memory-test-data",
+        artifactDir: "/tmp/memory-test-artifacts",
+        projectsDir: "/tmp/memory-test-projects",
+      },
+      auth: { allowUnauthenticated: true },
+      router: { model: "gpt-4o", baseUrl: "http://localhost:8317/v1" },
+      logging: { level: "info" },
+      channels: { feishu: { enabled: false } },
+    });
     const store = new MemoryStore();
     const logger = new Logger({ sink: () => {} });
     const projects = new ProjectManager([project()], store, config, logger);

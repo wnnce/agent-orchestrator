@@ -1,4 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import type { ProjectConfig } from "../src/domain/types.ts";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
+import { testConfig } from "./helpers/config.ts";
 import { FeishuClient } from "../src/interfaces/channels/feishu/client.ts";
 import { buildFeishuCard, formatQuote } from "../src/interfaces/channels/feishu/card.ts";
 import { FeishuSessionStreamer } from "../src/interfaces/channels/feishu/streamer.ts";
@@ -740,35 +743,23 @@ describe("Feishu /close Command", () => {
       fetchFn: mockFetch as any,
     });
 
-    const project: any = {
+    const project: ProjectConfig = {
       id: "close-test-proj",
       displayName: "Close Test Proj",
       description: "testing /close",
-      routing: {
-        projectId: "close-test-proj",
-        displayName: "Test",
-        summary: "test",
-        keywords: ["close-test"],
-      },
+      projectDir: EMPTY_PROJECT_DIR,
+      routing: { keywords: ["close-test"] },
       runtime: { type: "fake" },
-      repository: { url: "", baseBranch: "main" },
     };
 
-    const config: any = {
-      port: 7070,
-      host: "127.0.0.1",
-      dataDir: "/tmp/feishu-close-test-data",
-      artifactDir: "/tmp/feishu-close-test-artifacts",
-      projectConfigPath: "/tmp/feishu-close-test-projects",
-      allowUnauthenticated: true,
-      codex: {},
-      logLevel: "info",
-      feishu: {
-        enabled: true,
-        appId: "cli_app",
-        appSecret: "sec_secret",
+    const config = testConfig({
+      storage: {
+        dataDir: "/tmp/feishu-close-test-data",
+        artifactDir: "/tmp/feishu-close-test-artifacts",
+        projectsDir: "/tmp/feishu-close-test-projects",
       },
-    };
+      channels: { feishu: { enabled: true, appId: "cli_app", appSecret: "sec_secret" } },
+    });
 
     const { Logger } = await import("../src/platform/observability/logger.ts");
     const { ProjectManager } = await import("../src/application/project/manager.ts");

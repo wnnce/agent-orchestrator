@@ -60,12 +60,12 @@
 
 | 文档 | 说明 |
 | --- | --- |
-| [服务配置与项目配置参考](references/config-and-project-yaml.md) | `config.yaml` 与 `project.yaml` 全字段、环境变量插值与 MCP 配置 |
+| [服务配置与项目配置参考](references/configuration.md) | `orchestrator.config.ts` 与 `project.ts` 全字段、仓库认证与 MCP 配置 |
 | [ProjectContext 与 Agent 工具参考](references/project-context-and-tools.md) | `Origin`、`ProjectContext` 能力、`defineTool` 与 18 个内置工具清单 |
 | [TypeScript Pipeline SDK](references/pipeline-sdk.md) | `definePipeline`、`node.*`、`NodeContext`、人工停靠与表单字段定义 |
 | [Tasks 与 Hooks SDK 参考](references/tasks-and-hooks-sdk.md) | Markdown / TS 定时任务与 HTTP Hook 接口契约 |
 | [Listeners](references/listeners.md) | EventBus 事件、`defineListener` 与内置通知预设 |
-| [Extensions](references/extensions.md) | `defineExtension`、三个回合阶段、上下文纪元、`turn.context` 与 `project.yaml` 配置 |
+| [Extensions](references/extensions.md) | `defineExtension`、三个回合阶段、上下文纪元、`turn.context` 与 `project.ts` 配置 |
 | [项目记忆](references/project-memory.md) | `ctx.memory`、`memory_*` 工具、内置扩展 `memory`、记忆 REST API 与使用指标 |
 | [Project Reload](references/project-reload.md) | 项目模块（tasks / hooks / listeners / pipelines / extensions / memory）热重载 API 与加载规则 |
 | [运行时与项目配置](references/runtime-setup.md) | Codex / Claude Code / Pi / ACP 原生配置与项目级覆写边界 |
@@ -73,7 +73,7 @@
 
 ## 设计与决策（`designs/`）
 
-- 设计提案索引（`01`–`25`）：[designs/README.md](designs/README.md)
+- 设计提案索引（`01`–`26`）：[designs/README.md](designs/README.md)
 - 架构决策记录（ADR）索引：[designs/adrs/README.md](designs/adrs/README.md)
 
 ## 模板（`templates/`）
