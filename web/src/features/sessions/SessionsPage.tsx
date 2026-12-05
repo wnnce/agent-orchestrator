@@ -16,6 +16,7 @@ import { useCurrentProject } from "@/queries/projects";
 import { useSessions } from "@/queries/sessions";
 import { Badge, StatusBadge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
+import { cardVariants } from "@/ui/Card";
 import { EmptyState, Loading } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
 import { Input } from "@/ui/Input";
@@ -84,7 +85,10 @@ function SessionCard({
       }}
       role="link"
       tabIndex={0}
-      className="group relative flex cursor-pointer flex-col gap-2.5 rounded-md border border-border-subtle bg-surface p-3.5 transition-colors duration-150 outline-none hover:border-border-strong hover:bg-surface-elevated focus-visible:ring-2 focus-visible:ring-focus"
+      className={cn(
+        cardVariants({ interactive: true, padding: "none" }),
+        "group relative flex flex-col gap-2.5 p-3.5",
+      )}
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="line-clamp-2 min-w-0 flex-1 text-body font-semibold text-fg">

@@ -1,28 +1,54 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type CardPadding = "none" | "sm" | "md";
 
-const CARD_PADDING: Record<CardPadding, string> = {
-  none: "",
-  sm: "p-3",
-  md: "p-4",
-};
+/**
+ * Shared surface, hover, selected, and focus-visible styles for cards across the app.
+ * Interactive cards tint slightly on hover/selection instead of bleaching to canvas white,
+ * and use a soft inset focus ring so scrolling lists never clip it.
+ */
+export const cardVariants = cva("rounded-md border", {
+  variants: {
+    padding: {
+      none: "",
+      sm: "p-3",
+      md: "p-4",
+    },
+    interactive: {
+      false: "border-border-subtle bg-surface",
+      true: "cursor-pointer transition-colors duration-150 outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-focus/20 focus-visible:ring-inset",
+    },
+    selected: {
+      false: "",
+      true: "",
+    },
+  },
+  compoundVariants: [
+    {
+      interactive: true,
+      selected: false,
+      className: "border-border-subtle bg-surface hover:border-border hover:bg-surface-hover",
+    },
+    {
+      interactive: true,
+      selected: true,
+      className: "border-border-strong/60 bg-surface-hover",
+    },
+  ],
+  defaultVariants: {
+    padding: "md",
+    interactive: false,
+    selected: false,
+  },
+});
 
-export function Card({
-  padding = "md",
-  className,
-  ...props
-}: ComponentProps<"div"> & { padding?: CardPadding }) {
+export interface CardProps extends ComponentProps<"div">, VariantProps<typeof cardVariants> {}
+
+export function Card({ padding, interactive, selected, className, ...props }: CardProps) {
   return (
-    <div
-      className={cn(
-        "rounded-md border border-border-subtle bg-surface",
-        CARD_PADDING[padding],
-        className,
-      )}
-      {...props}
-    />
+    <div className={cn(cardVariants({ padding, interactive, selected }), className)} {...props} />
   );
 }
 
