@@ -25,7 +25,7 @@ export function ApprovalCard({
     Object.keys(request.payload ?? {}).length > 0 ? JSON.stringify(request.payload, null, 2) : "";
 
   return (
-    <div className="rounded-lg border border-warning-line/60 bg-warning-soft p-3">
+    <div className="rounded-xl border border-warning-line/60 bg-warning-soft p-3.5 shadow-xs">
       <div className="flex items-center gap-2 text-small font-semibold text-warning-text">
         <ShieldAlert className="size-4" />
         {ACTION_LABEL[request.actionType]}?
