@@ -1,4 +1,4 @@
-import { ChevronRight, Search, WrapText } from "lucide-react";
+import { ChevronRight, WrapText } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import type { LogLevel } from "@/api/types";
 import { cn } from "@/lib/cn";
@@ -6,7 +6,7 @@ import { useInView } from "@/lib/useInView";
 import { CopyButton } from "./CopyButton";
 import { EmptyState, Spinner } from "./EmptyState";
 import { IconButton } from "./IconButton";
-import { Input } from "./Input";
+import { SearchInput } from "./Input";
 import { SegmentedControl } from "./SegmentedControl";
 
 export interface LogEntry {
@@ -121,16 +121,14 @@ export function LogView({
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-3 py-1.5">
-        <div className="relative min-w-40 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-faint" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter logs…"
-            className="h-control-sm pl-8 text-caption"
-            aria-label="Search logs"
-          />
-        </div>
+        <SearchInput
+          size="sm"
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Filter logs…"
+          aria-label="Search logs"
+          className="min-w-40 flex-1"
+        />
         {onLevelChange && (
           <SegmentedControl
             label="Log level"
