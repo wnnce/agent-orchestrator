@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import { useI18n } from "@/lib/i18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 
@@ -35,6 +36,7 @@ function settle(ok: boolean) {
 }
 
 export function ConfirmHost() {
+  const { t } = useI18n();
   const current = useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
@@ -56,9 +58,9 @@ export function ConfirmHost() {
       description={shown?.description}
       footer={
         <>
-          <Button onClick={() => settle(false)}>Cancel</Button>
+          <Button onClick={() => settle(false)}>{t("common.cancel")}</Button>
           <Button variant={shown?.danger ? "danger" : "primary"} onClick={() => settle(true)}>
-            {shown?.confirmLabel ?? "Confirm"}
+            {shown?.confirmLabel ?? t("common.confirm")}
           </Button>
         </>
       }

@@ -9,6 +9,7 @@ import { ListDetailLayout } from "@/layouts/ListDetailLayout";
 import { Page, PageHeader, PageSubbar } from "@/layouts/Page";
 import { cn } from "@/lib/cn";
 import { formatDateTime, shortId } from "@/lib/formatters";
+import { useI18n } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { JOB_STATUS, useCancelJob, useJobs } from "@/queries/jobs";
 import { useCurrentProject } from "@/queries/projects";
@@ -42,6 +43,7 @@ function JobDetailBody({
   onCancelled?: () => void;
   showActions?: boolean;
 }) {
+  const { t } = useI18n();
   const cancel = useCancelJob(projectId);
   const pending = job.status === JOB_STATUS.pending;
   const metadataEntries = Object.entries(job.metadata ?? {});
@@ -56,7 +58,7 @@ function JobDetailBody({
               <span className="inline-flex items-center gap-1 font-mono text-micro text-fg-faint">
                 {job.jobId}
               </span>
-              <CopyButton text={job.jobId} label="Copy job ID" />
+              <CopyButton text={job.jobId} label={t("jobs.copyJobId")} />
             </div>
             <h2 className="mt-1.5 text-heading font-semibold tracking-tight text-fg">{job.name}</h2>
           </div>
@@ -67,7 +69,7 @@ function JobDetailBody({
               className={buttonVariants({ variant: "secondary", size: "sm" })}
             >
               <MessagesSquare />
-              Open session
+              {t("jobs.openSession")}
             </Link>
             {pending && (
               <Button
@@ -78,9 +80,9 @@ function JobDetailBody({
                 onClick={async () => {
                   if (
                     await confirm({
-                      title: `Cancel “${job.name}”?`,
-                      description: "The session will not be woken up for this scheduled job.",
-                      confirmLabel: "Cancel job",
+                      title: t("jobs.cancelConfirmTitle", { name: job.name }),
+                      description: t("jobs.cancelConfirmDescription"),
+                      confirmLabel: t("jobs.cancelJob"),
                       danger: true,
                     })
                   ) {
@@ -88,7 +90,7 @@ function JobDetailBody({
                   }
                 }}
               >
-                Cancel job
+                {t("jobs.cancelJob")}
               </Button>
             )}
           </div>
@@ -98,9 +100,9 @@ function JobDetailBody({
       <Card>
         <KeyValue
           items={[
-            ["Status", <StatusBadge key="s" look={jobStatus(job.status)} />],
+            [t("common.status"), <StatusBadge key="s" look={jobStatus(job.status)} />],
             [
-              pending ? "Triggers in" : "Trigger time",
+              pending ? t("jobs.triggersIn") : t("jobs.triggerTime"),
               pending ? (
                 <span key="t" className="inline-flex items-center gap-2">
                   <LiveCountdown targetAt={job.triggerAt} unit="minutes" />
@@ -110,11 +112,13 @@ function JobDetailBody({
                 formatDateTime(job.triggerAt)
               ),
             ],
-            ["Created at", formatDateTime(job.createdAt)],
-            ...(job.finishedAt ? ([["Finished at", formatDateTime(job.finishedAt)]] as const) : []),
-            ["Delay", `${job.delayMinutes} min`],
+            [t("jobs.createdAt"), formatDateTime(job.createdAt)],
+            ...(job.finishedAt
+              ? ([[t("jobs.finishedAt"), formatDateTime(job.finishedAt)]] as const)
+              : []),
+            [t("jobs.delay"), t("jobs.delayMinutes", { count: job.delayMinutes })],
             [
-              "Session",
+              t("jobs.session"),
               <Link
                 key="ses"
                 to={paths.session(projectId, job.sessionId)}
@@ -134,8 +138,8 @@ function JobDetailBody({
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <SectionLabel>Prompt</SectionLabel>
-          <CopyButton text={job.prompt} label="Copy prompt" />
+          <SectionLabel>{t("jobs.prompt")}</SectionLabel>
+          <CopyButton text={job.prompt} label={t("jobs.copyPrompt")} />
         </div>
         <div className="rounded-md border border-border-subtle bg-surface p-3.5 font-mono text-small whitespace-pre-wrap text-fg select-text">
           {job.prompt}
@@ -145,8 +149,8 @@ function JobDetailBody({
       {job.resultSummary && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <SectionLabel>Result</SectionLabel>
-            <CopyButton text={job.resultSummary} label="Copy result" />
+            <SectionLabel>{t("jobs.result")}</SectionLabel>
+            <CopyButton text={job.resultSummary} label={t("jobs.copyResult")} />
           </div>
           <Card className="bg-surface">
             <Markdown content={job.resultSummary} />
@@ -156,10 +160,14 @@ function JobDetailBody({
 
       {metadataEntries.length > 0 && (
         <section className="flex flex-col gap-2">
-          <SectionLabel>Metadata</SectionLabel>
+          <SectionLabel>{t("jobs.metadata")}</SectionLabel>
           <Collapsible
             icon={<Braces className="size-3 text-fg-faint" />}
-            title={`${metadataEntries.length} ${metadataEntries.length === 1 ? "field" : "fields"}`}
+            title={
+              metadataEntries.length === 1
+                ? t("jobs.fieldCountOne", { count: metadataEntries.length })
+                : t("jobs.fieldCountMany", { count: metadataEntries.length })
+            }
           >
             <pre className="max-h-60 overflow-auto p-3 font-mono text-caption text-fg-muted select-text">
               {JSON.stringify(job.metadata, null, 2)}
@@ -182,6 +190,7 @@ function JobDialog({
   sessionName?: string | undefined;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const cancel = useCancelJob(projectId);
   const pending = job.status === JOB_STATUS.pending;
   return (
@@ -196,7 +205,7 @@ function JobDialog({
             className={buttonVariants({ variant: "secondary" })}
           >
             <MessagesSquare />
-            Open session
+            {t("jobs.openSession")}
           </Link>
           {pending && (
             <Button
@@ -206,8 +215,8 @@ function JobDialog({
               onClick={async () => {
                 if (
                   await confirm({
-                    title: `Cancel “${job.name}”?`,
-                    confirmLabel: "Cancel job",
+                    title: t("jobs.cancelConfirmTitle", { name: job.name }),
+                    confirmLabel: t("jobs.cancelJob"),
                     danger: true,
                   })
                 ) {
@@ -215,7 +224,7 @@ function JobDialog({
                 }
               }}
             >
-              Cancel job
+              {t("jobs.cancelJob")}
             </Button>
           )}
         </>
@@ -278,6 +287,7 @@ function JobCard({
 
 /** Wake-ups agents scheduled for their sessions. */
 export function JobsPage() {
+  const { t } = useI18n();
   const project = useCurrentProject();
   const isDesktop = useIsDesktop();
   const [filter, setFilter] = useState<JobFilter>("all");
@@ -306,15 +316,15 @@ export function JobsPage() {
     <SearchInput
       value={query}
       onValueChange={setQuery}
-      placeholder="Filter jobs…"
-      aria-label="Search scheduled jobs"
+      placeholder={t("jobs.filterPlaceholder")}
+      aria-label={t("jobs.searchAria")}
       className={className}
     />
   );
 
   const filterControl = (
     <SegmentedControl
-      label="Job status"
+      label={t("jobs.statusFilterAria")}
       value={filter}
       onValueChange={(next) => {
         setFilter(next);
@@ -322,10 +332,10 @@ export function JobsPage() {
       }}
       className="lg:w-auto"
       items={[
-        { value: "all", label: "All", count: searched.length },
-        { value: "active", label: "Active", count: countOf("active") },
-        { value: "completed", label: "Done", count: countOf("completed") },
-        { value: "cancelled", label: "Ended", count: countOf("cancelled") },
+        { value: "all", label: t("common.all"), count: searched.length },
+        { value: "active", label: t("common.active"), count: countOf("active") },
+        { value: "completed", label: t("jobs.filterDone"), count: countOf("completed") },
+        { value: "cancelled", label: t("jobs.filterEnded"), count: countOf("cancelled") },
       ]}
     />
   );
@@ -335,12 +345,8 @@ export function JobsPage() {
       {visible.length === 0 ? (
         <EmptyState
           icon={<Timer />}
-          title={search ? "No matching jobs" : "No jobs in this filter"}
-          description={
-            search
-              ? "Try a different search term or switch status filters."
-              : "Switch to All to inspect other scheduled wake-ups."
-          }
+          title={search ? t("jobs.noMatching") : t("jobs.noInFilter")}
+          description={search ? t("jobs.noMatchingDescription") : t("jobs.noInFilterDescription")}
           action={
             <Button
               size="sm"
@@ -349,7 +355,7 @@ export function JobsPage() {
                 setFilter("all");
               }}
             >
-              Show all
+              {t("jobs.showAll")}
             </Button>
           }
         />
@@ -374,7 +380,7 @@ export function JobsPage() {
     <Page>
       <PageHeader
         leading={<ProjectLead />}
-        title="Scheduled jobs"
+        title={t("jobs.title")}
         meta={<span className="font-mono text-micro tabular-nums">{visible.length}</span>}
         toolbar={
           <>
@@ -389,13 +395,13 @@ export function JobsPage() {
       </PageSubbar>
 
       {isPending ? (
-        <Loading className="flex-1" label="Loading scheduled jobs" />
+        <Loading className="flex-1" label={t("jobs.loading")} />
       ) : allJobs.length === 0 ? (
         <EmptyState
           className="flex-1"
           icon={<Timer />}
-          title="No scheduled jobs yet"
-          description="When an agent schedules a delayed wake-up for a session, its countdown, prompt, and result will appear here."
+          title={t("jobs.emptyTitle")}
+          description={t("jobs.emptyDescription")}
         />
       ) : (
         <ListDetailLayout
@@ -422,8 +428,8 @@ export function JobsPage() {
               <EmptyState
                 className="flex-1"
                 icon={<Timer />}
-                title="Select a scheduled job"
-                description="Inspect its trigger time, prompt, result, and target session."
+                title={t("jobs.selectTitle")}
+                description={t("jobs.selectDescription")}
               />
             )
           }

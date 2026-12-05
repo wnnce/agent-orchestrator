@@ -1,6 +1,7 @@
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { SessionRoute } from "@/api/types";
+import { useI18n } from "@/lib/i18n";
 import { useDeleteSession, useRenameSession } from "@/queries/sessions";
 import { Button } from "@/ui/Button";
 import { confirm } from "@/ui/confirm";
@@ -11,6 +12,7 @@ import { Input } from "@/ui/Input";
 import { sessionTitle } from "./sessionInfo";
 
 function RenameDialog({ session, onClose }: { session: SessionRoute; onClose: () => void }) {
+  const { t } = useI18n();
   const [title, setTitle] = useState(session.title ?? "");
   const rename = useRenameSession(session.projectId);
   const submit = () => {
@@ -22,17 +24,17 @@ function RenameDialog({ session, onClose }: { session: SessionRoute; onClose: ()
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Rename session"
+      title={t("sessions.renameTitle")}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             loading={rename.isPending}
             disabled={!title.trim()}
             onClick={submit}
           >
-            Save
+            {t("common.save")}
           </Button>
         </>
       }
@@ -47,7 +49,7 @@ function RenameDialog({ session, onClose }: { session: SessionRoute; onClose: ()
           autoFocus
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          aria-label="Title"
+          aria-label={t("sessions.titleFieldAria")}
           maxLength={255}
         />
       </form>
@@ -63,25 +65,31 @@ export function SessionActions({
   session: SessionRoute;
   onDeleted?: () => void;
 }) {
+  const { t } = useI18n();
   const [renaming, setRenaming] = useState(false);
   const remove = useDeleteSession(session.projectId);
   return (
     <>
       <DropdownMenu
         trigger={
-          <IconButton label="Session actions" icon={<MoreHorizontal />} size="sm" tooltip={false} />
+          <IconButton
+            label={t("sessions.actionsAria")}
+            icon={<MoreHorizontal />}
+            size="sm"
+            tooltip={false}
+          />
         }
         items={[
-          { label: "Rename", icon: <Pencil />, onSelect: () => setRenaming(true) },
+          { label: t("sessions.rename"), icon: <Pencil />, onSelect: () => setRenaming(true) },
           {
-            label: "Delete",
+            label: t("common.delete"),
             icon: <Trash2 />,
             danger: true,
             onSelect: async () => {
               const ok = await confirm({
-                title: `Delete “${sessionTitle(session)}”?`,
-                description: "Its workspace and worktree are removed. This cannot be undone.",
-                confirmLabel: "Delete",
+                title: t("sessions.deleteConfirmTitle", { title: sessionTitle(session) }),
+                description: t("sessions.deleteConfirmDescription"),
+                confirmLabel: t("common.delete"),
                 danger: true,
               });
               if (ok) remove.mutate(session.sessionId, { onSuccess: onDeleted });

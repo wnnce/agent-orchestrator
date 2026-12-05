@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { buttonVariants } from "@/ui/Button";
 
 /**
@@ -31,6 +32,7 @@ export function PageHeader({
   actions?: ReactNode;
   className?: string;
 }) {
+  const { t } = useI18n();
   return (
     <header
       className={cn(
@@ -42,7 +44,7 @@ export function PageHeader({
         {back ? (
           <Link
             to={back}
-            aria-label="Back"
+            aria-label={t("common.back")}
             className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "size-control-sm px-0")}
           >
             <ArrowLeft />

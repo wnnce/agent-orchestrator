@@ -14,6 +14,7 @@ import { Link } from "react-router";
 import type { MemoryRevision, MemoryTree } from "@/api/types";
 import { paths } from "@/app/paths";
 import { formatDateTime, shortId } from "@/lib/formatters";
+import { useI18n } from "@/lib/i18n";
 import {
   useDeleteMemory,
   useMemoryDetail,
@@ -34,11 +35,12 @@ import { RelativeTime } from "@/ui/Time";
 import { EditMemoryDialog } from "./MemoryDialogs";
 
 function RevisionRow({ projectId, revision }: { projectId: string; revision: MemoryRevision }) {
+  const { t } = useI18n();
   const source = revision.source;
   const sourceLabel = !source
-    ? "API"
+    ? /* i18n-ignore */ "API"
     : source.originKind === "session"
-      ? `session ${shortId(source.originId)}`
+      ? t("memory.revisionSourceSession", { id: shortId(source.originId) })
       : `${source.originKind} ${shortId(source.originId)}`;
 
   return (
@@ -46,7 +48,9 @@ function RevisionRow({ projectId, revision }: { projectId: string; revision: Mem
       icon={<GitCommitHorizontal className="size-3 text-fg-faint" />}
       title={
         <span className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono text-micro text-fg">v{revision.version}</span>
+          <span className="font-mono text-micro text-fg">
+            {/* i18n-ignore */}v{revision.version}
+          </span>
           <StatusBadge look={memoryRevisionOp(revision.op)} />
           {revision.reason && (
             <span className="truncate text-caption text-fg-muted">— {revision.reason}</span>
@@ -102,19 +106,20 @@ export function MemoryDetailPane({
   onSelectMemory: (hash: string) => void;
   onDeleted: () => void;
 }) {
+  const { t } = useI18n();
   const { data: memory, isPending, isError } = useMemoryDetail(projectId, hash);
   const { data: revisions, isPending: loadingRevisions } = useMemoryRevisions(projectId, hash);
   const update = useUpdateMemory(projectId);
   const remove = useDeleteMemory(projectId);
   const [editing, setEditing] = useState(false);
 
-  if (isPending) return <Loading className="flex-1" label="Loading memory" />;
+  if (isPending) return <Loading className="flex-1" label={t("memory.loadingDetail")} />;
   if (isError || !memory) {
     return (
       <EmptyState
         className="flex-1"
-        title="Memory not found"
-        description="It may have been deleted or belong to another project."
+        title={t("memory.notFoundTitle")}
+        description={t("memory.notFoundDescription")}
       />
     );
   }
@@ -124,10 +129,9 @@ export function MemoryDetailPane({
   const toggleArchive = async () => {
     if (!isArchived) {
       const ok = await confirm({
-        title: "Archive this memory?",
-        description:
-          "Archived memories leave agent search, but remain visible here and can be restored anytime.",
-        confirmLabel: "Archive",
+        title: t("memory.archiveConfirmTitle"),
+        description: t("memory.archiveConfirmDescription"),
+        confirmLabel: t("memory.archiveAction"),
       });
       if (!ok) return;
     }
@@ -139,10 +143,9 @@ export function MemoryDetailPane({
 
   const handleDelete = async () => {
     const ok = await confirm({
-      title: `Delete memory ${memory.hash}?`,
-      description:
-        "This removes the memory from the pool. Its hash will never be reused and revision history is kept in the database.",
-      confirmLabel: "Delete",
+      title: t("memory.deleteConfirmTitle", { hash: memory.hash }),
+      description: t("memory.deleteConfirmDescription"),
+      confirmLabel: t("common.delete"),
       danger: true,
     });
     if (!ok) return;
@@ -159,9 +162,9 @@ export function MemoryDetailPane({
                 <Hash className="size-2.5 text-fg-faint" />
                 {memory.hash}
               </span>
-              <CopyButton text={memory.hash} label="Copy memory hash" />
+              <CopyButton text={memory.hash} label={t("memory.copyHash")} />
               <Badge tone="neutral" className="font-mono">
-                v{memory.version}
+                {/* i18n-ignore */}v{memory.version}
               </Badge>
               <StatusBadge look={memoryStatus(memory.status)} />
             </div>
@@ -169,7 +172,7 @@ export function MemoryDetailPane({
             <div className="flex flex-wrap items-center gap-1.5">
               {!isArchived && (
                 <Button size="sm" icon={<Pencil />} onClick={() => setEditing(true)}>
-                  Edit
+                  {t("common.edit")}
                 </Button>
               )}
               <Button
@@ -178,7 +181,7 @@ export function MemoryDetailPane({
                 loading={update.isPending}
                 onClick={() => void toggleArchive()}
               >
-                {isArchived ? "Restore" : "Archive"}
+                {isArchived ? t("common.restore") : t("memory.archiveAction")}
               </Button>
               <Button
                 size="sm"
@@ -187,7 +190,7 @@ export function MemoryDetailPane({
                 loading={remove.isPending}
                 onClick={() => void handleDelete()}
               >
-                Delete
+                {t("common.delete")}
               </Button>
             </div>
           </div>
@@ -197,10 +200,10 @@ export function MemoryDetailPane({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-fg-muted">
             <span className="inline-flex items-center gap-1 font-mono text-micro tabular-nums">
               <Clock className="size-3 text-fg-faint" />
-              Updated {formatDateTime(memory.updatedAt)}
+              {t("memory.updatedAt", { time: formatDateTime(memory.updatedAt) })}
             </span>
             <span className="font-mono text-micro text-fg-faint tabular-nums">
-              Created {formatDateTime(memory.createdAt)}
+              {t("memory.createdAt", { time: formatDateTime(memory.createdAt) })}
             </span>
           </div>
 
@@ -226,8 +229,8 @@ export function MemoryDetailPane({
 
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <SectionLabel>Content</SectionLabel>
-            <CopyButton text={memory.body} label="Copy markdown body" />
+            <SectionLabel>{t("memory.contentSection")}</SectionLabel>
+            <CopyButton text={memory.body} label={t("memory.copyBody")} />
           </div>
           <Card className="bg-surface">
             <Markdown content={memory.body} />
@@ -236,7 +239,9 @@ export function MemoryDetailPane({
 
         {memory.related.length > 0 && (
           <section className="flex flex-col gap-2">
-            <SectionLabel>Related memories ({memory.related.length})</SectionLabel>
+            <SectionLabel>
+              {t("memory.relatedSection", { count: memory.related.length })}
+            </SectionLabel>
             <ListGroup>
               {memory.related.map((item) => (
                 <ListRow
@@ -264,12 +269,16 @@ export function MemoryDetailPane({
         )}
 
         <section className="flex flex-col gap-2">
-          <SectionLabel>Revision history{revisions ? ` (${revisions.length})` : ""}</SectionLabel>
+          <SectionLabel>
+            {revisions
+              ? t("memory.revisionsSectionWithCount", { count: revisions.length })
+              : t("memory.revisionsSection")}
+          </SectionLabel>
           {loadingRevisions ? (
             <Loading className="py-6" />
           ) : !revisions || revisions.length === 0 ? (
             <Card padding="sm" className="font-mono text-caption text-fg-faint">
-              No revisions recorded.
+              {t("memory.noRevisions")}
             </Card>
           ) : (
             <div className="flex flex-col gap-1.5">

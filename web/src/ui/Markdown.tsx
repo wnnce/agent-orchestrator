@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { type Components, Streamdown } from "streamdown";
 import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
 import { CodeBlock } from "./CodeBlock";
 import { Mermaid } from "./Mermaid";
 import { ZoomableCanvas } from "./ZoomableCanvas";
@@ -68,7 +69,7 @@ const components: Components = {
   hr: () => <hr className="my-4 border-border-subtle" />,
   img: ({ src, alt }) => (
     <span className="my-3 block overflow-hidden rounded-md border border-border-subtle bg-muted">
-      <ZoomableCanvas label={alt || "Image"}>
+      <ZoomableCanvas label={alt || t("ui.image")}>
         <img
           src={typeof src === "string" ? src : undefined}
           alt={alt}

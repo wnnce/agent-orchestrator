@@ -27,7 +27,7 @@ export const jobQueries = {
           )
         ).jobs,
       refetchInterval: pollWhenOffline(15_000),
-      meta: { errorTitle: "Failed to load scheduled jobs" },
+      meta: { errorTitle: "query.jobsLoadFailed" },
     }),
 };
 
@@ -39,7 +39,7 @@ export function useCancelJob(projectId: string) {
   return useMutation({
     mutationFn: (jobId: string) =>
       unwrap(api.POST("/api/v1/scheduled-jobs/{jobId}/cancel", { params: { path: { jobId } } })),
-    meta: { errorTitle: "Failed to cancel the job", successMessage: "Job cancelled" },
+    meta: { errorTitle: "query.jobCancelFailed", successMessage: "query.jobCancelled" },
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.jobs(projectId) }),

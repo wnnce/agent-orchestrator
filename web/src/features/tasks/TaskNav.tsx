@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import type { TaskDefinition } from "@/api/types";
 import { paths } from "@/app/paths";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { useInView } from "@/lib/useInView";
 import { type ExecutionFilter, useTaskExecutions } from "@/queries/tasks";
 import { ActiveBar } from "@/ui/ActiveBar";
@@ -26,6 +27,7 @@ export function TaskNav({
   selected?: string | undefined;
   showOverviewLink: boolean;
 }) {
+  const { t } = useI18n();
   const groupId = useId();
   const [filter, setFilter] = useState<ExecutionFilter>("all");
   const executions = useTaskExecutions(projectId, task.taskKey, filter);
@@ -38,7 +40,7 @@ export function TaskNav({
 
   return (
     <LayoutGroup id={groupId}>
-      <nav aria-label="Task navigation" className="flex flex-col gap-1 p-2 select-none">
+      <nav aria-label={t("tasks.navAria")} className="flex flex-col gap-1 p-2 select-none">
         {showOverviewLink && (
           <Link
             to={paths.task(projectId, task.taskId)}
@@ -52,27 +54,27 @@ export function TaskNav({
           >
             {overviewActive && <ActiveBar layoutId="task-nav-active" />}
             <FileText className="size-3.5 shrink-0" />
-            <span className="flex-1 text-small">Overview</span>
+            <span className="flex-1 text-small">{t("nav.overview")}</span>
           </Link>
         )}
 
         <div className={cn("flex flex-col gap-2 px-1", showOverviewLink && "mt-2")}>
           <div className="flex items-center justify-between px-1">
             <span className="font-mono text-micro font-semibold tracking-wider text-fg-faint uppercase">
-              Executions
+              {t("tasks.executions")}
             </span>
             {list.length > 0 && (
               <span className="font-mono text-micro text-fg-faint tabular-nums">{list.length}</span>
             )}
           </div>
           <SegmentedControl
-            label="Execution status"
+            label={t("tasks.executionStatusAria")}
             value={filter}
             onValueChange={setFilter}
             items={[
-              { value: "all", label: "All" },
-              { value: "success", label: "Ok" },
-              { value: "failed", label: "Failed" },
+              { value: "all", label: t("common.all") },
+              { value: "success", label: t("tasks.filterOk") },
+              { value: "failed", label: t("status.failed") },
             ]}
           />
         </div>
@@ -80,7 +82,7 @@ export function TaskNav({
         {executions.isPending ? (
           <Loading className="py-8" />
         ) : list.length === 0 ? (
-          <EmptyState title="No executions" className="py-8" />
+          <EmptyState title={t("tasks.noExecutions")} className="py-8" />
         ) : (
           <ul className="mt-1 flex flex-col gap-0.5">
             {list.map((ex) => {
@@ -123,7 +125,7 @@ export function TaskNav({
                         </p>
                       ) : (
                         <p className="mt-0.5 truncate font-mono text-micro text-fg-faint">
-                          {look.label}
+                          {t(look.labelKey)}
                         </p>
                       )}
                     </div>

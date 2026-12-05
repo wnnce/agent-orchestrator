@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Link, NavLink, Outlet, useMatches, useParams } from "react-router";
 import type { ProjectSummary } from "@/api/types";
 import { cn } from "@/lib/cn";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { transition } from "@/lib/motion";
 import { writeStored } from "@/lib/storage";
 import { useProjectEvents } from "@/live/projectEvents";
@@ -14,15 +15,15 @@ import { Loading } from "@/ui/EmptyState";
 import { Tooltip } from "@/ui/Tooltip";
 import { type RouteHandle, type Tab, TAB_PATH } from "./paths";
 import { LAST_PROJECT_KEY, NotFoundPage } from "./RootPages";
-import { ThemeMenu } from "./ThemeMenu";
+import { SettingsButton } from "./SettingsDialog";
 
-const TABS: { tab: Tab; label: string; icon: typeof GitBranch }[] = [
-  { tab: "overview", label: "Overview", icon: FolderKanban },
-  { tab: "pipelines", label: "Pipelines", icon: GitBranch },
-  { tab: "sessions", label: "Sessions", icon: MessagesSquare },
-  { tab: "tasks", label: "Tasks", icon: ListTodo },
-  { tab: "jobs", label: "Jobs", icon: Timer },
-  { tab: "memory", label: "Memory", icon: Brain },
+const TABS: { tab: Tab; labelKey: MessageKey; icon: typeof GitBranch }[] = [
+  { tab: "overview", labelKey: "nav.overview", icon: FolderKanban },
+  { tab: "pipelines", labelKey: "nav.pipelines", icon: GitBranch },
+  { tab: "sessions", labelKey: "nav.sessions", icon: MessagesSquare },
+  { tab: "tasks", labelKey: "nav.tasks", icon: ListTodo },
+  { tab: "jobs", labelKey: "nav.jobs", icon: Timer },
+  { tab: "memory", labelKey: "nav.memory", icon: Brain },
 ];
 
 function useRouteHandle(): RouteHandle | undefined {
@@ -55,10 +56,9 @@ function CountBadge({ count, className }: { count: number; className?: string })
 }
 
 function LiveDot() {
+  const { t } = useI18n();
   const connected = useLiveConnected();
-  const label = connected
-    ? "Live — receiving real-time updates"
-    : "Sync — live stream paused, polling periodically";
+  const label = connected ? t("nav.liveConnected") : t("nav.livePaused");
   return (
     <Tooltip content={label} side="right">
       <span
@@ -83,17 +83,18 @@ function LiveDot() {
 
 /**
  * Full-height 48px desktop rail: Logo at top (aligned with each page's 48px header), primary
- * navigation in the middle, connection status and appearance settings anchored at the bottom.
+ * navigation in the middle, connection status and local settings anchored at the bottom.
  */
 function Rail({ projectId, active }: { projectId: string; active?: Tab }) {
+  const { t } = useI18n();
   const waiting = useWaitingCount(projectId);
   return (
     <aside className="hidden w-12 shrink-0 flex-col border-r border-border-subtle bg-canvas select-none lg:flex">
       <div className="flex h-12 shrink-0 items-center justify-center border-b border-border-subtle">
-        <Tooltip content="Agent Orchestrator" side="right">
+        <Tooltip content="Agent Orchestrator" /* i18n-ignore */ side="right">
           <Link
             to={TAB_PATH.overview(projectId)}
-            aria-label="Agent Orchestrator home"
+            aria-label={t("nav.homeLabel")}
             className="flex size-8 items-center justify-center rounded-sm text-fg transition-opacity outline-none hover:opacity-75 focus-visible:ring-2 focus-visible:ring-focus"
           >
             <svg
@@ -108,9 +109,10 @@ function Rail({ projectId, active }: { projectId: string; active?: Tab }) {
         </Tooltip>
       </div>
 
-      <nav aria-label="Sections" className="flex flex-1 flex-col items-center gap-1 py-2">
+      <nav aria-label={t("nav.sections")} className="flex flex-1 flex-col items-center gap-1 py-2">
         <LayoutGroup id="desktop-rail">
-          {TABS.map(({ tab, label, icon: Icon }) => {
+          {TABS.map(({ tab, labelKey, icon: Icon }) => {
+            const label = t(labelKey);
             const isActive = active === tab;
             return (
               <Tooltip key={tab} content={label} side="right">
@@ -144,7 +146,7 @@ function Rail({ projectId, active }: { projectId: string; active?: Tab }) {
 
       <div className="flex shrink-0 flex-col items-center gap-1 border-t border-border-subtle py-2">
         <LiveDot />
-        <ThemeMenu side="right" />
+        <SettingsButton side="right" />
       </div>
     </aside>
   );
@@ -152,14 +154,16 @@ function Rail({ projectId, active }: { projectId: string; active?: Tab }) {
 
 /** Monochrome crisp bottom tab bar on phones for root views. */
 function TabBar({ projectId, active }: { projectId: string; active?: Tab }) {
+  const { t } = useI18n();
   const waiting = useWaitingCount(projectId);
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t("nav.sections")}
       className="flex shrink-0 border-t border-border-subtle bg-canvas/95 pb-safe backdrop-blur-md lg:hidden"
     >
       <LayoutGroup id="mobile-tabbar">
-        {TABS.map(({ tab, label, icon: Icon }) => {
+        {TABS.map(({ tab, labelKey, icon: Icon }) => {
+          const label = t(labelKey);
           const isActive = active === tab;
           return (
             <NavLink

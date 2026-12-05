@@ -5,6 +5,7 @@ import type { SessionDetail } from "@/api/types";
 import { useSessionEvents } from "@/live/session";
 import { cn } from "@/lib/cn";
 import { cacheHitRate, formatBytes, formatDateTime, formatTokenCount } from "@/lib/formatters";
+import { useI18n } from "@/lib/i18n";
 import { useCancelJob } from "@/queries/jobs";
 import { useSession, useSessionArtifacts, useSessionJobs } from "@/queries/sessions";
 import { Badge, StatusBadge } from "@/ui/Badge";
@@ -23,11 +24,12 @@ import { LiveCountdown } from "@/ui/Time";
 type InspectorTab = "overview" | "events" | "artifacts" | "jobs";
 
 function ContextBar({ used, total }: { used: number; total: number }) {
+  const { t } = useI18n();
   const ratio = Math.min(100, Math.round((used / total) * 100));
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex justify-between text-small">
-        <span className="text-fg-muted">Context window</span>
+        <span className="text-fg-muted">{t("sessions.contextWindow")}</span>
         <span className="text-fg tabular-nums">
           {formatTokenCount(used)} / {formatTokenCount(total)} · {ratio}%
         </span>
@@ -46,43 +48,47 @@ function ContextBar({ used, total }: { used: number; total: number }) {
 }
 
 function Overview({ detail }: { detail: SessionDetail }) {
+  const { t } = useI18n();
   const { session, usage } = detail;
   const hit = usage ? cacheHitRate(usage) : null;
   return (
     <div className="flex flex-col gap-5 p-4">
       <KeyValue
         items={[
-          ["Status", <StatusBadge key="s" look={sessionStatus(session.status)} />],
+          [t("common.status"), <StatusBadge key="s" look={sessionStatus(session.status)} />],
           [
-            "Session",
+            t("sessions.sessionLabel"),
             <span key="id" className="font-mono text-small break-all">
               {session.sessionId}
             </span>,
           ],
-          ["Runtime", session.runtime ?? "-"],
-          ["Model", session.model ?? usage?.lastModel ?? "Default"],
-          ["Effort", session.reasoningEffort ?? "Default"],
-          ["Source", session.externalChannel ?? session.source ?? "api"],
-          ["Created", formatDateTime(session.createdAt)],
-          ["Last active", formatDateTime(session.lastActiveAt)],
+          [t("sessions.runtime"), session.runtime ?? "-"],
+          [t("sessions.model"), session.model ?? usage?.lastModel ?? t("sessions.defaultOption")],
+          [t("sessions.effort"), session.reasoningEffort ?? t("sessions.defaultOption")],
+          [
+            t("sessions.source"),
+            session.externalChannel ?? session.source ?? /* i18n-ignore */ "api",
+          ],
+          [t("common.created"), formatDateTime(session.createdAt)],
+          [t("sessions.lastActive"), formatDateTime(session.lastActiveAt)],
         ]}
       />
       {usage && (
         <section className="flex flex-col gap-3">
-          <SectionLabel>Usage · {usage.turnCount} turns</SectionLabel>
+          <SectionLabel>{t("sessions.usageSection", { turns: usage.turnCount })}</SectionLabel>
           {usage.contextUsedTokens !== undefined && usage.contextWindowTokens ? (
             <ContextBar used={usage.contextUsedTokens} total={usage.contextWindowTokens} />
           ) : null}
           <KeyValue
             items={[
-              ["Total", formatTokenCount(usage.totalTokens)],
-              ["Input", formatTokenCount(usage.inputTokens)],
+              [t("sessions.totalTokens"), formatTokenCount(usage.totalTokens)],
+              [t("overview.input"), formatTokenCount(usage.inputTokens)],
               [
-                "Cached",
+                t("sessions.cachedTokens"),
                 `${formatTokenCount(usage.cacheReadTokens)}${hit === null ? "" : ` · ${hit}%`}`,
               ],
-              ["Output", formatTokenCount(usage.outputTokens)],
-              ["Reasoning", formatTokenCount(usage.reasoningTokens)],
+              [t("overview.output"), formatTokenCount(usage.outputTokens)],
+              [t("sessions.reasoningTokens"), formatTokenCount(usage.reasoningTokens)],
             ]}
           />
         </section>
@@ -93,24 +99,27 @@ function Overview({ detail }: { detail: SessionDetail }) {
 
 /** Compact runtime, model, context window and token usage for an embedded agent node. */
 export function SessionRuntimeSummary({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const { data: detail } = useSession(sessionId);
   if (!detail) return <Loading />;
   const { session, usage } = detail;
   const hit = usage ? cacheHitRate(usage) : null;
   return (
     <section className="flex flex-col gap-3">
-      <SectionLabel>Agent session</SectionLabel>
+      <SectionLabel>{t("sessions.agentSession")}</SectionLabel>
       <KeyValue
         items={[
           [
-            "Session",
+            t("sessions.sessionLabel"),
             <span key="id" className="font-mono text-caption break-all">
               {session.sessionId}
             </span>,
           ],
-          ["Runtime", session.runtime ?? "-"],
-          ["Model", session.model ?? usage?.lastModel ?? "Default"],
-          ...(session.reasoningEffort ? ([["Effort", session.reasoningEffort]] as const) : []),
+          [t("sessions.runtime"), session.runtime ?? "-"],
+          [t("sessions.model"), session.model ?? usage?.lastModel ?? t("sessions.defaultOption")],
+          ...(session.reasoningEffort
+            ? ([[t("sessions.effort"), session.reasoningEffort]] as const)
+            : []),
         ]}
       />
       {usage && (
@@ -120,16 +129,18 @@ export function SessionRuntimeSummary({ sessionId }: { sessionId: string }) {
           ) : null}
           <KeyValue
             items={[
-              ["Turns", String(usage.turnCount)],
-              ["Total", formatTokenCount(usage.totalTokens)],
-              ["Input", formatTokenCount(usage.inputTokens)],
+              [t("sessions.turnsLabel"), String(usage.turnCount)],
+              [t("sessions.totalTokens"), formatTokenCount(usage.totalTokens)],
+              [t("overview.input"), formatTokenCount(usage.inputTokens)],
               [
-                "Cached",
+                t("sessions.cachedTokens"),
                 `${formatTokenCount(usage.cacheReadTokens)}${hit === null ? "" : ` · ${hit}%`}`,
               ],
-              ["Output", formatTokenCount(usage.outputTokens)],
+              [t("overview.output"), formatTokenCount(usage.outputTokens)],
               ...(usage.reasoningTokens > 0
-                ? ([["Reasoning", formatTokenCount(usage.reasoningTokens)]] as const)
+                ? ([
+                    [t("sessions.reasoningTokens"), formatTokenCount(usage.reasoningTokens)],
+                  ] as const)
                 : []),
             ]}
           />
@@ -140,6 +151,7 @@ export function SessionRuntimeSummary({ sessionId }: { sessionId: string }) {
 }
 
 export function SessionEventsPanel({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const events = useSessionEvents(sessionId);
   const [filter, setFilter] = useState("");
   const query = useDeferredValue(filter.trim().toLowerCase());
@@ -153,12 +165,12 @@ export function SessionEventsPanel({ sessionId }: { sessionId: string }) {
           size="sm"
           value={filter}
           onValueChange={setFilter}
-          placeholder="Filter by type…"
-          aria-label="Filter events"
+          placeholder={t("sessions.filterEventsPlaceholder")}
+          aria-label={t("sessions.filterEventsAria")}
         />
       </div>
       {shown.length === 0 ? (
-        <EmptyState title="No events" />
+        <EmptyState title={t("sessions.noEvents")} />
       ) : (
         <div className="divide-y divide-border-subtle border-t border-border-subtle">
           {shown.map((event) => (
@@ -184,6 +196,7 @@ export function SessionEventsPanel({ sessionId }: { sessionId: string }) {
 }
 
 export function SessionArtifactsPanel({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const { data, isPending } = useSessionArtifacts(sessionId);
   const artifacts = data ?? [];
   if (isPending) return <Loading />;
@@ -191,8 +204,8 @@ export function SessionArtifactsPanel({ sessionId }: { sessionId: string }) {
     return (
       <EmptyState
         icon={<FileText />}
-        title="No artifacts"
-        description="Files the agent produces show up here."
+        title={t("sessions.noArtifactsTitle")}
+        description={t("sessions.noArtifactsDescription")}
       />
     );
   return (
@@ -210,7 +223,7 @@ export function SessionArtifactsPanel({ sessionId }: { sessionId: string }) {
                 )}
                 target="_blank"
                 rel="noreferrer"
-                aria-label="Open artifact"
+                aria-label={t("sessions.openArtifact")}
                 className={cn(
                   buttonVariants({ variant: "ghost", size: "sm" }),
                   "size-control-sm px-0",
@@ -227,6 +240,7 @@ export function SessionArtifactsPanel({ sessionId }: { sessionId: string }) {
 }
 
 function Jobs({ sessionId, projectId }: { sessionId: string; projectId: string }) {
+  const { t } = useI18n();
   const { data, isPending } = useSessionJobs(sessionId);
   const cancel = useCancelJob(projectId);
   if (isPending) return <Loading />;
@@ -234,8 +248,8 @@ function Jobs({ sessionId, projectId }: { sessionId: string; projectId: string }
     return (
       <EmptyState
         icon={<Timer />}
-        title="No scheduled jobs"
-        description="Wake-ups the agent schedules for itself show up here."
+        title={t("sessions.noJobsTitle")}
+        description={t("sessions.noJobsDescription")}
       />
     );
   return (
@@ -252,20 +266,20 @@ function Jobs({ sessionId, projectId }: { sessionId: string; projectId: string }
                 job.status === 1 ? (
                   <LiveCountdown targetAt={job.triggerAt} unit="minutes" />
                 ) : (
-                  <Badge tone={look.tone}>{look.label}</Badge>
+                  <Badge tone={look.tone}>{t(look.labelKey)}</Badge>
                 )
               }
               actions={
                 job.status === 1 ? (
                   <IconButton
-                    label="Cancel job"
+                    label={t("jobs.cancelJob")}
                     icon={<X />}
                     size="sm"
                     onClick={async () => {
                       if (
                         await confirm({
-                          title: `Cancel “${job.name}”?`,
-                          confirmLabel: "Cancel job",
+                          title: t("jobs.cancelConfirmTitle", { name: job.name }),
+                          confirmLabel: t("jobs.cancelJob"),
                           danger: true,
                         })
                       ) {
@@ -285,6 +299,7 @@ function Jobs({ sessionId, projectId }: { sessionId: string; projectId: string }
 
 /** Everything about a session beside its conversation: status, usage, events, files and jobs. */
 export function SessionInspector({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<InspectorTab>("overview");
   const { data: detail } = useSession(sessionId);
   return (
@@ -293,10 +308,10 @@ export function SessionInspector({ sessionId }: { sessionId: string }) {
       onValueChange={setTab}
       className="min-h-0 flex-1"
       items={[
-        { value: "overview", label: "Overview" },
-        { value: "events", label: "Events" },
-        { value: "artifacts", label: "Files" },
-        { value: "jobs", label: "Jobs" },
+        { value: "overview", label: t("nav.overview") },
+        { value: "events", label: t("sessions.tabEvents") },
+        { value: "artifacts", label: t("sessions.tabFiles") },
+        { value: "jobs", label: t("nav.jobs") },
       ]}
     >
       <TabPanel value="overview">{detail ? <Overview detail={detail} /> : <Loading />}</TabPanel>

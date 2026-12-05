@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { transition } from "@/lib/motion";
 import { CopyButton } from "./CopyButton";
 
@@ -92,6 +93,7 @@ export function JsonCollapsible({
   value: unknown;
   hideWhenEmpty?: boolean;
 }) {
+  const { t } = useI18n();
   if (
     hideWhenEmpty &&
     (value === null ||
@@ -105,7 +107,7 @@ export function JsonCollapsible({
     <Collapsible title={<span className="font-mono text-caption">{title}</span>}>
       <div className="relative">
         <div className="absolute top-0 right-0">
-          <CopyButton text={text} label={`Copy ${title.toLowerCase()}`} />
+          <CopyButton text={text} label={t("ui.copyItem", { name: title.toLowerCase() })} />
         </div>
         <pre className="max-h-72 overflow-auto pr-8 font-mono text-caption whitespace-pre-wrap text-fg-muted select-text">
           {text}

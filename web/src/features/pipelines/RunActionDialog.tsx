@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { InputField, PipelineNodeSnapshot, PipelineRunDetail } from "@/api/types";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { type RunAction, useRunAction } from "@/queries/pipelines";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
@@ -12,14 +13,17 @@ import { activeNodeRun, humanWaitOf, runNodes } from "./runModel";
 
 export type RunActionKind = RunAction["kind"];
 
-const TITLES: Record<RunActionKind, { title: string; submit: string; danger?: boolean }> = {
-  approve: { title: "Approve", submit: "Approve" },
-  respond: { title: "Answer", submit: "Send answer" },
-  revise: { title: "Ask the agent to revise", submit: "Send back" },
-  reject: { title: "Reject for rework", submit: "Reject", danger: true },
-  retry: { title: "Retry the failed node", submit: "Retry" },
-  finish: { title: "Finish the run early", submit: "Finish" },
-  cancel: { title: "Cancel the run", submit: "Cancel run", danger: true },
+const TITLES: Record<
+  RunActionKind,
+  { titleKey: MessageKey; submitKey: MessageKey; danger?: boolean }
+> = {
+  approve: { titleKey: "sessions.approve", submitKey: "sessions.approve" },
+  respond: { titleKey: "pipelines.answer", submitKey: "pipelines.sendAnswer" },
+  revise: { titleKey: "pipelines.reviseTitle", submitKey: "pipelines.sendBack" },
+  reject: { titleKey: "pipelines.rejectTitle", submitKey: "pipelines.reject", danger: true },
+  retry: { titleKey: "pipelines.retryTitle", submitKey: "common.retry" },
+  finish: { titleKey: "pipelines.finishTitle", submitKey: "pipelines.finish" },
+  cancel: { titleKey: "pipelines.cancelTitle", submitKey: "pipelines.cancelRun", danger: true },
 };
 
 function nodeName(nodes: PipelineNodeSnapshot[], id: string): string {
@@ -36,6 +40,7 @@ export function RunActionDialog({
   kind: RunActionKind;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const action = useRunAction(detail.run.runId);
   const wait = humanWaitOf(detail);
   const active = activeNodeRun(detail);
@@ -109,30 +114,34 @@ export function RunActionDialog({
     const built = build();
     if (built) action.mutate(built, { onSuccess: onClose });
   };
-  const { title, submit: submitLabel, danger } = TITLES[kind];
+  const { titleKey, submitKey, danger } = TITLES[kind];
 
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={title}
+      title={t(titleKey)}
       description={
         kind === "respond" && wait?.kind === "input"
           ? wait.question
           : kind === "approve" && proposal?.action === "prev"
-            ? `Lets the run go back to “${nodeName(nodes, proposal.targetNodeId)}” although it reached its loop limit (${proposal.loop.count}/${proposal.loop.max}).`
+            ? t("pipelines.loopLimitConfirmDesc", {
+                target: nodeName(nodes, proposal.targetNodeId),
+                count: proposal.loop.count,
+                max: proposal.loop.max,
+              })
             : wait?.summary
       }
       footer={
         <>
-          <Button onClick={onClose}>Back</Button>
+          <Button onClick={onClose}>{t("common.back")}</Button>
           <Button
             variant={danger ? "danger" : "primary"}
             loading={action.isPending}
             disabled={!valid}
             onClick={submit}
           >
-            {submitLabel}
+            {t(submitKey)}
           </Button>
         </>
       }
@@ -146,17 +155,17 @@ export function RunActionDialog({
       >
         {fields.length > 0 && <InputFields fields={fields} form={form} />}
         {kind === "approve" && (
-          <Field label="Note" hint="Passed on to the next node." htmlFor="act-note">
+          <Field label={t("pipelines.noteLabel")} hint={t("pipelines.noteHint")} htmlFor="act-note">
             <Textarea
               id="act-note"
               value={text.note}
               onChange={set("note")}
-              placeholder="Optional"
+              placeholder={t("common.optional")}
             />
           </Field>
         )}
         {kind === "revise" && (
-          <Field label="What should change" required htmlFor="act-feedback">
+          <Field label={t("pipelines.reviseFieldLabel")} required htmlFor="act-feedback">
             <Textarea
               id="act-feedback"
               autoFocus
@@ -168,7 +177,7 @@ export function RunActionDialog({
         {kind === "reject" && (
           <>
             {current && current.prevTargets.length > 1 && (
-              <Field label="Send back to" htmlFor="act-target">
+              <Field label={t("pipelines.sendBackTo")} htmlFor="act-target">
                 <Select
                   id="act-target"
                   value={target}
@@ -180,15 +189,15 @@ export function RunActionDialog({
                 />
               </Field>
             )}
-            <Field label="Reason" required htmlFor="act-reason">
+            <Field label={t("pipelines.reasonLabel")} required htmlFor="act-reason">
               <Input
                 id="act-reason"
                 value={text.reason}
                 onChange={set("reason")}
-                placeholder="Why it is rejected"
+                placeholder={t("pipelines.rejectReasonPlaceholder")}
               />
             </Field>
-            <Field label="Feedback for the rework" required htmlFor="act-feedback">
+            <Field label={t("pipelines.reworkFeedbackLabel")} required htmlFor="act-feedback">
               <Textarea id="act-feedback" value={text.feedback} onChange={set("feedback")} />
             </Field>
           </>
@@ -201,9 +210,9 @@ export function RunActionDialog({
               className="mt-0.5"
             />
             <span className="text-body">
-              Keep finished steps
+              {t("pipelines.keepFinishedSteps")}
               <span className="block text-small text-fg-muted">
-                Steps that already succeeded are not run again.
+                {t("pipelines.keepFinishedStepsHint")}
               </span>
             </span>
           </label>
@@ -211,30 +220,30 @@ export function RunActionDialog({
         {kind === "finish" && (
           <>
             <Field
-              label="Summary"
+              label={t("tasks.summary")}
               required
-              hint="How the run ends, e.g. what was concluded."
+              hint={t("pipelines.finishSummaryHint")}
               htmlFor="act-summary"
             >
               <Textarea id="act-summary" value={text.summary} onChange={set("summary")} />
             </Field>
-            <Field label="Reason" htmlFor="act-reason">
+            <Field label={t("pipelines.reasonLabel")} htmlFor="act-reason">
               <Input
                 id="act-reason"
                 value={text.reason}
                 onChange={set("reason")}
-                placeholder="Optional"
+                placeholder={t("common.optional")}
               />
             </Field>
           </>
         )}
         {kind === "cancel" && (
-          <Field label="Reason" htmlFor="act-reason">
+          <Field label={t("pipelines.reasonLabel")} htmlFor="act-reason">
             <Input
               id="act-reason"
               value={text.reason}
               onChange={set("reason")}
-              placeholder="Optional"
+              placeholder={t("common.optional")}
             />
           </Field>
         )}

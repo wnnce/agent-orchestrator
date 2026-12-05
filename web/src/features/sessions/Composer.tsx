@@ -1,6 +1,8 @@
 import { ArrowUp, Loader2, Square } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
+import { usePreferences } from "@/lib/preferences";
 
 /** Max height of the auto-growing textarea before it scrolls internally (160px / max-h-40). */
 const MAX_TEXTAREA_HEIGHT = 160;
@@ -26,6 +28,8 @@ export function Composer({
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
 }) {
+  const { t } = useI18n();
+  const { preferences } = usePreferences();
   const [text, setText] = useState("");
   const [multiline, setMultiline] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -125,20 +129,19 @@ export function Composer({
         }}
         onKeyDown={(e) => {
           const coarse = window.matchMedia("(pointer: coarse)").matches;
-          if (
-            e.key === "Enter" &&
-            !e.shiftKey &&
-            !coarse &&
-            !composing.current &&
-            !e.nativeEvent.isComposing
-          ) {
+          if (coarse || composing.current || e.nativeEvent.isComposing) return;
+          const shouldSend =
+            preferences.sendKey === "mod-enter"
+              ? e.key === "Enter" && (e.ctrlKey || e.metaKey)
+              : e.key === "Enter" && !e.shiftKey;
+          if (shouldSend) {
             e.preventDefault();
             void send();
           }
         }}
         rows={1}
-        placeholder={running ? "The agent is working…" : "Message the agent…"}
-        aria-label="Message"
+        placeholder={running ? t("sessions.composerWorking") : t("sessions.composerPlaceholder")}
+        aria-label={t("sessions.composerAria")}
         className={cn(
           "max-h-40 min-h-9 w-full resize-none bg-transparent py-1.5 text-body text-fg transition-[height] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none placeholder:text-fg-faint lg:py-2",
           multiline ? "px-1.5" : "pr-11",
@@ -155,7 +158,11 @@ export function Composer({
         <div className="overflow-hidden">
           <div className="flex h-10 items-center pr-11 pl-1.5">
             <span className="hidden text-micro text-fg-faint select-none lg:inline">
-              {running ? "Agent is working…" : "Enter to send · Shift+Enter for newline"}
+              {running
+                ? t("sessions.composerWorkingHint")
+                : preferences.sendKey === "mod-enter"
+                  ? t("sessions.composerHintModEnter")
+                  : t("sessions.composerHintEnter")}
             </span>
           </div>
         </div>
@@ -171,8 +178,8 @@ export function Composer({
           <button
             type="button"
             onClick={onStop}
-            aria-label="Stop"
-            title="Stop"
+            aria-label={t("common.stop")}
+            title={t("common.stop")}
             className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent transition-all duration-150 outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-focus/25 active:scale-95"
           >
             <Square className="size-3 fill-current" />
@@ -181,8 +188,8 @@ export function Composer({
           <button
             type="submit"
             disabled={!canSend}
-            aria-label="Send"
-            title="Send"
+            aria-label={t("common.send")}
+            title={t("common.send")}
             className={cn(
               "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-focus/25",
               canSend

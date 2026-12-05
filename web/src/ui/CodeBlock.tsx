@@ -135,7 +135,7 @@ export function CodeBlock({
       )}
     >
       <div className="flex h-8 items-center justify-between border-b border-border-subtle pr-1 pl-3 text-caption text-fg-muted">
-        <span className="font-mono">{name || "text"}</span>
+        <span className="font-mono">{name || /* i18n-ignore */ "text"}</span>
         <CopyButton text={code} />
       </div>
       <div className="overflow-x-auto p-3 font-mono text-small">

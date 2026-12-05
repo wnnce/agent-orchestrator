@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { ProjectSummary, ReasoningEffort, RuntimeCatalogEntry } from "@/api/types";
 import { paths } from "@/app/paths";
+import { useI18n } from "@/lib/i18n";
 import { projectQueries } from "@/queries/projects";
 import { useCreateSession } from "@/queries/sessions";
 import { Button } from "@/ui/Button";
@@ -55,6 +56,7 @@ function NewSessionForm({
   runtimes: RuntimeCatalogEntry[];
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const create = useCreateSession(project.projectId);
   const initialRuntime = runtimes.some((r) => r.type === project.runtime.type)
@@ -83,19 +85,19 @@ function NewSessionForm({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="New session"
-      description="Start a conversation with the project's agent in its own worktree."
+      title={t("sessions.newTitle")}
+      description={t("sessions.newDescription")}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="primary" loading={create.isPending} onClick={submit}>
-            Create
+            {t("common.create")}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Runtime" htmlFor="new-runtime">
+        <Field label={t("sessions.runtime")} htmlFor="new-runtime">
           <Select
             id="new-runtime"
             value={choice.runtime}
@@ -106,7 +108,7 @@ function NewSessionForm({
             }))}
           />
         </Field>
-        <Field label="Model" htmlFor="new-model">
+        <Field label={t("sessions.model")} htmlFor="new-model">
           <Select
             id="new-model"
             value={choice.model}
@@ -115,7 +117,7 @@ function NewSessionForm({
               setChoice((c) => ({ ...c, model, effort: next.includes(c.effort) ? c.effort : "" }));
             }}
             options={[
-              { value: "", label: "Runtime default" },
+              { value: "", label: t("sessions.runtimeDefault") },
               ...(runtime?.models?.map((m) => ({
                 value: m.id,
                 label: m.displayName || m.id,
@@ -124,9 +126,9 @@ function NewSessionForm({
           />
         </Field>
         <Field
-          label="Reasoning effort"
+          label={t("sessions.reasoningEffort")}
           htmlFor="new-effort"
-          hint={efforts.length === 0 ? "This model has no effort setting." : undefined}
+          hint={efforts.length === 0 ? t("sessions.noEffortSetting") : undefined}
         >
           <Select
             id="new-effort"
@@ -134,7 +136,7 @@ function NewSessionForm({
             disabled={efforts.length === 0}
             onValueChange={(effort) => setChoice((c) => ({ ...c, effort }))}
             options={[
-              { value: "", label: "Default" },
+              { value: "", label: t("sessions.defaultOption") },
               ...efforts.map((effort) => ({ value: effort, label: effort })),
             ]}
           />
@@ -151,10 +153,11 @@ export function NewSessionDialog({
   project: ProjectSummary;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const { data: runtimes } = useQuery(projectQueries.runtimes());
   if (!runtimes) {
     return (
-      <Dialog open onOpenChange={(open) => !open && onClose()} title="New session">
+      <Dialog open onOpenChange={(open) => !open && onClose()} title={t("sessions.newTitle")}>
         <Loading />
       </Dialog>
     );
