@@ -299,9 +299,7 @@ export class PiRuntime implements AgentRuntime {
                     config: s.url
                       ? {
                           url: s.url,
-                          ...(s.headers || s.http_headers
-                            ? { headers: (s.headers ?? s.http_headers)! }
-                            : {}),
+                          ...(s.headers ? { headers: s.headers } : {}),
                         }
                       : {
                           command: s.command ?? "bash",

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -36,9 +37,9 @@ describe("session workspace usage", () => {
 
     const project: ProjectConfig = {
       id: "usage",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Usage",
       description: "test",
-      routing: { projectId: "usage" },
       repository: { url: remote, baseBranch: "main" },
       runtime: { type: "fake" },
     };

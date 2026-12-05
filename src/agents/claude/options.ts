@@ -59,7 +59,7 @@ export function buildQueryOptions(params: QueryOptionsParams): Options {
 function toSdkMcpServers(servers: readonly McpServerConfig[]): Record<string, SdkMcpServerConfig> {
   const result: Record<string, SdkMcpServerConfig> = {};
   for (const server of servers) {
-    const headers = server.http_headers ?? server.headers;
+    const headers = server.headers;
     if (server.url) {
       result[server.name] = { type: "http", url: server.url, ...(headers ? { headers } : {}) };
     } else if (server.command) {

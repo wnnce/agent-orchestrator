@@ -9,18 +9,16 @@ import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
 import { OPENAPI_FILE, serializeDocument } from "../scripts/generate-openapi.ts";
 import { createGateway } from "./helpers/gateway.ts";
+import { testConfig } from "./helpers/config.ts";
 
 describe("OpenAPI document", () => {
   it("built from the contracts matches what the gateway serves", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "openapi-doc-"));
     try {
-      const config = {
-        dataDir: path.join(dir, "data"),
-        artifactDir: path.join(dir, "artifacts"),
-        port: 0,
-        host: "localhost",
-        codex: {},
-      } as unknown as AppConfig;
+      const config = testConfig({
+        storage: { dataDir: path.join(dir, "data"), artifactDir: path.join(dir, "artifacts") },
+        server: { port: 0, host: "localhost" },
+      });
       const store = new MemoryStore();
       const logger = new Logger({ level: "error" });
       const gateway = createGateway(

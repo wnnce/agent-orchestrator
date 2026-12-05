@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { SessionService } from "../src/application/services/sessions.ts";
 import { SessionTitleGenerator } from "../src/application/services/titles.ts";
 import type { AppConfig } from "../src/platform/config/config.ts";
@@ -8,20 +9,22 @@ import { Logger } from "../src/platform/observability/logger.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectManager } from "../src/application/project/manager.ts";
 import { ProjectRouter } from "../src/application/router/project-router.ts";
+import { testConfig } from "./helpers/config.ts";
 
 const project: ProjectConfig = {
   id: "svc-proj",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Service Project",
   description: "",
-  routing: { projectId: "svc-proj", displayName: "Service Project", summary: "", keywords: [] },
   runtime: { type: "fake" },
-  repository: { url: "", baseBranch: "main" },
 };
 
-const config = {
-  dataDir: "/tmp/session-service-test-data",
-  artifactDir: "/tmp/session-service-test-artifacts",
-} as AppConfig;
+const config = testConfig({
+  storage: {
+    dataDir: "/tmp/session-service-test-data",
+    artifactDir: "/tmp/session-service-test-artifacts",
+  },
+});
 
 describe("SessionService", () => {
   const logger = new Logger({ level: "error" });

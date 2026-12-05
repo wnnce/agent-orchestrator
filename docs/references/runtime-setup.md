@@ -36,41 +36,50 @@
    - Claude Code：`settings.json` 里的 `model` 和 `permissions.defaultMode`；
    - Pi：`settings.json` 里的 `defaultProvider`、`defaultModel`、`defaultThinkingLevel`。
 
-## 服务配置（`config.yaml`）
+## 服务配置（`orchestrator.config.ts`）
 
 只有一个和运行时相关的字段：
 
-```yaml
-defaultRuntime: codex   # 全局项目和没写 runtime.type 的项目使用的运行时：codex | claude | pi | agy
+```ts
+defaultRuntime: "codex",   // 全局项目和没写 runtime.type 的项目使用的运行时：codex | claude | pi | agy
 ```
 
-`config.yaml` 里不能再有 `runtimes:` 或 `codex:` 段，否则服务启动时会报 `Unrecognized key`。
+服务配置里不能有 `runtimes` 或 `codex` 段，否则启动时报 `Unrecognized key`。
 
-## 项目配置（`projects/<id>/project.yaml`）
+## 项目配置（`projects/<id>/project.ts`）
 
-```yaml
-project: { id: shortlink, displayName: Shortlink, description: ... }
-routing: { projectId: shortlink, keywords: [shortlink, redirect] }
+```ts
+export default defineProject(({ env }) => ({
+  displayName: "Billing Service",
+  description: "...",
+  routing: { keywords: ["billing", "invoice"] },
 
-repository:                    # 一个项目一个仓库；每个会话使用它的一个独立 worktree
-  url: git@github.com:example/shortlink.git
-  baseBranch: main
-  path: repos/shortlink        # 可选：用项目目录下已有的本地 checkout 作为 base 仓库
-  auth: { type: ssh-key, key: "{env:SHORTLINK_DEPLOY_KEY}" }
-  committer: { name: bot, email: bot@example.com }
+  repository: {                     // 一个项目一个仓库；每个会话使用它的一个独立 worktree
+    url: "git@github.com:example/billing-service.git",
+    baseBranch: "main",
+    path: "repos/billing-service",  // 可选：用项目目录下已有的本地 checkout 作为 base 仓库
+    auth: { type: "ssh-key", privateKey: env.DEPLOY_KEY! },
+    committer: { name: "bot", email: "bot@example.com" },
+  },
 
-runtime:                       # 整段可选，只接受下面四个字段
-  type: codex                  # 不写就用 defaultRuntime
-  model: deepseek-v4-pro       # 交给运行时解释；Pi 用 "provider/model" 或模型 id
-  reasoningEffort: high        # minimal | low | medium | high | xhigh | max，运行时不支持的档位忽略
-  mcpServers:                  # 叠加在运行时自己配置的 MCP 服务之上
-    - name: github
-      url: https://api.githubcopilot.com/mcp
-      http_headers: { Authorization: "Bearer {env:GITHUB_TOKEN}" }
+  runtime: {                        // 整段可选，只接受下面四个字段
+    type: "codex",                  // 不写就用 defaultRuntime
+    model: "deepseek-v4-pro",       // 交给运行时解释；Pi 用 "provider/model" 或模型 id
+    reasoningEffort: "high",        // 运行时不支持的档位忽略
+    mcpServers: [                   // 叠加在运行时自己配置的 MCP 服务之上
+      {
+        name: "github",
+        url: "https://api.githubcopilot.com/mcp",
+        headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}` },
+      },
+    ],
+  },
 
-session:                       # 可选
-  idleTimeoutMs: 1800000       # 空闲多久释放运行时会话（默认 30 分钟）
-  archiveTimeoutMs: 3600000    # 空闲多久归档并删除 worktree（默认 1 小时）
+  session: {                        // 可选
+    idleTimeoutMs: 1_800_000,       // 空闲多久释放运行时会话（默认 30 分钟）
+    archiveTimeoutMs: 3_600_000,    // 空闲多久归档并删除 worktree（默认 1 小时）
+  },
+}));
 ```
 
 写错字段名会在加载项目时直接报错。
@@ -87,23 +96,3 @@ session:                       # 可选
 - **编排器的项目 skills**：放在 `projects/<id>/.skills/<name>/SKILL.md`，全局 skills 放在 `projects/.skills/`。每个会话通过运行时的 API 传入。在 Claude Code 里，它们显示为 `<项目 id>:<skill>` 和 `global:<skill>`。
 - **重名**：项目 skills 不要和仓库 skills 重名，三家对重名的处理不一致。
 - **常驻规则**：写进仓库的 `AGENTS.md`。按需使用的流程文档做成项目 skill。
-
-## 从旧配置迁移
-
-1. **把 `config.yaml` 里 `runtimes.codex` 的内容搬到 Codex 的 `config.toml`**：`model_provider`、`model_providers.*` 和默认 `model`。API key 用 `codex login --with-api-key` 登录。原来编排器默认“全部放行”，要保持这个行为，在 `config.toml` 里设置：
-
-   ```toml
-   approval_policy = "never"
-   sandbox_mode = "danger-full-access"
-   ```
-
-2. **`runtimes.pi`**：`providers` 搬到 Pi 的 `models.json`，`defaultProvider` / `defaultModel` 搬到 Pi 的 `settings.json`。
-3. **`runtimes.claude`**：用 `claude auth login` 登录，或设置 `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN`。原来的 `sandboxed: true` 改成环境变量 `IS_SANDBOX=1`。
-4. **删除 `config.yaml` 里的 `runtimes:` 段**，按需加上 `defaultRuntime`。
-5. **项目文件**：
-   - `agent:` 改为 `runtime:`，并删掉 `approvalPolicy`、`sandbox`、`codexHome`、`config`、`baseConfigPath`、`providers` 等字段；
-   - `repositories:` 改为单个 `repository:`，原来的顶层 `auth` / `committer` 挪进去；`init.sh` 克隆到 `repos/<id>` 的项目，加上 `path: repos/<id>`；
-   - `idleTimeoutMs` / `archiveTimeoutMs` 挪到 `session:`；
-   - 删除 `routing.repositories`。
-6. **数据库**：按文件名顺序执行 `database/migrations/` 里尚未执行的脚本。
-7. **已有会话**：原来的会话记录存在编排器的数据目录下，切换后运行时恢复不到。这时会走 `session.runtime_reset`：界面提示一次，然后开一个新的运行时会话，原来的上下文丢失一次。会话的 worktree 和分支不受影响。

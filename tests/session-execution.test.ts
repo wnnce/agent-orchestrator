@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { ProjectRuntime } from "../src/application/project/runtime.ts";
@@ -127,10 +128,9 @@ describe("session execution and control", () => {
     agent = new ControlledRuntime();
     const project: ProjectConfig = {
       id: "execution",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Execution",
       description: "test",
-      routing: { projectId: "execution" },
-      repository: { url: "", baseBranch: "main" },
       runtime: { type: "fake" },
       session: { idleTimeoutMs: 1000, archiveTimeoutMs: 2000 },
     };

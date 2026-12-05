@@ -17,10 +17,7 @@ function makeProjectManagerStub(
 ): ProjectManager {
   return {
     getDefaultRuntime: () => "codex",
-    list: () =>
-      Object.keys(projectsMap).map((projectId) => ({
-        routing: { projectId, displayName: projectId },
-      })),
+    list: () => Object.keys(projectsMap).map((projectId) => ({})),
     get: (projectId: string) => {
       const entry = projectsMap[projectId];
       if (!entry) {
@@ -51,7 +48,6 @@ describe("Project Overview & Metrics Store + Gateway", () => {
       projectId: "demo",
       projectRuntimeId: "project-runtime:demo",
       runtimeSessionId: null,
-      configRevision: 1,
       status: "active",
       source: "web",
       runtime: "codex",
@@ -65,7 +61,6 @@ describe("Project Overview & Metrics Store + Gateway", () => {
       projectId: "demo",
       projectRuntimeId: "project-runtime:demo",
       runtimeSessionId: null,
-      configRevision: 1,
       status: "idle",
       source: "feishu",
       externalChannel: "feishu",
@@ -79,7 +74,6 @@ describe("Project Overview & Metrics Store + Gateway", () => {
       projectId: "demo",
       projectRuntimeId: "project-runtime:demo",
       runtimeSessionId: null,
-      configRevision: 1,
       status: "active",
       source: "task",
       runtime: "codex",
@@ -217,7 +211,6 @@ describe("Project Overview & Metrics Store + Gateway", () => {
       projectId: "demo",
       projectRuntimeId: "project-runtime:demo",
       runtimeSessionId: null,
-      configRevision: 1,
       status: "active",
       source: "web",
       model: "gpt-5.4",
@@ -229,7 +222,6 @@ describe("Project Overview & Metrics Store + Gateway", () => {
       projectId: "demo",
       projectRuntimeId: "project-runtime:demo",
       runtimeSessionId: null,
-      configRevision: 1,
       status: "archived",
       source: "task",
       model: "claude-sonnet-4",

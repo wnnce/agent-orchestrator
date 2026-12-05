@@ -32,8 +32,12 @@ export function createProjectsRouter(deps: ProjectsRouteDeps): OpenAPIHono {
     return c.json(
       {
         projects: deps.projects.list().map((project) => ({
-          ...project.routing,
-          ...(project.repository?.url ? { repository: project.repository.url } : {}),
+          projectId: project.id,
+          displayName: project.displayName,
+          description: project.description,
+          keywords: project.routing?.keywords ?? [],
+          hints: project.routing?.hints ?? [],
+          ...(project.repository ? { repository: project.repository.url } : {}),
           runtime: {
             type: project.runtime?.type ?? defaultRuntime,
             ...(project.runtime?.model ? { model: project.runtime.model } : {}),

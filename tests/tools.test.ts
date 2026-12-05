@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { z } from "zod";
 import {
   createProjectContext,
@@ -22,10 +23,9 @@ import { builtinTools } from "../src/application/agent-tools/builtin/index.ts";
 
 const project: ProjectConfig = {
   id: "shop",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Shop",
   description: "test",
-  routing: { projectId: "shop" },
-  repository: { url: "", baseBranch: "main" },
   notifications: [{ name: "log", type: "log", enabled: true }],
 };
 

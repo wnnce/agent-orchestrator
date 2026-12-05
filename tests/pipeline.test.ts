@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { testConfig } from "./helpers/config.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -435,8 +436,8 @@ export default definePipeline({
     expect(output).toContain("duplicate pipeline skipped");
   });
 
-  it("loads the repository's projects/example/pipelines/feature-delivery.ts template cleanly", async () => {
-    const exampleDir = path.resolve(import.meta.dir, "../projects/example");
+  it("loads the example repository's projects/example/pipelines/feature-delivery.ts template cleanly", async () => {
+    const exampleDir = path.resolve(import.meta.dir, "../example/projects/example");
     const defs = await loadProjectPipelines({
       projectId: "example",
       projectDir: exampleDir,
@@ -569,7 +570,6 @@ describe("PipelineEngine End-to-End Lifecycle, Concurrency, Durable TS Steps & F
       id: "demo",
       displayName: "Demo",
       description: "Demo Project",
-      routing: { projectId: "demo", displayName: "Demo", summary: "Demo", keywords: [] },
       projectDir,
       repository: { url: repoDir, baseBranch: "main" },
       runtime: { type: "fake" },
@@ -2106,28 +2106,22 @@ export default definePipeline({
       id: "api-proj",
       displayName: "API Proj",
       description: "API Proj",
-      routing: {
-        projectId: "api-proj",
-        displayName: "API Proj",
-        summary: "API Proj",
-        keywords: [],
-      },
       projectDir,
       repository: { url: repoDir, baseBranch: "main" },
       runtime: { type: "fake" },
     };
-    const config: AppConfig = {
-      port: 7070,
-      host: "127.0.0.1",
-      dataDir: path.join(rootDir, "data"),
-      artifactDir: path.join(rootDir, "artifacts"),
-      projectConfigPath: projectDir,
-      allowUnauthenticated: true,
-      routerModel: "gpt-4o",
-      routerBaseUrl: "http://localhost:8317/v1",
-      logLevel: "error",
-      feishu: { enabled: false },
-    };
+    const config = testConfig({
+      server: { port: 7070, host: "127.0.0.1" },
+      storage: {
+        dataDir: path.join(rootDir, "data"),
+        artifactDir: path.join(rootDir, "artifacts"),
+        projectsDir: projectDir,
+      },
+      auth: { allowUnauthenticated: true },
+      router: { model: "gpt-4o", baseUrl: "http://localhost:8317/v1" },
+      logging: { level: "error" },
+      channels: { feishu: { enabled: false } },
+    });
 
     const store = new MemoryStore();
     const logger = new Logger({ level: "error" });
@@ -2358,28 +2352,22 @@ export default definePipeline({
       id: "api-resp",
       displayName: "API Respond",
       description: "API Respond",
-      routing: {
-        projectId: "api-resp",
-        displayName: "API Respond",
-        summary: "API Respond",
-        keywords: [],
-      },
       projectDir,
       repository: { url: repoDir, baseBranch: "main" },
       runtime: { type: "fake" },
     };
-    const config: AppConfig = {
-      port: 7070,
-      host: "127.0.0.1",
-      dataDir: path.join(rootDir, "data"),
-      artifactDir: path.join(rootDir, "artifacts"),
-      projectConfigPath: projectDir,
-      allowUnauthenticated: true,
-      routerModel: "gpt-4o",
-      routerBaseUrl: "http://localhost:8317/v1",
-      logLevel: "error",
-      feishu: { enabled: false },
-    };
+    const config = testConfig({
+      server: { port: 7070, host: "127.0.0.1" },
+      storage: {
+        dataDir: path.join(rootDir, "data"),
+        artifactDir: path.join(rootDir, "artifacts"),
+        projectsDir: projectDir,
+      },
+      auth: { allowUnauthenticated: true },
+      router: { model: "gpt-4o", baseUrl: "http://localhost:8317/v1" },
+      logging: { level: "error" },
+      channels: { feishu: { enabled: false } },
+    });
 
     const store = new MemoryStore();
     const logger = new Logger({ level: "error" });

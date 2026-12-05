@@ -10,12 +10,12 @@ import {
   type RoutingResult,
   type RoutingContext,
 } from "./chain.ts";
-import { createGlobalProjectConfig } from "../project/global.ts";
 import { GLOBAL_PROJECT_ID } from "../../domain/ids.ts";
 
 export interface ProjectRouterOptions {
   existingSession?: SessionRoute | null;
   enableGlobalFallback?: boolean;
+  /** Where a message no project claims goes; defaults to the `_global_` entry of `projects`. */
   globalProject?: ProjectConfig;
   channel?: string;
   conversationId?: string;
@@ -23,16 +23,12 @@ export interface ProjectRouterOptions {
 }
 
 export class ProjectRouter {
-  private readonly defaultGlobalProject: ProjectConfig;
-
   constructor(
     private readonly apiKey?: string,
     private readonly model?: string,
     private readonly baseUrl = "https://api.openai.com/v1",
     private readonly logger = new Logger(),
-  ) {
-    this.defaultGlobalProject = createGlobalProjectConfig();
-  }
+  ) {}
 
   async route(
     query: string,
@@ -47,11 +43,6 @@ export class ProjectRouter {
   }> {
     if (!query.trim()) throw new Error("query is required for project routing");
     if (projects.length === 0) throw new Error("no projects configured");
-
-    const globalProject =
-      options?.globalProject ??
-      projects.find((p) => p.id === GLOBAL_PROJECT_ID) ??
-      this.defaultGlobalProject;
 
     const pipeline = new RoutingPipeline();
 
@@ -75,6 +66,9 @@ export class ProjectRouter {
 
     // 4. Tier 4: Global workspace fallback strategy
     if (options?.enableGlobalFallback) {
+      const globalProject =
+        options.globalProject ?? projects.find((p) => p.id === GLOBAL_PROJECT_ID);
+      if (!globalProject) throw new Error("global fallback needs the global project");
       pipeline.addHandler(new GlobalWorkspaceFallbackHandler(globalProject));
     }
 

@@ -16,8 +16,8 @@ export interface ChannelDeps {
 /** The chat channels enabled in `config`. */
 export function createChannels(config: AppConfig, deps: ChannelDeps): Channel[] {
   const channels: Channel[] = [];
-  const feishu = config.feishu;
-  if (feishu?.enabled && feishu.appId && feishu.appSecret) {
+  const feishu = config.channels.feishu;
+  if (feishu.enabled && feishu.appId && feishu.appSecret) {
     channels.push(
       new FeishuChannel(
         {
@@ -29,8 +29,8 @@ export function createChannels(config: AppConfig, deps: ChannelDeps): Channel[] 
       ),
     );
   }
-  const wecom = config.wecom;
-  if (wecom?.enabled && wecom.botId && wecom.secret) {
+  const wecom = config.channels.wecom;
+  if (wecom.enabled && wecom.botId && wecom.secret) {
     channels.push(
       new WeComChannel(
         {
@@ -42,7 +42,7 @@ export function createChannels(config: AppConfig, deps: ChannelDeps): Channel[] 
       ),
     );
   }
-  const telegram = config.channels?.telegram;
+  const telegram = config.channels.telegram;
   if (telegram?.enabled && telegram.botToken) {
     channels.push(new TelegramChannel({ ...telegram, botToken: telegram.botToken }, deps));
   }

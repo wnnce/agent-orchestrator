@@ -1,15 +1,26 @@
 /**
- * Everything project code imports from the orchestrator. Files under `projects/<id>/` (tasks,
- * pipelines, tools, hooks, listeners, extensions) import from this module only, so the
- * orchestrator's own layout can change without breaking them:
+ * Everything project code imports from the orchestrator, as `agent-orchestrator/sdk`: the
+ * service configuration, each project's `project.ts`, and its tasks, pipelines, tools, hooks,
+ * listeners and extensions. Use its `z` rather than a zod of your own, so that schemas are made
+ * by the same zod the orchestrator checks them with:
  *
  * ```ts
- * import { defineTask, z } from "../../../src/sdk/index.ts";
+ * import { defineTask, z } from "agent-orchestrator/sdk";
  * ```
  *
  * Nothing inside `src/` imports this module.
  */
 export { z } from "zod";
+
+// Configuration: `orchestrator.config.ts` and `projects/<id>/project.ts`.
+export {
+  defineConfig,
+  defineProject,
+  type OrchestratorConfig,
+  type ProjectDefinition,
+  type ProjectDefinitionContext,
+  type ProjectSettings,
+} from "../platform/config/config.ts";
 
 // What project code acts through.
 export type {

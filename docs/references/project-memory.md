@@ -26,7 +26,7 @@
 
 ## 2. `ctx.memory`
 
-所有项目代码的上下文（Task、Pipeline 节点、Agent 工具、Hook、Listener、扩展）都有 `ctx.memory`，类型是 `ProjectMemory`（从 `src/sdk/index.ts` 导入）。读方法是同步的，写方法要写数据库，是异步的。除 `tree()` 外，每次调用都会以上下文的 `Origin` 记一条事件，用于[使用指标](#6-使用指标)。
+所有项目代码的上下文（Task、Pipeline 节点、Agent 工具、Hook、Listener、扩展）都有 `ctx.memory`，类型是 `ProjectMemory`（从 `agent-orchestrator/sdk` 导入）。读方法是同步的，写方法要写数据库，是异步的。除 `tree()` 外，每次调用都会以上下文的 `Origin` 记一条事件，用于[使用指标](#6-使用指标)。
 
 | 方法 | 说明 |
 | --- | --- |
@@ -67,7 +67,7 @@ Agent 和项目代码只能新建分类和关键字；改名、移动、合并�
 
 ## 4. 内置扩展 `memory`
 
-所有项目默认启用（`_global_` 只读工作区不运行扩展）。它没有选项，`project.yaml` 里只能用 `enabled: false` 关闭：
+所有项目默认启用（`_global_` 只读工作区不运行扩展）。它没有选项，`project.ts` 里只能用 `enabled: false` 关闭：
 
 ```yaml
 extensions:

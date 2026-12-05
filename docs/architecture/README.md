@@ -20,7 +20,7 @@
 | 6 | `src/application/` | 组装与用例：`ProjectManager` / `ProjectRuntime`、应用服务、路由、内置 Agent 工具 |
 | 7 | `src/interfaces/` | 入口：HTTP 网关、聊天渠道 |
 
-同一层内的模块可以互相依赖但不能成环。`src/sdk/index.ts` 是项目代码唯一的导入入口，`src/` 内部不导入它；`src/main.ts` 是组合根。
+同一层内的模块可以互相依赖但不能成环。`src/sdk/index.ts` 是项目代码唯一的导入入口（包名 `agent-orchestrator/sdk`），`src/` 内部不导入它；`src/orchestrator.ts` 是组合根，`src/cli.ts` 是 `orchestrator` 命令。
 
 ## 子系统文档
 

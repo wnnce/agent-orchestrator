@@ -16,8 +16,6 @@ const project: ProjectConfig = {
   id: "shop",
   displayName: "Shop",
   description: "test",
-  routing: { projectId: "shop" },
-  repository: { url: "", baseBranch: "main" },
   projectDir: "/projects/shop",
   env: { TOKEN: "t" },
   vars: { team: "payments" },

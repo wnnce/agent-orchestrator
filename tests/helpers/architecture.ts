@@ -34,13 +34,16 @@ async function importsOf(file: string): Promise<string[]> {
   return [...text.matchAll(IMPORT_RE)].map((match) => match[1] as string);
 }
 
-/** The rank of a path inside `src/`: a layer's index, `main.ts` above every layer. */
+/**
+ * The rank of a path inside `src/`: a layer's index; the files at the top (`cli.ts`,
+ * `orchestrator.ts`), which put the service together, rank above every layer.
+ */
 function rank(rel: string): number {
-  if (rel === "main.ts") return LAYERS.length;
+  if (!rel.includes("/")) return LAYERS.length;
   return LAYERS.indexOf(rel.split("/")[0] as (typeof LAYERS)[number]);
 }
 
-/** The unit cycles are checked between: `domain`, `sdk`, `main.ts`, or `<layer>/<module>`. */
+/** The unit cycles are checked between: `domain`, `sdk`, a top file, or `<layer>/<module>`. */
 function unitOf(rel: string): string {
   const [top, second] = rel.split("/");
   return top === "domain" || top === "sdk" || !second ? (top as string) : `${top}/${second}`;
@@ -93,21 +96,31 @@ export async function sourceViolations(root: string): Promise<Violation[]> {
   return violations;
 }
 
-/** The imports in a project directory that reach into `src/` anywhere but the SDK entry. */
-export async function projectViolations(root: string, projectDir: string): Promise<Violation[]> {
-  const sdk = path.join(root, "src", "sdk", "index.ts");
-  const src = path.join(root, "src");
+const ANY_IMPORT_RE = /(?:from\s+|import\s*\(\s*)"([^"]+)"/g;
+
+/**
+ * The imports in a project repository that use the orchestrator other than through
+ * `agent-orchestrator/sdk`, or that leave the repository by a relative path.
+ */
+export async function projectViolations(root: string, repoDir: string): Promise<Violation[]> {
   const violations: Violation[] = [];
-  for (const rel of await tsFiles(projectDir)) {
-    const file = path.join(projectDir, rel);
-    for (const specifier of await importsOf(file)) {
-      const target = path.resolve(path.dirname(file), specifier);
-      if (target.startsWith(src + path.sep) && target !== sdk) {
-        violations.push({
-          file: path.relative(root, file),
-          specifier,
-          rule: "project code imports the orchestrator only through src/sdk/index.ts",
-        });
+  for (const rel of await tsFiles(repoDir)) {
+    if (rel.split(path.sep).includes("node_modules")) continue;
+    const file = path.join(repoDir, rel);
+    const text = await Bun.file(file).text();
+    for (const [, specifier] of text.matchAll(ANY_IMPORT_RE)) {
+      if (!specifier) continue;
+      const report = (rule: string) =>
+        violations.push({ file: path.relative(root, file), specifier, rule });
+      if (specifier.startsWith(".")) {
+        const target = path.resolve(path.dirname(file), specifier);
+        if (!target.startsWith(repoDir + path.sep))
+          report("relative imports stay in the repository");
+      } else if (
+        (specifier === "agent-orchestrator" || specifier.startsWith("agent-orchestrator/")) &&
+        specifier !== "agent-orchestrator/sdk"
+      ) {
+        report("project code imports the orchestrator only as agent-orchestrator/sdk");
       }
     }
   }

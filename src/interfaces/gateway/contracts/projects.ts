@@ -13,19 +13,18 @@ import {
   unauthorizedResponse,
 } from "./common.ts";
 
-export const projectRoutingSchema = z
+export const projectInfoSchema = z
   .object({
     projectId: z.string(),
-    displayName: z.string().optional(),
-    summary: z.string().optional(),
-    keywords: z.array(z.string()).readonly().optional(),
-    jiraProjectKeys: z.array(z.string()).readonly().optional(),
-    routingHints: z.array(z.string()).readonly().optional(),
+    displayName: z.string(),
+    description: z.string(),
   })
-  .openapi("ProjectRouting");
+  .openapi("ProjectInfo");
 
-export const projectSummarySchema = projectRoutingSchema
+export const projectSummarySchema = projectInfoSchema
   .extend({
+    keywords: z.array(z.string()).readonly(),
+    hints: z.array(z.string()).readonly(),
     repository: z.string().optional().openapi({ description: "Configured repository URL" }),
     runtime: z.object({
       type: z.string(),

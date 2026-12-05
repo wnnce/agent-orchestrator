@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -102,11 +103,9 @@ async function createMockModelRuntime(
 
 const DUMMY_PROJECT: ProjectConfig = {
   id: "test-pi-project",
+  projectDir: EMPTY_PROJECT_DIR,
   displayName: "Test Pi Project",
   description: "Test Pi Project description",
-  routing: {
-    projectId: "test-pi-project",
-  },
   runtime: {
     type: "pi",
     model: "mock-provider/mock-model",

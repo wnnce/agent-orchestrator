@@ -30,7 +30,7 @@ projects/
 
 ```ts
 import { z } from "zod";
-import { defineExtension } from "../../../src/sdk/index.ts";
+import { defineExtension } from "agent-orchestrator/sdk";
 
 export default defineExtension({
   name: "Branch info",
@@ -45,10 +45,10 @@ export default defineExtension({
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `id` | 否 | 缺省取文件名；匹配 `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`。也是上下文块的标签名和 `project.yaml` 里的配置键。内置扩展必须显式声明 |
+| `id` | 否 | 缺省取文件名；匹配 `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`。也是上下文块的标签名和 `project.ts` 里 `extensions` 的配置键。内置扩展必须显式声明 |
 | `name` | 是 | 展示用名称 |
 | `description` | 否 | 说明 |
-| `options` | 否 | zod schema，校验 `project.yaml` 里该扩展的配置；不声明时不接受任何配置项 |
+| `options` | 否 | zod schema，校验 `project.ts` 里该扩展的配置；不声明时不接受任何配置项 |
 | `tools` | 否 | `defineTool(...)` 数组，扩展运行时提供给 Agent |
 | `timeoutMs` | 否 | 每次调用的超时，默认 `2000`，最大 `10000` |
 | `instructions(ctx)` | 否 | 返回指令文本或 `undefined` |
@@ -168,14 +168,13 @@ interface ContextBlock {
 
 Web Studio 把它显示为回复开头一条可折叠的 “Context from extensions”；飞书、企业微信不展示。
 
-## 8. `project.yaml` 配置
+## 8. `project.ts` 配置
 
-```yaml
-extensions:
-  branch-info:
-    includeStatus: true        # 交给扩展的 options schema 校验
-  some-shared-extension:
-    enabled: false             # 关闭某个内置或共享扩展
+```ts
+extensions: {
+  "branch-info": { includeStatus: true },        // 交给扩展的 options schema 校验
+  "some-shared-extension": { enabled: false },   // 关闭某个内置或共享扩展
+},
 ```
 
 - 键是扩展 id；`enabled` 由框架处理，其余字段交给扩展的 `options` 校验。

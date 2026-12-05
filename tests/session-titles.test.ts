@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
@@ -49,10 +50,9 @@ describe("session titles", () => {
     store = new MemoryStore();
     const project: ProjectConfig = {
       id: "titles",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Titles",
       description: "test",
-      routing: { projectId: "titles" },
-      repository: { url: "", baseBranch: "main" },
       runtime: { type: "fake" },
     };
     runtime = new ProjectRuntime({

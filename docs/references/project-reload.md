@@ -58,5 +58,5 @@ use the process's shared module cache.
 - Shared mutable module-level state across module kinds or across reloads. Manage project state
   through `ctx` or the store.
 
-Project registration, `project.yaml`, tools, skills, `_global_`, and `projects/.listeners/` use
+Project registration, `project.ts`, tools, skills, `_global_`, and `projects/.listeners/` use
 their existing lifecycle.

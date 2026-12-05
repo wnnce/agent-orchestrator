@@ -47,8 +47,10 @@ function ProjectInfo({ project }: { project: ProjectSummary }) {
             </span>
           )}
         </div>
-        {project.summary && (
-          <p className="max-w-3xl text-small leading-relaxed text-fg-muted">{project.summary}</p>
+        {project.description && (
+          <p className="max-w-3xl text-small leading-relaxed text-fg-muted">
+            {project.description}
+          </p>
         )}
       </div>
 

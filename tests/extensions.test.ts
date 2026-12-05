@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -36,8 +37,7 @@ function project(overrides: Partial<ProjectConfig> = {}): ProjectConfig {
     id: "ext-proj",
     displayName: "Extensions",
     description: "test",
-    routing: { projectId: "ext-proj" },
-    repository: { url: "", baseBranch: "main" },
+    projectDir: EMPTY_PROJECT_DIR,
     runtime: { type: "fake" },
     ...overrides,
   };
@@ -342,7 +342,7 @@ describe("extension origin", () => {
 });
 
 describe("extension loading", () => {
-  test("project.yaml settings turn extensions off and are checked by their schema", async () => {
+  test("project.ts settings turn extensions off and are checked by their schema", async () => {
     const seen: unknown[] = [];
     const h = await harness(
       [
@@ -379,7 +379,7 @@ describe("extension loading", () => {
     await turn(h, "one");
     expect(seen).toEqual([{ prefix: ">", times: 1 }]);
     const errors = h.logs.filter((line) => line.includes('"level":"error"')).join("\n");
-    expect(errors).toContain("invalid settings in project.yaml");
+    expect(errors).toContain("invalid settings in project.ts");
     expect(errors).toContain("configures an extension that does not exist");
   });
 
@@ -457,7 +457,7 @@ describe("extension loading", () => {
   test("the global project runs no extensions", async () => {
     const h = await harness(
       [defineExtension({ id: "core", name: "Core", beforeTurn: () => ({ text: "x" }) })],
-      { project: { id: GLOBAL_PROJECT_ID, routing: { projectId: GLOBAL_PROJECT_ID } } },
+      { project: { id: GLOBAL_PROJECT_ID, projectDir: os.tmpdir() } },
     );
     expect(h.runtime.extensions.active()).toEqual([]);
   });

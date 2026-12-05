@@ -117,7 +117,7 @@ export function toACPMcpServers(servers: readonly McpServerConfig[]): McpServer[
   const result: McpServer[] = [];
   for (const server of servers) {
     if (server.url) {
-      const rawHeaders = server.http_headers ?? server.headers ?? {};
+      const rawHeaders = server.headers ?? {};
       const headers = Object.entries(rawHeaders).map(([name, value]) => ({ name, value }));
       result.push({
         type: "http",

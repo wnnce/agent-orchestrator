@@ -80,7 +80,6 @@ describe("Session Architecture & Lifecycle Management", () => {
       projectId: "proj_1",
       projectRuntimeId: "rt_1",
       runtimeSessionId: "rts_1",
-      configRevision: 1,
       status: "active",
       lastActiveAt: new Date().toISOString(),
       cursors: { feishu: 100, web: 150 },
@@ -121,7 +120,6 @@ describe("Session Architecture & Lifecycle Management", () => {
       projectId: "proj_1",
       projectRuntimeId: "rt_1",
       runtimeSessionId: "rts_1",
-      configRevision: 1,
       status: "active",
       lastActiveAt: new Date().toISOString(),
     };
@@ -176,7 +174,6 @@ describe("Session Architecture & Lifecycle Management", () => {
       projectId: "proj_weather",
       projectRuntimeId: "rt_weather",
       runtimeSessionId: "rts_weather",
-      configRevision: 1,
       status: "active",
       lastActiveAt: new Date().toISOString(),
     };

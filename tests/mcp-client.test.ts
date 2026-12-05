@@ -253,7 +253,7 @@ describe("createSdkMcpClient + TsTaskExecutor integration", () => {
         {
           name: "mock",
           url: `http://127.0.0.1:${server.port}/mcp`,
-          http_headers: { Authorization: "Bearer test-secret-token" },
+          headers: { Authorization: "Bearer test-secret-token" },
         },
       ];
 

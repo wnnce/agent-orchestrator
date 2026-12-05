@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createAppServices } from "../src/application/services/index.ts";
 import { TelegramChannel } from "../src/interfaces/channels/telegram/channel.ts";
@@ -15,6 +16,7 @@ import { SessionManager } from "../src/core/session/manager.ts";
 import { MemorySessionStream } from "../src/core/session/stream.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { FakeTelegram, ok, telegramConfig, until, update } from "./helpers/telegram.ts";
+import { testConfig } from "./helpers/config.ts";
 
 function harness(
   api: FakeTelegram,
@@ -271,17 +273,16 @@ function integrationHarness(root: string) {
   const { channel, store, sessionManager, sessionStream, logger } = channelHarness;
   const project: ProjectConfig = {
     id: "example",
+    projectDir: EMPTY_PROJECT_DIR,
     displayName: "Example",
     description: "",
-    routing: { projectId: "example", keywords: ["example"] },
+    routing: { keywords: ["example"] },
     runtime: { type: "fake" },
-    repository: { url: "", baseBranch: "main" },
   };
-  const config = {
-    dataDir: root,
-    artifactDir: `${root}/artifacts`,
+  const config = testConfig({
+    storage: { dataDir: root, artifactDir: `${root}/artifacts` },
     defaultRuntime: "fake",
-  } as AppConfig;
+  });
   const registry = new RuntimeRegistry();
   const agent = new HeldAgent();
   registry.register("fake", () => agent);

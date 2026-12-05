@@ -166,7 +166,6 @@ describe("MemorySessionStream", () => {
       projectId: "p",
       projectRuntimeId: "r",
       runtimeSessionId: null,
-      configRevision: 1,
       status: "active" as const,
       lastActiveAt: new Date().toISOString(),
     };

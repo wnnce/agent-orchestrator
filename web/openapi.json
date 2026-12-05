@@ -396,9 +396,6 @@
           "workspacePath": {
             "type": "string"
           },
-          "configRevision": {
-            "type": "integer"
-          },
           "status": {
             "type": "string",
             "enum": [
@@ -451,7 +448,6 @@
           "projectId",
           "projectRuntimeId",
           "runtimeSessionId",
-          "configRevision",
           "status",
           "lastActiveAt"
         ]
@@ -3171,7 +3167,7 @@
           "live"
         ]
       },
-      "ProjectRouting": {
+      "ProjectInfo": {
         "type": "object",
         "properties": {
           "projectId": {
@@ -3180,30 +3176,14 @@
           "displayName": {
             "type": "string"
           },
-          "summary": {
+          "description": {
             "type": "string"
-          },
-          "keywords": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "jiraProjectKeys": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "routingHints": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
         "required": [
-          "projectId"
+          "projectId",
+          "displayName",
+          "description"
         ]
       },
       "SessionUsageSummary": {
@@ -4237,11 +4217,23 @@
       "ProjectSummary": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/ProjectRouting"
+            "$ref": "#/components/schemas/ProjectInfo"
           },
           {
             "type": "object",
             "properties": {
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "repository": {
                 "type": "string",
                 "description": "Configured repository URL"
@@ -4275,6 +4267,8 @@
               }
             },
             "required": [
+              "keywords",
+              "hints",
               "runtime"
             ]
           }
@@ -5815,7 +5809,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Session metadata, project routing info, and usage summary",
+            "description": "Session metadata, its project, and usage summary",
             "content": {
               "application/json": {
                 "schema": {
@@ -5825,7 +5819,7 @@
                       "$ref": "#/components/schemas/SessionRoute"
                     },
                     "project": {
-                      "$ref": "#/components/schemas/ProjectRouting"
+                      "$ref": "#/components/schemas/ProjectInfo"
                     },
                     "usage": {
                       "$ref": "#/components/schemas/SessionUsageSummary"

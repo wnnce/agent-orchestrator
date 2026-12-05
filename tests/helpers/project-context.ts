@@ -1,4 +1,5 @@
 import { createProjectContext, type ProjectContextServices } from "../../src/core/context/index.ts";
+import { EMPTY_PROJECT_DIR } from "./project.ts";
 import type { Origin } from "../../src/domain/origin.ts";
 import type { ArtifactRecord, ProjectConfig } from "../../src/domain/types.ts";
 import { Logger } from "../../src/platform/observability/logger.ts";
@@ -12,7 +13,7 @@ export function testProject(overrides: Partial<ProjectConfig> = {}): ProjectConf
     id: "demo",
     displayName: "Demo",
     description: "test",
-    routing: { projectId: "demo" },
+    projectDir: EMPTY_PROJECT_DIR,
     ...overrides,
   };
 }

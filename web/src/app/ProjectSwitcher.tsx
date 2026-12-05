@@ -89,7 +89,7 @@ function MobileProjectDrawer() {
               <ListRow
                 key={p.projectId}
                 title={projectName(p)}
-                meta={p.summary || p.projectId}
+                meta={p.description}
                 active={p.projectId === project.projectId}
                 trailing={
                   p.projectId === project.projectId ? (

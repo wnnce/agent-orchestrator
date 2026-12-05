@@ -1,4 +1,5 @@
 import { describe, expect, it, jest, spyOn } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -24,6 +25,7 @@ import { ProjectManager } from "../src/application/project/manager.ts";
 import { createGateway } from "./helpers/gateway.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import { recordEvents, testEventBus } from "./helpers/events.ts";
+import { testConfig } from "./helpers/config.ts";
 
 describe("TaskLoader", () => {
   it("parses valid task markdown with YAML frontmatter and prompt body", () => {
@@ -559,9 +561,9 @@ describe("ProjectRuntime Task Integration", () => {
     const store = new MemoryStore();
     const project: ProjectConfig = {
       id: "demo",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Demo",
       description: "Demo project",
-      routing: { projectId: "demo" },
     };
     const runtime = new ProjectRuntime({
       eventBus: testEventBus(),
@@ -606,8 +608,6 @@ Full state:
       id: "test-proj",
       displayName: "Test Project",
       description: "Integration test",
-      routing: { projectId: "test-proj" },
-      repository: { url: "", baseBranch: "main" },
       projectDir: tmpDir,
     };
 
@@ -722,23 +722,22 @@ Sync daily updates.
       id: "gw-proj",
       displayName: "Gateway Project",
       description: "Gateway test",
-      routing: { projectId: "gw-proj" },
-      repository: { url: "", baseBranch: "main" },
       projectDir: tmpDir,
       runtime: { type: "fake" },
     };
 
-    const config: AppConfig = {
-      port: 0,
-      host: "127.0.0.1",
-      dataDir: tmpDir,
-      artifactDir: path.join(tmpDir, "artifacts"),
-      projectConfigPath: tmpDir,
-      allowUnauthenticated: true,
-      logLevel: "info",
-      routerBaseUrl: "http://localhost:8317/v1",
-      feishu: { enabled: false },
-    };
+    const config = testConfig({
+      server: { port: 0, host: "127.0.0.1" },
+      storage: {
+        dataDir: tmpDir,
+        artifactDir: path.join(tmpDir, "artifacts"),
+        projectsDir: tmpDir,
+      },
+      auth: { allowUnauthenticated: true },
+      logging: { level: "info" },
+      router: { baseUrl: "http://localhost:8317/v1" },
+      channels: { feishu: { enabled: false } },
+    });
 
     const projectManager = new ProjectManager([project], store, config, logger);
     await projectManager.start();

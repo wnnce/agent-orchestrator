@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { ArtifactStore } from "../src/platform/artifacts/store.ts";
@@ -86,14 +87,10 @@ describe("Event Stream Optimization: Delta skipping & in-memory sequence", () =>
 
   const project: ProjectConfig = {
     id: "stream-opt-proj",
+    projectDir: EMPTY_PROJECT_DIR,
     displayName: "Stream Opt Project",
     description: "Test project for delta event bypass",
-    routing: {
-      projectId: "stream-opt-proj",
-      displayName: "Stream Opt Project",
-      summary: "Test project for delta event bypass",
-      keywords: ["test"],
-    },
+    routing: { keywords: ["test"] },
   };
 
   beforeEach(async () => {

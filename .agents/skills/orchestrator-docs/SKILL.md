@@ -45,7 +45,7 @@ Write clear, direct Chinese that a human reader can follow without reading every
 - **Omit empty sections**: drop template sections that do not apply.
 - **Keep one place per fact**: put mechanics in `architecture/`, contracts in `references/`, and steps in `guides/`, linking between them instead of duplicating tables.
 - **Separate current state from plans**: distinguish implemented behavior, known limitations, and proposed changes clearly.
-- **Never expose gitignored private projects**: in all tracked/public docs, use `projects/example` or generic placeholders (e.g. `my-app`) for examples. Never mention local gitignored `projects/<id>/` names, repository URLs, internal workflows, secrets, or business details.
+- **Never expose the user's own project repositories**: in all tracked/public docs, use `example/` or generic placeholders (e.g. `my-app`) for examples. Never mention the names, repository URLs, internal workflows, secrets, or business details of the user's projects.
 
 ## 4. Keep indexes synchronized
 

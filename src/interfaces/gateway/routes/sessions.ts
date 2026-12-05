@@ -67,7 +67,19 @@ export function createSessionsRouter(deps: SessionsRouteDeps): OpenAPIHono {
     const runtime = await deps.projects.runtimeForSession(sessionId);
     const session = await runtime.sessions.get(sessionId);
     const usage = await deps.store.getSessionUsage(sessionId);
-    return c.json({ session, project: runtime.project.routing, usage }, 200);
+    const { project } = runtime;
+    return c.json(
+      {
+        session,
+        project: {
+          projectId: project.id,
+          displayName: project.displayName,
+          description: project.description,
+        },
+        usage,
+      },
+      200,
+    );
   });
 
   router.openapi(deleteSessionRoute, async (c) => {

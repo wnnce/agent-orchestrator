@@ -132,7 +132,7 @@ describe("Prompt template variable engine", () => {
       id: "demo",
       displayName: "Demo Service",
       description: "Demo description",
-      routing: { projectId: "demo" },
+      projectDir: "/srv/projects/demo",
       repository: {
         url: "https://token:secret123@github.com/acme/demo-repo.git",
         baseBranch: "develop",
@@ -140,7 +140,6 @@ describe("Prompt template variable engine", () => {
         auth: { type: "token", token: "secret123" },
       },
       env: { GITHUB_TOKEN: "ghp_secret" },
-      credentials: { apiKey: "secret-key" },
     };
 
     const scope = buildProjectPromptScope(project);
@@ -185,7 +184,7 @@ describe("Prompt template variable engine", () => {
     expect(findMissingProjectVars(tpl, { githubAuthor: "alice" })).toEqual(["vars.team"]);
   });
 
-  test("end-to-end: loadProjects interpolates vars from .env, strips unresolved {env:...}, and injects into Markdown & TS tasks", async () => {
+  test("end-to-end: project.ts takes vars from its .env, and Markdown and TS tasks render them", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "ao-prompt-vars-"));
     const projDir = path.join(root, "example-service");
     const tasksDir = path.join(projDir, "tasks");
@@ -197,19 +196,15 @@ describe("Prompt template variable engine", () => {
         ["GITHUB_TOKEN=ghp_top_secret_never_leak", "GITHUB_AUTHOR=alice"].join("\n"),
       );
       await writeFile(
-        path.join(projDir, "project.yaml"),
+        path.join(projDir, "project.ts"),
         `
-project:
-  id: example-service
-  displayName: Example Service
-  description: Portable project pack
-vars:
-  githubAuthor: "{env:GITHUB_AUTHOR}"
-  unresolvedVar: "{env:NOT_SET_IN_ENV}"
-  maxBatch: 15
-repository:
-  url: ""
-  baseBranch: main
+import { defineProject } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/sdk/index.ts"))};
+export default defineProject(({ env }) => ({
+  displayName: "Example Service",
+  description: "Portable project pack",
+  vars: { githubAuthor: env.GITHUB_AUTHOR!, maxBatch: 15 },
+  repository: { url: "git@github.com:example/example-service.git" },
+}));
 `,
       );
       await writeFile(
@@ -248,7 +243,7 @@ export default defineTask({
 `,
       );
 
-      const loadedProjects = await loadProjects(root);
+      const { projects: loadedProjects } = await loadProjects(root);
       expect(loadedProjects).toHaveLength(1);
       const project = loadedProjects[0]!;
       expect(project.vars).toEqual({

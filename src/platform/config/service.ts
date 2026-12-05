@@ -1,9 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import YAML from "yaml";
+import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { notificationConfigSchema } from "../../domain/schemas.ts";
-import type { NotificationConfig } from "../../domain/types.ts";
+
+/** The package's own directory: its database migrations and its built web UI live under it. */
+export const PACKAGE_ROOT = path.resolve(import.meta.dir, "../../..");
 
 const optionalText = z
   .string()
@@ -13,9 +15,10 @@ const optionalText = z
 
 export const serverConfigSchema = z.strictObject({
   host: z.string().trim().min(1).default("0.0.0.0"),
-  port: z.number().int().min(1).max(65535).default(7070),
-  /** The built web UI (`cd web && bun run build`). The API runs without it. */
-  webDir: z.string().trim().min(1).default("web/dist"),
+  /** 0 lets the OS pick a free port. */
+  port: z.number().int().min(0).max(65535).default(7070),
+  /** The built web UI; defaults to the package's `web/dist`. The API runs without it. */
+  webDir: optionalText,
 });
 
 export const loggingConfigSchema = z.strictObject({
@@ -38,12 +41,14 @@ export const tracingConfigSchema = z.strictObject({
   sampleRate: z.number().min(0).max(1).default(1),
 });
 
+/** Directories are relative to the configuration file. */
 export const storageConfigSchema = z.strictObject({
   dataDir: z.string().trim().min(1).default(".data"),
   projectsDir: z.string().trim().min(1).default("projects"),
-  artifactDir: z.string().trim().min(1).optional(),
+  /** Defaults to `artifacts` under `dataDir`. */
+  artifactDir: optionalText,
+  /** PostgreSQL; without it everything is kept in memory and lost on restart. */
   databaseUrl: optionalText,
-  runtimeModelsFile: optionalText,
 });
 
 export const authConfigSchema = z.strictObject({
@@ -125,7 +130,18 @@ export const channelsConfigSchema = z.strictObject({
   telegram: telegramConfigSchema.prefault({}),
 });
 
-export const hierarchicalAppConfigSchema = z.strictObject({
+/** A change to a model a runtime offers, or a model it does not report itself. */
+export const runtimeModelOverrideSchema = z.strictObject({
+  id: z.string().trim().min(1),
+  displayName: z.string().trim().min(1).optional(),
+  reasoningEfforts: z.array(z.string().trim().min(1)).optional(),
+  defaultReasoningEffort: z.string().trim().min(1).optional(),
+  contextWindow: z.int().positive().optional(),
+  /** Hides a model the runtime reports. */
+  disabled: z.boolean().optional(),
+});
+
+export const appConfigSchema = z.strictObject({
   /** Runtime for the global project and for projects that do not set runtime.type. */
   defaultRuntime: z.string().min(1).default("codex"),
   server: serverConfigSchema.prefault({}),
@@ -136,253 +152,82 @@ export const hierarchicalAppConfigSchema = z.strictObject({
   router: routerConfigSchema.prefault({}),
   titles: titlesConfigSchema.prefault({}),
   channels: channelsConfigSchema.prefault({}),
-  notifications: z.array(notificationConfigSchema).optional().default([]),
+  notifications: z.array(notificationConfigSchema).default([]),
+  /** Model overrides, by runtime type. */
+  runtimeModels: z.record(z.string(), z.array(runtimeModelOverrideSchema)).default({}),
 });
 
-/**
- * Normalizes raw YAML document to hierarchical schema while preserving
- * backward compatibility for flat top-level fields.
- */
-function normalizeRawConfig(raw: unknown): unknown {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
-  const obj = { ...(raw as Record<string, any>) };
+/** What `orchestrator.config.ts` exports. */
+export type OrchestratorConfig = z.input<typeof appConfigSchema>;
 
-  // 1. server
-  const server = { ...(obj.server ?? {}) };
-  if (obj.host !== undefined && server.host === undefined) server.host = obj.host;
-  if (obj.port !== undefined && server.port === undefined) server.port = obj.port;
-  obj.server = server;
-  delete obj.host;
-  delete obj.port;
+type ParsedConfig = z.output<typeof appConfigSchema>;
+export type LoggingConfig = ParsedConfig["logging"];
+export type TracingConfig = ParsedConfig["tracing"];
+export type AuthConfig = ParsedConfig["auth"];
+export type RouterConfig = ParsedConfig["router"];
+export type TitlesConfig = ParsedConfig["titles"];
+export type FeishuConfig = ParsedConfig["channels"]["feishu"];
+export type WeComConfig = ParsedConfig["channels"]["wecom"];
+export type TelegramConfig = ParsedConfig["channels"]["telegram"];
+export type RuntimeModelOverride = z.output<typeof runtimeModelOverrideSchema>;
 
-  // 2. logging
-  const logging = { ...(obj.logging ?? {}) };
-  if (obj.logLevel !== undefined && logging.level === undefined) logging.level = obj.logLevel;
-  obj.logging = logging;
-  delete obj.logLevel;
-
-  // 3. storage
-  const storage = { ...(obj.storage ?? {}) };
-  if (obj.dataDir !== undefined && storage.dataDir === undefined) storage.dataDir = obj.dataDir;
-  if (obj.projectConfigPath !== undefined && storage.projectsDir === undefined)
-    storage.projectsDir = obj.projectConfigPath;
-  if (obj.artifactDir !== undefined && storage.artifactDir === undefined)
-    storage.artifactDir = obj.artifactDir;
-  if (obj.databaseUrl !== undefined && storage.databaseUrl === undefined)
-    storage.databaseUrl = obj.databaseUrl;
-  if (obj.runtimeModelsFile !== undefined && storage.runtimeModelsFile === undefined)
-    storage.runtimeModelsFile = obj.runtimeModelsFile;
-  obj.storage = storage;
-  delete obj.dataDir;
-  delete obj.projectConfigPath;
-  delete obj.artifactDir;
-  delete obj.databaseUrl;
-  delete obj.runtimeModelsFile;
-
-  // 4. auth
-  const auth = { ...(obj.auth ?? {}) };
-  if (obj.apiToken !== undefined && auth.token === undefined) auth.token = obj.apiToken;
-  if (obj.allowUnauthenticated !== undefined && auth.allowUnauthenticated === undefined)
-    auth.allowUnauthenticated = obj.allowUnauthenticated;
-  obj.auth = auth;
-  delete obj.apiToken;
-  delete obj.allowUnauthenticated;
-
-  // 5. router
-  const router = { ...(obj.router ?? {}) };
-  if (obj.routerModel !== undefined && router.model === undefined) router.model = obj.routerModel;
-  if (obj.routerApiKey !== undefined && router.apiKey === undefined)
-    router.apiKey = obj.routerApiKey;
-  if (obj.routerBaseUrl !== undefined && router.baseUrl === undefined)
-    router.baseUrl = obj.routerBaseUrl;
-  obj.router = router;
-  delete obj.routerModel;
-  delete obj.routerApiKey;
-  delete obj.routerBaseUrl;
-
-  // 6. channels (feishu, wecom)
-  const channels = { ...(obj.channels ?? {}) };
-  if (obj.feishu !== undefined && channels.feishu === undefined) channels.feishu = obj.feishu;
-  if (obj.wecom !== undefined && channels.wecom === undefined) channels.wecom = obj.wecom;
-  obj.channels = channels;
-  delete obj.feishu;
-  delete obj.wecom;
-
-  // 7. notifications: support top-level or channels.notifications fallback
-  if (obj.channels?.notifications !== undefined && obj.notifications === undefined) {
-    obj.notifications = obj.channels.notifications;
-    delete obj.channels.notifications;
-  }
-
-  return obj;
-}
-
-export const appConfigSchema = z.preprocess(normalizeRawConfig, hierarchicalAppConfigSchema);
-
-export type ServerConfig = z.output<typeof serverConfigSchema>;
-export type LoggingConfig = z.output<typeof loggingConfigSchema>;
-export type TracingConfig = z.output<typeof tracingConfigSchema>;
-export type StorageConfig = {
-  dataDir: string;
-  projectsDir: string;
-  artifactDir: string;
-  databaseUrl?: string | undefined;
-  runtimeModelsFile?: string | undefined;
-};
-export type AuthConfig = z.output<typeof authConfigSchema>;
-export type RouterConfig = z.output<typeof routerConfigSchema>;
-export type TitlesConfig = z.output<typeof titlesConfigSchema>;
-export type FeishuConfig = z.output<typeof feishuConfigSchema>;
-export type WeComConfig = z.output<typeof wecomConfigSchema>;
-export type TelegramConfig = z.output<typeof telegramConfigSchema>;
-
-export interface AppConfig {
-  /** Runtime for the global project and for projects that do not set runtime.type. */
-  defaultRuntime?: string;
-  server?: ServerConfig;
-  logging?: LoggingConfig;
-  tracing?: TracingConfig;
-  storage?: StorageConfig;
-  auth?: AuthConfig;
-  router?: RouterConfig;
-  titles?: TitlesConfig;
-  channels?: {
-    feishu: FeishuConfig;
-    wecom: WeComConfig;
-    telegram: TelegramConfig;
+/** The service configuration, checked, with defaults filled in and every path absolute. */
+export interface AppConfig extends Omit<ParsedConfig, "server" | "storage"> {
+  readonly server: { readonly host: string; readonly port: number; readonly webDir: string };
+  readonly storage: {
+    readonly dataDir: string;
+    readonly projectsDir: string;
+    readonly artifactDir: string;
+    readonly databaseUrl?: string | undefined;
   };
-  notifications?: NotificationConfig[] | undefined;
-
-  // Backward-compatible top-level accessors
-  host: string;
-  port: number;
-  /** Absolute path of the built web UI; when unset or missing, the gateway serves only the API. */
-  webDir?: string | undefined;
-  logLevel: "debug" | "info" | "warn" | "error";
-  dataDir: string;
-  artifactDir: string;
-  projectConfigPath: string;
-  runtimeModelsFile?: string | undefined;
-  databaseUrl?: string | undefined;
-  apiToken?: string | undefined;
-  allowUnauthenticated: boolean;
-  routerModel?: string | undefined;
-  routerApiKey?: string | undefined;
-  routerBaseUrl: string;
-  feishu: FeishuConfig;
-  wecom?: WeComConfig;
 }
 
-/**
- * Service configuration has one source: the selected YAML file.
- * Supports hierarchical domain grouping with backward compatibility for legacy top-level keys.
- */
-export async function loadConfig(file = "config.yaml"): Promise<AppConfig> {
-  const filePath = path.resolve(file);
-  let content: string;
-  try {
-    content = await readFile(filePath, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(
-        `Service configuration not found: ${filePath}. Copy config.example.yaml to config.yaml or use --config <path>.`,
-      );
-    }
-    throw error;
-  }
+/** Declares the service configuration in `orchestrator.config.ts`. */
+export function defineConfig(config: OrchestratorConfig): OrchestratorConfig {
+  return config;
+}
 
-  const parsed = YAML.parseDocument(content);
-  if (parsed.errors.length > 0) {
-    // Do not include YAML source snippets, which can contain credentials.
-    throw new Error(`Invalid service YAML: ${filePath} (${parsed.errors[0]?.code})`);
-  }
-  const result = appConfigSchema.safeParse(parsed.toJSON());
+/** Checks a configuration and resolves its paths against `baseDir`. */
+export function parseConfig(input: unknown, baseDir: string): AppConfig {
+  const result = appConfigSchema.safeParse(input);
   if (!result.success) {
-    const issues = result.error.issues.map((issue) => {
-      const p = issue.path.join(".") || "config";
-      let aliasNote = "";
-      if (p === "logging.level") aliasNote = " (logLevel)";
-      else if (p === "server.port") aliasNote = " (port)";
-      else if (p === "server.host") aliasNote = " (host)";
-      else if (p === "storage.dataDir") aliasNote = " (dataDir)";
-      else if (p === "storage.projectsDir") aliasNote = " (projectConfigPath)";
-      else if (p === "storage.databaseUrl") aliasNote = " (databaseUrl)";
-      else if (p === "auth.token") aliasNote = " (apiToken)";
-      else if (p === "auth.allowUnauthenticated") aliasNote = " (allowUnauthenticated)";
-      else if (p === "router.model") aliasNote = " (routerModel)";
-      else if (p === "router.apiKey") aliasNote = " (routerApiKey)";
-      else if (p === "router.baseUrl") aliasNote = " (routerBaseUrl)";
-      return `${p}${aliasNote}: ${issue.message}`;
-    });
-    throw new Error(`Invalid service configuration in ${filePath}: ${issues.join("; ")}`);
+    // Issues name the fields only: values may be credentials.
+    const issues = result.error.issues.map(
+      (issue) => `${issue.path.join(".") || "config"}: ${issue.message}`,
+    );
+    throw new Error(`invalid service configuration: ${issues.join("; ")}`);
   }
-
-  const data = result.data as z.output<typeof hierarchicalAppConfigSchema>;
-  const baseDir = path.dirname(filePath);
-  const dataDir = path.resolve(baseDir, data.storage.dataDir);
-  const artifactDir = data.storage.artifactDir
-    ? path.resolve(baseDir, data.storage.artifactDir)
-    : path.join(dataDir, "artifacts");
-  const projectsDir = path.resolve(baseDir, data.storage.projectsDir);
-  const explicitRuntimeModelsFile = data.storage.runtimeModelsFile
-    ? path.resolve(baseDir, data.storage.runtimeModelsFile)
-    : undefined;
-  const runtimeModelsFile =
-    explicitRuntimeModelsFile ?? path.resolve(baseDir, "runtime-models.json");
-  const server: ServerConfig = {
-    ...data.server,
-    webDir: path.resolve(baseDir, data.server.webDir),
-  };
-
-  const storage: StorageConfig = {
-    dataDir,
-    artifactDir,
-    projectsDir,
-    ...(data.storage.databaseUrl !== undefined ? { databaseUrl: data.storage.databaseUrl } : {}),
-    ...(explicitRuntimeModelsFile !== undefined
-      ? { runtimeModelsFile: explicitRuntimeModelsFile }
-      : {}),
-  };
-
+  const { server, storage, ...rest } = result.data;
+  const dataDir = path.resolve(baseDir, storage.dataDir);
   return {
-    defaultRuntime: data.defaultRuntime,
-    server,
-    logging: data.logging,
-    tracing: data.tracing,
-    storage,
-    auth: data.auth,
-    router: data.router,
-    titles: data.titles,
-    channels: data.channels,
-
-    // Backward-compatible accessors
-    host: data.server.host,
-    port: data.server.port,
-    webDir: server.webDir,
-    logLevel: data.logging.level,
-    dataDir,
-    artifactDir,
-    projectConfigPath: projectsDir,
-    runtimeModelsFile,
-    databaseUrl: data.storage.databaseUrl,
-    apiToken: data.auth.token,
-    allowUnauthenticated: data.auth.allowUnauthenticated,
-    routerModel: data.router.model,
-    routerApiKey: data.router.apiKey,
-    routerBaseUrl: data.router.baseUrl,
-    feishu: data.channels.feishu,
-    wecom: data.channels.wecom,
-    notifications: data.notifications ?? [],
+    ...rest,
+    server: {
+      host: server.host,
+      port: server.port,
+      webDir: server.webDir
+        ? path.resolve(baseDir, server.webDir)
+        : path.join(PACKAGE_ROOT, "web", "dist"),
+    },
+    storage: {
+      dataDir,
+      projectsDir: path.resolve(baseDir, storage.projectsDir),
+      artifactDir: storage.artifactDir
+        ? path.resolve(baseDir, storage.artifactDir)
+        : path.join(dataDir, "artifacts"),
+      ...(storage.databaseUrl ? { databaseUrl: storage.databaseUrl } : {}),
+    },
   };
 }
 
-export function configPathFromArgs(args: string[]): string {
-  if (args.length === 0) return "config.yaml";
-  if (args.length === 2 && (args[0] === "--config" || args[0] === "-c") && args[1]?.trim()) {
-    return args[1];
+/** Loads the configuration a TS file exports by default, e.g. `orchestrator.config.ts`. */
+export async function loadConfig(file: string): Promise<AppConfig> {
+  const filePath = path.resolve(file);
+  if (!existsSync(filePath)) throw new Error(`service configuration not found: ${filePath}`);
+  const module = (await import(pathToFileURL(filePath).href)) as { default?: unknown };
+  if (module.default === undefined) {
+    throw new Error(
+      `${filePath} must export its configuration: export default defineConfig({...})`,
+    );
   }
-  if (args.length === 1 && args[0]?.startsWith("--config=") && args[0].slice(9).trim()) {
-    return args[0].slice(9);
-  }
-  throw new Error("Usage: bun run src/main.ts [--config <path>]");
+  return parseConfig(module.default, path.dirname(filePath));
 }

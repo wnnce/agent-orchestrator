@@ -9,7 +9,7 @@ import {
   notFoundResponse,
   projectIdParamSchema,
 } from "./common.ts";
-import { projectRoutingSchema } from "./projects.ts";
+import { projectInfoSchema } from "./projects.ts";
 
 const sessionExternalRefSchema = z.object({
   channel: z.string().min(1),
@@ -50,7 +50,6 @@ export const sessionRouteSchema = z
     model: z.string().optional(),
     reasoningEffort: z.string().optional(),
     workspacePath: z.string().optional(),
-    configRevision: z.number().int(),
     status: z.enum(["active", "idle", "suspended", "closing", "closed", "archived", "failed"]),
     source: z.string().optional(),
     externalChannel: z.string().optional(),
@@ -235,10 +234,10 @@ export const getSessionRoute = createRoute({
     200: jsonContent(
       z.object({
         session: sessionRouteSchema,
-        project: projectRoutingSchema,
+        project: projectInfoSchema,
         usage: sessionUsageSummarySchema.nullable(),
       }),
-      "Session metadata, project routing info, and usage summary",
+      "Session metadata, its project, and usage summary",
     ),
     404: notFoundResponse,
   },

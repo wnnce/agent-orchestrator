@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { testConfig } from "./helpers/config.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -211,23 +212,22 @@ describe("TS task execution logs end-to-end persistence and API", () => {
       displayName: "Demo",
       description: "Demo project",
       projectDir,
-      routing: { projectId: "demo", displayName: "Demo" },
-      repository: { url: "", baseBranch: "main" },
       runtime: { type: "fake" },
     };
 
-    const config: AppConfig = {
+    const config = testConfig({
+      server: { host: "127.0.0.1", port: 7070 },
+      logging: { level: "error" },
+      storage: {
+        dataDir: path.join(root, "data"),
+        artifactDir: path.join(root, "artifacts"),
+        projectsDir: path.join(root, "projects"),
+      },
+      auth: { allowUnauthenticated: true },
+      router: { baseUrl: "http://localhost:8317/v1" },
+      channels: { feishu: { enabled: false } },
       defaultRuntime: "fake",
-      host: "127.0.0.1",
-      port: 7070,
-      logLevel: "error",
-      dataDir: path.join(root, "data"),
-      artifactDir: path.join(root, "artifacts"),
-      projectConfigPath: path.join(root, "projects"),
-      allowUnauthenticated: true,
-      routerBaseUrl: "http://localhost:8317/v1",
-      feishu: { enabled: false },
-    };
+    });
 
     manager = new ProjectManager([project], store, config, logger, undefined, undefined, registry);
     await manager.start();

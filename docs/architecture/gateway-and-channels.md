@@ -5,7 +5,7 @@
 | **状态** | `Stable` |
 | **对应源码** | `src/interfaces/gateway/`, `src/application/services/`, `src/application/router/`, `src/interfaces/channels/`, `src/platform/notifications/` |
 | **最后更新** | `2026-12-04`（`Base Commit: aec9805`） |
-| **相关文档** | [配置参考](../references/config-and-project-yaml.md) · [快速开始](../guides/getting-started.md) |
+| **相关文档** | [配置参考](../references/configuration.md) · [快速开始](../guides/getting-started.md) |
 
 这一层承接所有外部流量与对外输出：`Gateway` 提供 HTTP / OpenAPI / SSE API 并托管 Web Studio 静态产物，`src/application/services/` 沉淀多入口共用的用例编排，`ProjectRouter` 负责在未指定项目时为新会话选出归属项目，`src/interfaces/channels/` 提供飞书和企业微信双向流式对话，而 `src/platform/notifications/` 独立负责任务、流水线和监听器的单向消息通知。
 
@@ -95,7 +95,7 @@ sequenceDiagram
 
 #### Telegram 私聊
 
-Telegram 通道只接收白名单内的人类用户发来的私聊文本。普通私聊和各个话题独立绑定会话，回复回到原私聊或话题。配置字段见 [服务配置](../references/config-and-project-yaml.md#telegram-私聊)。
+Telegram 通道只接收白名单内的人类用户发来的私聊文本。普通私聊和各个话题独立绑定会话，回复回到原私聊或话题。配置字段见 [服务配置](../references/configuration.md#telegram-私聊)。
 
 通道长轮询 `getUpdates`。跳过不符合条件的更新或拿到入站队列回执后，才推进 Telegram 的确认位置。确认后的消息仍可能在进程异常退出时随内存队列丢失。网络和服务端故障会触发退避，限流按 Telegram 指定的时间重试。遇到 HTTP 409，轮询会停止并保留待处理更新。排除同一 Bot 上的其他轮询实例或 webhook 后，重启服务即可恢复接收。
 
@@ -105,7 +105,7 @@ Telegram 通道只接收白名单内的人类用户发来的私聊文本。普�
 
 ### 3.4 单向出站通知（`src/platform/notifications/`）
 
-- **配置合并**：`config.yaml` 中的全局 `notifications` 与 `project.yaml` 中的项目级 `notifications` 按 `name`（不区分大小写）合并，项目级同名条目覆盖全局配置。
+- **配置合并**：服务配置中的全局 `notifications` 与 `project.ts` 中的项目级 `notifications` 按 `name`（不区分大小写）合并，项目级同名条目覆盖全局配置。
 - **支持的通道**：
   - `log`：输出结构化日志。
   - `webhook`：`POST` JSON 到 `url`（可选 `Authorization: Bearer <secret>`）。
@@ -125,7 +125,7 @@ Telegram 通道只接收白名单内的人类用户发来的私聊文本。普�
 
 - **SSE 与 Tracing**：`httpTracing()` 在响应头返回时即结束 HTTP span，避免长连接 SSE 永久挂起 OTel span。
 - **标题异步生成**：`SessionService` 在未指定标题时后台触发 `SessionTitleGenerator`（配置 `titles.apiKey` 时调 OpenAI 兼容接口，否则截取首行前 24 字符），生成失败静默降级，不阻塞首回合执行。
-- **停服顺序保障回复送达**：`src/main.ts` 关闭时先停 HTTP 监听、再停 `inbound.stop()` 排空在途入站消息，然后才关闭 `channels`（确保正在处理的回复仍能发回飞书/企微），最后停止 `ProjectManager` 并排空各项目的 `NotificationOutbox`。
+- **停服顺序保障回复送达**：`startOrchestrator()` 返回的 `stop()`先停 HTTP 监听、再停 `inbound.stop()` 排空在途入站消息，然后才关闭 `channels`（确保正在处理的回复仍能发回飞书/企微），最后停止 `ProjectManager` 并排空各项目的 `NotificationOutbox`。
 
 ## 6. 已知限制与历史资料
 

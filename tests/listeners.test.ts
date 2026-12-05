@@ -693,7 +693,6 @@ export default defineListener({
       project: {
         ...testProject(),
         projectDir,
-        repository: { url: "", baseBranch: "main" },
         runtime: { type: "fake" },
       },
       store,

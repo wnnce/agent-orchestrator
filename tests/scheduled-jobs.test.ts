@@ -50,7 +50,6 @@ async function addSession(store: MemoryStore, sessionId: string): Promise<void> 
     projectId: PROJECT_ID,
     projectRuntimeId: `project-runtime:${PROJECT_ID}`,
     runtimeSessionId: null,
-    configRevision: 1,
     status: "active",
     lastActiveAt: new Date().toISOString(),
   });

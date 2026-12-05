@@ -283,13 +283,12 @@ export function clampLimit(limit: number | undefined, defaultLimit = 50, maxLimi
   return Math.max(1, Math.min(Math.trunc(limit), maxLimit));
 }
 
-export function newSessionRoute(projectId: string, configRevision = 1): SessionRoute {
+export function newSessionRoute(projectId: string): SessionRoute {
   return {
     sessionId: `ses_${randomUUID()}`,
     projectId,
     projectRuntimeId: `project-runtime:${projectId}`,
     runtimeSessionId: null,
-    configRevision,
     status: "active",
     lastActiveAt: new Date().toISOString(),
   };

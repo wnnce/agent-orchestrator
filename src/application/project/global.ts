@@ -44,23 +44,14 @@ export async function ensureGlobalPrompt(dir: string): Promise<void> {
   await Bun.write(file, DEFAULT_GLOBAL_PROMPT);
 }
 
-export function createGlobalProjectConfig(
-  projectDir?: string,
-  runtimeType = "codex",
-): ProjectConfig {
-  const dir = projectDir ?? path.resolve(process.cwd(), "projects");
+/** The read-only global project, working in the directory all projects are in. */
+export function createGlobalProjectConfig(projectsDir: string, runtimeType: string): ProjectConfig {
   return {
     id: GLOBAL_PROJECT_ID,
     displayName: "Global Workspace (Read-Only)",
     description:
       "Global read-only workspace to view all projects, code, and configuration for macroscopic inquiry and cross-project analysis",
-    projectDir: dir,
-    routing: {
-      projectId: GLOBAL_PROJECT_ID,
-      displayName: "Global Workspace (Read-Only)",
-      summary: "Global read-only workspace to view all projects, code, and configuration",
-      keywords: [],
-    },
+    projectDir: projectsDir,
     runtime: { type: runtimeType },
   };
 }

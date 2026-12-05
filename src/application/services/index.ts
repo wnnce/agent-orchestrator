@@ -28,9 +28,9 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
   const sessions = new SessionService({
     projects,
     router: new ProjectRouter(
-      config.routerApiKey,
-      config.routerModel,
-      config.routerBaseUrl,
+      config.router.apiKey,
+      config.router.model,
+      config.router.baseUrl,
       logger,
     ),
     titles: new SessionTitleGenerator(config.titles, logger),

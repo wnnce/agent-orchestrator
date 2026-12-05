@@ -36,12 +36,11 @@ export class ProjectManager {
   ) {
     this.sessionStream = sessionStream ?? new MemorySessionStream(store, sessionManager);
     this.eventBus = new MemoryEventBus(logger);
-    const globalProjectsDir = path.resolve(process.cwd(), "projects");
-    this.globalProject = createGlobalProjectConfig(globalProjectsDir, this.defaultRuntime);
+    this.globalProject = createGlobalProjectConfig(config.storage.projectsDir, this.defaultRuntime);
   }
 
   private get defaultRuntime(): string {
-    return this.config.defaultRuntime ?? "codex";
+    return this.config.defaultRuntime;
   }
 
   getDefaultRuntime(): string {
@@ -52,16 +51,14 @@ export class ProjectManager {
     return this.runtimeRegistry;
   }
   async start(): Promise<void> {
-    const workspaceRoot = `${this.config.dataDir}/projects`;
-    const baseRoot = `${this.config.dataDir}/bases`;
+    const workspaceRoot = `${this.config.storage.dataDir}/projects`;
+    const baseRoot = `${this.config.storage.dataDir}/bases`;
     const workspaces = new WorkspaceManager(workspaceRoot, baseRoot, undefined, this.logger);
 
     // Global listeners first, so they also see the events of the projects starting up.
     const globalDir = this.globalProject.projectDir;
-    if (globalDir) {
-      await ensureGlobalPrompt(globalDir);
-      await this.get(GLOBAL_PROJECT_ID).listeners.load(path.join(globalDir, ".listeners"));
-    }
+    await ensureGlobalPrompt(globalDir);
+    await this.get(GLOBAL_PROJECT_ID).listeners.load(path.join(globalDir, ".listeners"));
 
     for (const project of this.projects) {
       try {
@@ -175,13 +172,13 @@ export class ProjectManager {
     const effective: ProjectConfig = {
       ...project,
       runtime: { ...project.runtime, type: runtimeType },
-      notifications: mergeNotifications(this.config.notifications ?? [], project.notifications),
+      notifications: mergeNotifications(this.config.notifications, project.notifications),
     };
-    const workspaceRoot = `${this.config.dataDir}/projects`;
-    const baseRoot = `${this.config.dataDir}/bases`;
+    const workspaceRoot = `${this.config.storage.dataDir}/projects`;
+    const baseRoot = `${this.config.storage.dataDir}/bases`;
     const workspaces =
       sharedWorkspaces ?? new WorkspaceManager(workspaceRoot, baseRoot, undefined, this.logger);
-    const artifacts = new ArtifactStore(this.config.artifactDir, this.store);
+    const artifacts = new ArtifactStore(this.config.storage.artifactDir, this.store);
 
     const createAgentRuntime = (type: string): AgentRuntime =>
       this.runtimeRegistry.create(type, {

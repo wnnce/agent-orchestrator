@@ -11,7 +11,7 @@
 | 文档 | 适用对象 | 说明 |
 | --- | --- | --- |
 | [快速开始](getting-started.md) | 新用户 / 开发者 | 本地运行、Docker 部署、数据库初始化与首次验证 |
-| [编写托管项目](authoring-projects.md) | 项目作者 | 创建 `projects/<id>/`（`project.yaml`、脚本、任务、流水线、工具、Hook、Listener、Extension、Skills） |
+| [编写托管项目](authoring-projects.md) | 项目作者 | 创建 `projects/<id>/`（`project.ts`、脚本、任务、流水线、工具、Hook、Listener、Extension、Skills） |
 | [运维、升级与排障](operations.md) | 运维 / 自托管维护者 | 平滑停服升级、数据库迁移、热重载、日志与 OpenTelemetry 排查 |
 | [运行时与项目配置](../references/runtime-setup.md) | 部署者 / 项目作者 | Codex / Claude Code / Pi / ACP 原生配置与凭据说明 |
 

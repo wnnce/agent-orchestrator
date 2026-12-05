@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { MIGRATIONS_DIR } from "../src/platform/persistence/migrate.ts";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getTableConfig } from "drizzle-orm/pg-core";
@@ -115,16 +117,15 @@ describe("database schema definition", () => {
     expect(typeof { ...coreEntity, deletedAt: Date.now() }.deletedAt).toBe("number");
   });
 
-  test("keeps schema initialization outside the runtime Store", async () => {
-    const [mainSource, storeSource, initSource] = await Promise.all([
-      readFile(path.resolve(import.meta.dir, "../src/main.ts"), "utf8"),
-      readFile(path.resolve(import.meta.dir, "../src/platform/persistence/store.ts"), "utf8"),
-      readFile(path.resolve(import.meta.dir, "../scripts/init-database.ts"), "utf8"),
+  test("migrates the database only on `orchestrator db migrate`, from the package's migrations", async () => {
+    const read = (file: string) => readFile(path.resolve(import.meta.dir, "..", file), "utf8");
+    const [startSource, storeSource] = await Promise.all([
+      read("src/orchestrator.ts"),
+      read("src/platform/persistence/store.ts"),
     ]);
-
-    expect(mainSource).not.toContain("migrate(");
-    expect(storeSource).not.toContain("migrate(");
-    expect(initSource).toContain("migrate(");
-    expect(initSource).toContain("../database/migrations");
+    expect(startSource).not.toContain("migrate");
+    expect(storeSource).not.toContain("migrate");
+    expect(MIGRATIONS_DIR).toBe(path.resolve(import.meta.dir, "../database/migrations"));
+    expect(existsSync(path.join(MIGRATIONS_DIR, "meta", "_journal.json"))).toBe(true);
   });
 });

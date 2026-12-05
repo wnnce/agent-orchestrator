@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { EMPTY_PROJECT_DIR } from "./helpers/project.ts";
 import { MemoryStore } from "../src/platform/persistence/store.ts";
 import { ProjectRuntime } from "../src/application/project/runtime.ts";
 import { FakeRuntime } from "../src/agents/runtime.ts";
@@ -30,14 +31,10 @@ describe("Session Archive & Workspace Release (> 1 hour)", () => {
 
     const project: ProjectConfig = {
       id: "archive-proj",
+      projectDir: EMPTY_PROJECT_DIR,
       displayName: "Archive Project",
       description: "Project for testing session archiving",
-      routing: {
-        projectId: "archive-proj",
-        displayName: "Archive Project",
-        summary: "test",
-        keywords: ["archive"],
-      },
+      routing: { keywords: ["archive"] },
       repository: { url: repoDir, baseBranch: "main" },
       runtime: { type: "fake" },
       session: {

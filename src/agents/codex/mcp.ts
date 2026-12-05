@@ -13,8 +13,9 @@ function mcpServerEntry(server: McpServerConfig): Record<string, unknown> {
     if (server.args) entry.args = server.args;
   }
   if (server.auth) entry.auth = server.auth;
-  const headers = server.http_headers ?? server.headers;
-  if (headers && Object.keys(headers).length > 0) entry.http_headers = headers;
+  if (server.headers && Object.keys(server.headers).length > 0) {
+    entry.http_headers = server.headers;
+  }
   if (server.required !== undefined) entry.required = server.required;
   if (server.startupTimeoutSec !== undefined) entry.startup_timeout_sec = server.startupTimeoutSec;
   if (server.toolTimeoutSec !== undefined) entry.tool_timeout_sec = server.toolTimeoutSec;

@@ -229,7 +229,6 @@ describe("PostgresStore with Drizzle ORM", () => {
       projectId: "proj",
       projectRuntimeId: "project-runtime:proj",
       runtimeSessionId: null,
-      configRevision: 1,
       status: "active",
       source: "feishu",
       runtime: "codex",

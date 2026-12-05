@@ -4,15 +4,15 @@
 | --- | --- |
 | **状态** | `Stable` |
 | **适用对象** | 项目作者 |
-| **最后更新** | `2026-12-02` |
+| **最后更新** | `2026-12-05` |
 
-Agent Orchestrator 管理的每个仓库都对应 `projects/<projectId>/` 下的一个目录。本文说明如何从零创建一个托管项目，并按需添加定时任务、流水线、自定义工具、HTTP Hook、事件监听器和项目 Skills。完整的参考实现见仓库自带的 `projects/example/`。
+每个托管项目是项目仓库里 `projects/<projectId>/` 下的一个目录，目录名就是项目 id。本文说明如何从零创建一个托管项目，并按需添加定时任务、流水线、自定义工具、HTTP Hook、事件监听器和项目 Skills。项目仓库本身的结构见 [快速开始](getting-started.md)，完整的参考实现见服务仓库的 `example/projects/example/`。
 
 ## 1. 标准目录结构
 
 ```text
 projects/<projectId>/
-├── project.yaml          # 必填：项目元信息、仓库、运行时覆写、路由与通知
+├── project.ts            # 必填：项目元信息、仓库、运行时覆写、路由与通知
 ├── .env                  # 可选：本地机密环境变量（不要提交到 Git）
 ├── scripts/
 │   ├── init.sh           # 可选：自定义首次初始化/克隆基础仓库脚本
@@ -30,43 +30,47 @@ projects/<projectId>/
 
 ## 2. 最小项目配置
 
-创建 `projects/my-app/project.yaml`：
+创建 `projects/my-app/project.ts`：
 
-```yaml
-id: my-app
-displayName: My App
-description: 业务后端服务，负责订单与支付接口。
-enabled: true
+```ts
+import { defineProject } from "agent-orchestrator/sdk";
 
-routing:
-  keywords: [my-app, 订单, 支付]
+export default defineProject(({ env }) => ({
+  displayName: "My App",
+  description: "业务后端服务，负责订单与支付接口。",
+  routing: { keywords: ["my-app", "订单", "支付"] },
 
-repository:
-  url: git@github.com:org/my-app.git
-  baseBranch: main
+  // 不需要代码仓库（比如只跑定时任务）时省略 repository：
+  // 每个会话和流水线运行各自得到一个空目录。
+  repository: { url: "git@github.com:org/my-app.git" },
 
-runtime:
-  type: codex
-  # model 与 reasoningEffort 可选，省略则沿用运行时原生默认值
-  reasoningEffort: high
+  runtime: {
+    type: "codex",
+    // model 与 reasoningEffort 可选，省略则沿用运行时原生默认值
+    reasoningEffort: "high",
+  },
 
-vars:
-  repoOwner: org
-  defaultChannel: engineering
+  vars: { repoOwner: "org", defaultChannel: "engineering" },
 
-notifications:
-  - name: team-feishu
-    type: feishu
-    url: "{env:FEISHU_WEBHOOK_URL}"
-    secret: "{env:FEISHU_WEBHOOK_SECRET}"
+  notifications: [
+    {
+      name: "team-feishu",
+      type: "feishu",
+      url: env.FEISHU_WEBHOOK_URL!,
+      secret: env.FEISHU_WEBHOOK_SECRET,
+    },
+  ],
+}));
 ```
 
-机密值写入同目录 `projects/my-app/.env`（YAML 中用 `{env:VAR_NAME}` 引用）：
+机密值写入同目录的 `projects/my-app/.env`，`project.ts` 通过函数参数 `env` 读取：
 
 ```dotenv
 FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/...
 FEISHU_WEBHOOK_SECRET=...
 ```
+
+全部字段见 [配置参考](../references/configuration.md#2-项目配置projectsidprojectts)。写完后在仓库根目录执行 `bun run check`（即 `orchestrator check`），它会加载所有项目及其代码并报告错误，不会启动服务。
 
 ## 3. 按需添加项目扩展
 
@@ -83,7 +87,7 @@ FEISHU_WEBHOOK_SECRET=...
 
 把多阶段工作（例如调研 → 编码 → 审查 → 人工确认 → 提 PR）拆成 `node.code`、`node.agent`、`node.human` 节点，节点间用 Zod `input` 约束结构化数据，用 `ctx.step` / `ctx.waitUntil` / `ctx.ask` / `ctx.defer` 处理持久化与清理。
 
-详细接口见 [TypeScript Pipeline SDK 参考](../references/pipeline-sdk.md)，完整例子见 `projects/example/pipelines/feature-delivery.ts`。
+详细接口见 [TypeScript Pipeline SDK 参考](../references/pipeline-sdk.md)，完整例子见 `example/projects/example/pipelines/feature-delivery.ts`。
 
 ### 3.3 自定义 Agent 工具（`tools/`）
 
@@ -105,7 +109,7 @@ FEISHU_WEBHOOK_SECRET=...
 
 ### 3.6 对话扩展（`extensions/`）
 
-用 `defineExtension` 在每轮对话的固定阶段给 Agent 补充上下文：上下文新开时给规则（`instructions`），每轮开始前给本轮相关的信息（`beforeTurn`），每轮结束后做观察（`afterTurn`）。扩展只追加上下文块，不改写用户原文，每轮附了什么可以在 Web 会话页展开查看。扩展还可以自带 Agent 工具；在 `project.yaml` 的 `extensions.<id>` 下配置选项或用 `enabled: false` 关闭。
+用 `defineExtension` 在每轮对话的固定阶段给 Agent 补充上下文：上下文新开时给规则（`instructions`），每轮开始前给本轮相关的信息（`beforeTurn`），每轮结束后做观察（`afterTurn`）。扩展只追加上下文块，不改写用户原文，每轮附了什么可以在 Web 会话页展开查看。扩展还可以自带 Agent 工具；在 `project.ts` 的 `extensions["<id>"]` 下配置选项或用 `enabled: false` 关闭。
 
 详细接口见 [Extensions 参考](../references/extensions.md)。
 
@@ -115,7 +119,7 @@ FEISHU_WEBHOOK_SECRET=...
 
 ## 4. 验证与热重载
 
-新增项目（新目录）或修改 `project.yaml` / `tools/` / `projects/.listeners/` 后需要重启服务；修改已有项目的 `tasks/`、`hooks/`、`listeners/`、`pipelines/`、`extensions/`（含共享的 `projects/.extensions/`）后，可直接调用热重载接口生效：
+新增项目（新目录）或修改 `project.ts` / `tools/` / `projects/.listeners/` 后需要重启服务；修改已有项目的 `tasks/`、`hooks/`、`listeners/`、`pipelines/`、`extensions/`（含共享的 `projects/.extensions/`）后，可直接调用热重载接口生效：
 
 ```bash
 curl -X POST http://127.0.0.1:7070/api/v1/projects/my-app/reload/tasks
@@ -146,7 +150,7 @@ curl http://127.0.0.1:7070/api/v1/projects/my-app/skills
 
 ## 6. 相关文档
 
-- 项目配置全字段：[配置参考](../references/config-and-project-yaml.md)
+- 项目配置全字段：[配置参考](../references/configuration.md)
 - 上下文与内置工具：[ProjectContext 与工具参考](../references/project-context-and-tools.md)
 - 热重载细节：[Project Reload 参考](../references/project-reload.md)
 - 模块加载原理：[Project、Context、模块加载与工具系统](../architecture/project-and-context.md)
