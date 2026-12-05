@@ -13,7 +13,7 @@ import { SectionLabel } from "@/ui/Card";
 import { confirm } from "@/ui/confirm";
 import { EmptyState, Loading } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
-import { Input } from "@/ui/Input";
+import { SearchInput } from "@/ui/Input";
 import { KeyValue } from "@/ui/KeyValue";
 import { ListGroup, ListRow } from "@/ui/ListRow";
 import { jobStatus, sessionStatus } from "@/ui/status";
@@ -149,12 +149,12 @@ export function SessionEventsPanel({ sessionId }: { sessionId: string }) {
   return (
     <div className="flex min-h-0 flex-col">
       <div className="p-3">
-        <Input
+        <SearchInput
+          size="sm"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter by type"
+          onValueChange={setFilter}
+          placeholder="Filter by type…"
           aria-label="Filter events"
-          className="h-control-sm"
         />
       </div>
       {shown.length === 0 ? (

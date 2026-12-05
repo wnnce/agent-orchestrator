@@ -1,4 +1,4 @@
-import { Check, Cpu, Hash, Plus, Search } from "lucide-react";
+import { Check, Cpu, Hash, Plus } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useDeferredValue, useState } from "react";
 import { useNavigate } from "react-router";
@@ -19,7 +19,7 @@ import { Button } from "@/ui/Button";
 import { cardVariants } from "@/ui/Card";
 import { EmptyState, Loading } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
-import { Input } from "@/ui/Input";
+import { SearchInput } from "@/ui/Input";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { sessionStatus } from "@/ui/status";
 import { RelativeTime } from "@/ui/Time";
@@ -168,16 +168,13 @@ export function SessionsPage() {
         title="Sessions"
         meta={<span className="font-mono text-micro tabular-nums">{visible.length}</span>}
         toolbar={
-          <div className="relative w-56">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-faint" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter sessions..."
-              aria-label="Search sessions"
-              className="pl-8"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Filter sessions…"
+            aria-label="Search sessions"
+            className="w-56"
+          />
         }
         actions={
           isDesktop ? (
@@ -196,16 +193,12 @@ export function SessionsPage() {
       />
 
       <PageSubbar>
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-fg-faint" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search sessions..."
-            aria-label="Search sessions"
-            className="pl-8.5"
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Search sessions…"
+          aria-label="Search sessions"
+        />
         <SegmentedControl
           label="Session status"
           value={group}

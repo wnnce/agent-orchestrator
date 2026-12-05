@@ -5,7 +5,6 @@ import {
   Hash,
   Plus,
   Repeat,
-  Search,
   ShieldAlert,
 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
@@ -28,7 +27,7 @@ import { cardVariants } from "@/ui/Card";
 import { DropdownMenu } from "@/ui/DropdownMenu";
 import { EmptyState, Loading, Spinner } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
-import { Input } from "@/ui/Input";
+import { SearchInput } from "@/ui/Input";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Select } from "@/ui/Select";
 import { EXECUTOR_LABEL, EXECUTOR_TONE, runStatus } from "@/ui/status";
@@ -246,16 +245,13 @@ function PipelineWorkspace({
   );
 
   const searchInput = (className?: string) => (
-    <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-faint" />
-      <Input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Filter runs..."
-        aria-label="Search runs"
-        className="pl-8"
-      />
-    </div>
+    <SearchInput
+      value={query}
+      onValueChange={setQuery}
+      placeholder="Filter runs…"
+      aria-label="Search runs"
+      className={className}
+    />
   );
 
   return (

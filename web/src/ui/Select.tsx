@@ -60,10 +60,10 @@ export function Select({
         aria-label={ariaLabel}
         aria-invalid={ariaInvalid}
         className={cn(
-          "group inline-flex cursor-pointer items-center justify-between gap-1.5 rounded-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus/25 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger-line data-placeholder:text-fg-faint",
+          "group inline-flex cursor-pointer items-center justify-between gap-1.5 rounded-md transition-[border-color,box-shadow,background-color] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-focus/10 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger-line data-placeholder:text-fg-faint dark:focus-visible:ring-focus/15",
           variant === "ghost"
             ? "border border-transparent bg-transparent text-fg-muted hover:bg-surface-hover hover:text-fg data-[state=open]:bg-surface-hover data-[state=open]:text-fg"
-            : "border border-border bg-surface text-fg hover:border-border-strong focus-visible:border-border-strong",
+            : "border border-border bg-surface-elevated text-fg hover:border-border-strong/70 focus-visible:border-border-strong",
           size === "sm"
             ? variant === "ghost"
               ? "h-7 px-2 text-caption"
