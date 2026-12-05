@@ -13,7 +13,7 @@ import { JOB_STATUS, useCancelJob, useJobs } from "@/queries/jobs";
 import { useCurrentProject } from "@/queries/projects";
 import { StatusBadge } from "@/ui/Badge";
 import { Button, buttonVariants } from "@/ui/Button";
-import { Card, SectionLabel } from "@/ui/Card";
+import { Card, cardVariants, SectionLabel } from "@/ui/Card";
 import { confirm } from "@/ui/confirm";
 import { Dialog } from "@/ui/Dialog";
 import { EmptyState, Loading } from "@/ui/EmptyState";
@@ -200,10 +200,8 @@ function JobCard({
       type="button"
       onClick={onSelect}
       className={cn(
-        "flex w-full cursor-pointer flex-col gap-2 rounded-md border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus",
-        active
-          ? "border-border-strong bg-surface-elevated"
-          : "border-border-subtle bg-surface hover:border-border-strong hover:bg-surface-hover",
+        cardVariants({ interactive: true, selected: active, padding: "sm" }),
+        "flex w-full flex-col gap-2 text-left",
       )}
     >
       <div className="flex items-start justify-between gap-2">

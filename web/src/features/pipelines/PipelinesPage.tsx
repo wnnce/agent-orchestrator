@@ -24,6 +24,7 @@ import { isFlowOpen, usePipelineRuns, usePipelines } from "@/queries/pipelines";
 import { useCurrentProject } from "@/queries/projects";
 import { Badge, StatusBadge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
+import { cardVariants } from "@/ui/Card";
 import { DropdownMenu } from "@/ui/DropdownMenu";
 import { EmptyState, Loading, Spinner } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
@@ -83,7 +84,10 @@ function RunCard({
           navigate(to);
         }
       }}
-      className="group flex cursor-pointer flex-col gap-2.5 rounded-md border border-border-subtle bg-surface p-3.5 transition-colors duration-150 outline-none hover:border-border-strong hover:bg-surface-elevated focus-visible:ring-2 focus-visible:ring-focus"
+      className={cn(
+        cardVariants({ interactive: true, padding: "none" }),
+        "group flex flex-col gap-2.5 p-3.5",
+      )}
     >
       <h3 className="line-clamp-2 text-body font-semibold text-fg">{run.title}</h3>
 
