@@ -15,10 +15,12 @@ export const paths = {
   task: (projectId: string, taskId: string) => `/${enc(projectId)}/tasks/${enc(taskId)}`,
   execution: (projectId: string, taskId: string, executionId: string) =>
     `/${enc(projectId)}/tasks/${enc(taskId)}/${enc(executionId)}`,
+  memory: (projectId: string, hash?: string) =>
+    hash ? `/${enc(projectId)}/memory/${enc(hash)}` : `/${enc(projectId)}/memory`,
   jobs: (projectId: string) => `/${enc(projectId)}/jobs`,
 };
 
-export type Tab = "overview" | "pipelines" | "sessions" | "tasks" | "jobs";
+export type Tab = "overview" | "pipelines" | "sessions" | "tasks" | "jobs" | "memory";
 
 /** What a route tells the shell: which tab it belongs to and whether it is a top-level page. */
 export interface RouteHandle {
@@ -33,4 +35,5 @@ export const TAB_PATH: Record<Tab, (projectId: string) => string> = {
   sessions: paths.sessions,
   tasks: paths.tasks,
   jobs: paths.jobs,
+  memory: (projectId) => paths.memory(projectId),
 };

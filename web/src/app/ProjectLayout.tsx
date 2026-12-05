@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FolderKanban, GitBranch, ListTodo, MessagesSquare, Timer } from "lucide-react";
+import { Brain, FolderKanban, GitBranch, ListTodo, MessagesSquare, Timer } from "lucide-react";
 import { LayoutGroup, m } from "motion/react";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useMatches, useParams } from "react-router";
@@ -22,6 +22,7 @@ const TABS: { tab: Tab; label: string; icon: typeof GitBranch }[] = [
   { tab: "sessions", label: "Sessions", icon: MessagesSquare },
   { tab: "tasks", label: "Tasks", icon: ListTodo },
   { tab: "jobs", label: "Jobs", icon: Timer },
+  { tab: "memory", label: "Memory", icon: Brain },
 ];
 
 function useRouteHandle(): RouteHandle | undefined {

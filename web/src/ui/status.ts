@@ -1,4 +1,6 @@
 import type {
+  MemoryRevisionOp,
+  MemoryStatus,
   PipelineActionName,
   PipelineHumanWait,
   PipelineNodeRunStatus,
@@ -106,3 +108,24 @@ export const EXECUTOR_TONE: Record<keyof typeof EXECUTOR_LABEL, Tone> = {
   ts: "neutral",
   human: "purple",
 };
+
+const MEMORY_STATUS: Record<MemoryStatus, StatusLook> = {
+  active: { label: "Active", tone: "success" },
+  archived: { label: "Archived", tone: "neutral" },
+};
+
+export function memoryStatus(status: MemoryStatus): StatusLook {
+  return MEMORY_STATUS[status];
+}
+
+const MEMORY_REVISION_OP: Record<MemoryRevisionOp, StatusLook> = {
+  create: { label: "Created", tone: "success" },
+  update: { label: "Updated", tone: "accent" },
+  archive: { label: "Archived", tone: "warning" },
+  restore: { label: "Restored", tone: "success" },
+  delete: { label: "Deleted", tone: "danger" },
+};
+
+export function memoryRevisionOp(op: MemoryRevisionOp): StatusLook {
+  return MEMORY_REVISION_OP[op];
+}

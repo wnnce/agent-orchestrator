@@ -57,6 +57,20 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import("@/features/tasks/TasksPage")).TasksPage }),
       },
       {
+        path: "memory",
+        handle: root("memory"),
+        lazy: async () => ({
+          Component: (await import("@/features/memory/MemoryPage")).MemoryPage,
+        }),
+      },
+      {
+        path: "memory/:hash",
+        handle: detail("memory"),
+        lazy: async () => ({
+          Component: (await import("@/features/memory/MemoryPage")).MemoryPage,
+        }),
+      },
+      {
         path: "jobs",
         handle: root("jobs"),
         lazy: async () => ({ Component: (await import("@/features/jobs/JobsPage")).JobsPage }),

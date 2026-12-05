@@ -62,3 +62,23 @@ export type TaskExecutionRecord = Schemas["TaskExecutionRecord"];
 export type TaskExecutionStatus = TaskExecutionRecord["status"];
 export type TaskExecutionLogRecord = Schemas["TaskExecutionLogRecord"];
 export type LogLevel = TaskExecutionLogRecord["level"];
+
+export type MemorySummary = Schemas["MemorySummary"];
+export type MemoryStatus = MemorySummary["status"];
+export type MemoryView = Schemas["MemoryView"];
+export type MemoryTree = Schemas["MemoryTree"];
+export type MemoryCategoryEntry = MemoryTree["categories"][number];
+export type MemoryKeywordEntry = MemoryCategoryEntry["keywords"][number];
+export type MemoryNode = Schemas["MemoryNode"];
+export type MemoryRevision = Schemas["MemoryRevision"];
+export type MemoryRevisionOp = MemoryRevision["op"];
+export type MemoryMetrics = Schemas["MemoryMetrics"];
+export type CreateMemoryCategoryBody = NonNullable<
+  paths["/api/v1/projects/{projectId}/memory/categories"]["post"]["requestBody"]
+>["content"]["application/json"];
+export type UpdateMemoryNodeBody = NonNullable<
+  paths["/api/v1/projects/{projectId}/memory/keywords/{name}"]["patch"]["requestBody"]
+>["content"]["application/json"];
+export type UpdateMemoryBody = NonNullable<
+  paths["/api/v1/projects/{projectId}/memory/memories/{hash}"]["patch"]["requestBody"]
+>["content"]["application/json"];

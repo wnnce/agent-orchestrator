@@ -35,4 +35,22 @@ export const keys = {
     ),
   executionLogs: (executionId: string, level?: string) =>
     ["task-executions", executionId, "logs", level].filter((part) => part !== undefined),
+
+  memory: (projectId: string) => ["projects", projectId, "memory"] as const,
+  memoryTree: (projectId: string) => ["projects", projectId, "memory", "tree"] as const,
+  memoryList: (
+    projectId: string,
+    filter: {
+      query?: string | undefined;
+      keyword?: string | undefined;
+      status?: string | undefined;
+      limit?: number | undefined;
+    },
+  ) => ["projects", projectId, "memory", "list", filter] as const,
+  memoryDetail: (projectId: string, hash: string) =>
+    ["projects", projectId, "memory", "detail", hash] as const,
+  memoryRevisions: (projectId: string, hash: string) =>
+    ["projects", projectId, "memory", "revisions", hash] as const,
+  memoryMetrics: (projectId: string, days: number) =>
+    ["projects", projectId, "memory", "metrics", days] as const,
 };
