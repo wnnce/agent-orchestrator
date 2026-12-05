@@ -1,4 +1,4 @@
-import { Check, Cpu, Hash, MessagesSquare, Plus, Search } from "lucide-react";
+import { Check, Cpu, Hash, Plus, Search } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useDeferredValue, useState } from "react";
 import { useNavigate } from "react-router";
@@ -28,7 +28,8 @@ import { SessionActions } from "./SessionActions";
 import { type SessionGroup, sessionGroup, sessionTitle } from "./sessionInfo";
 
 const GROUPS: { value: SessionGroup; label: string; dot: string }[] = [
-  { value: "active", label: "Active", dot: "bg-accent-solid" },
+  { value: "active", label: "Active", dot: "bg-success-solid" },
+  { value: "idle", label: "Idle", dot: "bg-accent-solid" },
   { value: "suspended", label: "Suspended", dot: "bg-warning-solid" },
   { value: "closed", label: "Closed", dot: "bg-neutral-solid" },
 ];
@@ -215,20 +216,8 @@ export function SessionsPage() {
 
       {isPending ? (
         <Loading className="flex-1" />
-      ) : (sessions ?? []).length === 0 ? (
-        <EmptyState
-          className="flex-1"
-          icon={<MessagesSquare />}
-          title="No sessions yet"
-          description="Start one here, or message the agent from a chat channel."
-          action={
-            <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
-              New session
-            </Button>
-          }
-        />
       ) : isDesktop ? (
-        <div className="grid min-h-0 flex-1 grid-cols-3 gap-5 overflow-hidden px-5 py-4">
+        <div className="grid min-h-0 flex-1 grid-cols-4 gap-4 overflow-hidden px-5 py-4">
           {GROUPS.map((g) => {
             const list = byGroup(g.value);
             return (

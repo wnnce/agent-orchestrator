@@ -1,11 +1,11 @@
 import type { SessionRoute, SessionStatus } from "@/api/types";
 import { shortId } from "@/lib/formatters";
 
-export type SessionGroup = "active" | "suspended" | "closed";
+export type SessionGroup = "active" | "idle" | "suspended" | "closed";
 
 const GROUP: Record<SessionStatus, SessionGroup> = {
   active: "active",
-  idle: "active",
+  idle: "idle",
   suspended: "suspended",
   closing: "closed",
   closed: "closed",
