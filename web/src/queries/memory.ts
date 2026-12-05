@@ -26,7 +26,7 @@ export const memoryQueries = {
           }),
         ),
       staleTime: 15_000,
-      meta: { errorTitle: "Failed to load memory directory" },
+      meta: { errorTitle: "query.memoryTreeLoadFailed" },
     }),
 
   list: (projectId: string, params: MemoryListParams) => {
@@ -51,7 +51,7 @@ export const memoryQueries = {
           }),
         ),
       staleTime: 10_000,
-      meta: { errorTitle: "Failed to load memories" },
+      meta: { errorTitle: "query.memoriesLoadFailed" },
     });
   },
 
@@ -65,7 +65,7 @@ export const memoryQueries = {
           }),
         ),
       staleTime: 15_000,
-      meta: { errorTitle: "Failed to load memory" },
+      meta: { errorTitle: "query.memoryLoadFailed" },
     }),
 
   revisions: (projectId: string, hash: string) =>
@@ -80,7 +80,7 @@ export const memoryQueries = {
           )
         ).revisions,
       staleTime: 30_000,
-      meta: { errorTitle: "Failed to load revision history" },
+      meta: { errorTitle: "query.memoryRevisionsLoadFailed" },
     }),
 
   metrics: (projectId: string, days: number) =>
@@ -93,7 +93,7 @@ export const memoryQueries = {
           }),
         ),
       staleTime: 30_000,
-      meta: { errorTitle: "Failed to load memory metrics" },
+      meta: { errorTitle: "query.memoryMetricsLoadFailed" },
     }),
 };
 
@@ -133,7 +133,10 @@ export function useCreateMemoryCategory(projectId: string) {
           body,
         }),
       ),
-    meta: { errorTitle: "Failed to create category", successMessage: "Category created" },
+    meta: {
+      errorTitle: "query.memoryCategoryCreateFailed",
+      successMessage: "query.memoryCategoryCreated",
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.memory(projectId) }),
   });
 }
@@ -148,7 +151,7 @@ export function useUpdateMemoryNode(projectId: string) {
           body,
         }),
       ),
-    meta: { errorTitle: "Failed to update node", successMessage: "Node updated" },
+    meta: { errorTitle: "query.memoryNodeUpdateFailed", successMessage: "query.memoryNodeUpdated" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.memory(projectId) }),
   });
 }
@@ -163,7 +166,7 @@ export function useMergeMemoryNode(projectId: string) {
           body: { into },
         }),
       ),
-    meta: { errorTitle: "Failed to merge node", successMessage: "Merged successfully" },
+    meta: { errorTitle: "query.memoryNodeMergeFailed", successMessage: "query.memoryNodeMerged" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.memory(projectId) }),
   });
 }
@@ -177,7 +180,7 @@ export function useDeleteMemoryNode(projectId: string) {
           params: { path: { projectId, name } },
         }),
       ),
-    meta: { errorTitle: "Failed to delete node", successMessage: "Node deleted" },
+    meta: { errorTitle: "query.memoryNodeDeleteFailed", successMessage: "query.memoryNodeDeleted" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.memory(projectId) }),
   });
 }
@@ -192,7 +195,7 @@ export function useUpdateMemory(projectId: string) {
           body,
         }),
       ),
-    meta: { errorTitle: "Failed to update memory", successMessage: "Memory updated" },
+    meta: { errorTitle: "query.memoryUpdateFailed", successMessage: "query.memoryUpdated" },
     onSuccess: (updated) => {
       queryClient.setQueryData(keys.memoryDetail(projectId, updated.hash), updated);
       return queryClient.invalidateQueries({ queryKey: keys.memory(projectId) });
@@ -209,7 +212,7 @@ export function useDeleteMemory(projectId: string) {
           params: { path: { projectId, hash }, query: { version } },
         }),
       ),
-    meta: { errorTitle: "Failed to delete memory", successMessage: "Memory deleted" },
+    meta: { errorTitle: "query.memoryDeleteFailed", successMessage: "query.memoryDeleted" },
     onSuccess: (_data, { hash }) => {
       queryClient.removeQueries({ queryKey: keys.memoryDetail(projectId, hash) });
       return queryClient.invalidateQueries({ queryKey: keys.memory(projectId) });
@@ -226,7 +229,7 @@ export function useReloadMemory(projectId: string) {
           params: { path: { projectId, kind: "memory" } },
         }),
       ),
-    meta: { errorTitle: "Failed to reload memory", successMessage: "Memory snapshot reloaded" },
+    meta: { errorTitle: "query.memoryReloadFailed", successMessage: "query.memoryReloaded" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.memory(projectId) }),
   });
 }

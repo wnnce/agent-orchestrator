@@ -2,6 +2,7 @@ import { Maximize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog as D } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { IconButton } from "./IconButton";
 
 const STEPS = [0.5, 0.75, 1, 1.5, 2, 3];
@@ -19,6 +20,7 @@ export function ZoomableCanvas({
   label: string;
   className?: string;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(2);
   const scale = STEPS[step] ?? 1;
@@ -27,7 +29,7 @@ export function ZoomableCanvas({
     <div className={cn("group relative", className)}>
       <div className="flex max-h-96 justify-center overflow-auto p-3">{children}</div>
       <IconButton
-        label="Full screen"
+        label={t("ui.fullScreen")}
         icon={<Maximize2 />}
         size="sm"
         variant="secondary"
@@ -43,7 +45,7 @@ export function ZoomableCanvas({
               </D.Title>
               <D.Description className="sr-only">{label}</D.Description>
               <IconButton
-                label="Zoom out"
+                label={t("ui.zoomOut")}
                 icon={<ZoomOut />}
                 disabled={step === 0}
                 onClick={() => setStep((s) => s - 1)}
@@ -52,14 +54,18 @@ export function ZoomableCanvas({
                 {Math.round(scale * 100)}%
               </span>
               <IconButton
-                label="Zoom in"
+                label={t("ui.zoomIn")}
                 icon={<ZoomIn />}
                 disabled={step === STEPS.length - 1}
                 onClick={() => setStep((s) => s + 1)}
               />
-              <IconButton label="Reset zoom" icon={<RotateCcw />} onClick={() => setStep(2)} />
+              <IconButton
+                label={t("ui.resetZoom")}
+                icon={<RotateCcw />}
+                onClick={() => setStep(2)}
+              />
               <D.Close asChild>
-                <IconButton label="Close" icon={<X />} />
+                <IconButton label={t("common.close")} icon={<X />} />
               </D.Close>
             </div>
             <div className="min-h-0 flex-1 overflow-auto">

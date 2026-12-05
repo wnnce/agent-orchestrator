@@ -26,7 +26,7 @@ export const taskQueries = {
             api.GET("/api/v1/projects/{projectId}/tasks", { params: { path: { projectId } } }),
           )
         ).tasks,
-      meta: { errorTitle: "Failed to load tasks" },
+      meta: { errorTitle: "query.tasksLoadFailed" },
     }),
   executions: (projectId: string, taskKey: string, filter: ExecutionFilter) =>
     infiniteQueryOptions({
@@ -49,7 +49,7 @@ export const taskQueries = {
       getNextPageParam: (page) =>
         page.hasMore && page.nextBeforeId !== null ? page.nextBeforeId : undefined,
       refetchInterval: pollWhenOffline(15_000),
-      meta: { errorTitle: "Failed to load executions" },
+      meta: { errorTitle: "query.executionsLoadFailed" },
     }),
   logs: (executionId: string, level: LogLevel | "all", finished: boolean) =>
     infiniteQueryOptions({
@@ -70,7 +70,7 @@ export const taskQueries = {
       initialPageParam: 0,
       getNextPageParam: (page) => (page.hasMore ? page.nextAfterSeq : undefined),
       staleTime: finished ? Number.POSITIVE_INFINITY : 10_000,
-      meta: { errorTitle: "Failed to load logs" },
+      meta: { errorTitle: "query.logsLoadFailed" },
     }),
 };
 
@@ -93,7 +93,7 @@ export function useRunTask(projectId: string) {
           params: { path: { projectId, taskId } },
         }),
       ),
-    meta: { errorTitle: "Failed to run the task", successMessage: "Task started" },
+    meta: { errorTitle: "query.taskRunFailed", successMessage: "query.taskStarted" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.taskExecutions(projectId) }),
   });
 }

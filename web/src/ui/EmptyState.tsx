@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 
 export function EmptyState({
   icon,
@@ -35,13 +36,18 @@ export function EmptyState({
 }
 
 export function Spinner({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
-    <Loader2 aria-label="Loading" className={cn("size-4 animate-spin text-fg-muted", className)} />
+    <Loader2
+      aria-label={t("common.loading")}
+      className={cn("size-4 animate-spin text-fg-muted", className)}
+    />
   );
 }
 
 /** A centered spinner for a region still loading its first data. */
-export function Loading({ label = "Loading", className }: { label?: string; className?: string }) {
+export function Loading({ label, className }: { label?: string; className?: string }) {
+  const { t } = useI18n();
   return (
     <div
       className={cn(
@@ -50,7 +56,7 @@ export function Loading({ label = "Loading", className }: { label?: string; clas
       )}
     >
       <Spinner />
-      {label}
+      {label ?? t("common.loading")}
     </div>
   );
 }

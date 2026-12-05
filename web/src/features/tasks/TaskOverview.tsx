@@ -1,6 +1,7 @@
 import { Code2, Eye } from "lucide-react";
 import { useState } from "react";
 import type { ProjectSummary, TaskDefinition } from "@/api/types";
+import { useI18n } from "@/lib/i18n";
 import { Badge, StatusDot } from "@/ui/Badge";
 import { SectionLabel } from "@/ui/Card";
 import { CodeBlock } from "@/ui/CodeBlock";
@@ -12,6 +13,7 @@ import { effectiveRuntime, taskType } from "./taskInfo";
 
 /** Editorial task overview: schedule, runtime metadata, and Markdown/raw prompt view. */
 export function TaskOverview({ task, project }: { task: TaskDefinition; project: ProjectSummary }) {
+  const { t } = useI18n();
   const runtime = effectiveRuntime(task, project);
   const type = taskType(task);
   const isCodePrompt = task.sourceFormat === "typescript";
@@ -28,18 +30,18 @@ export function TaskOverview({ task, project }: { task: TaskDefinition; project:
             <StatusDot
               look={
                 task.enabled
-                  ? { label: "Enabled", tone: "success" }
-                  : { label: "Disabled", tone: "neutral" }
+                  ? { labelKey: "tasks.enabled", tone: "success" }
+                  : { labelKey: "tasks.disabled", tone: "neutral" }
               }
             />
-            {task.enabled ? "Enabled" : "Disabled"}
+            {task.enabled ? t("tasks.enabled") : t("tasks.disabled")}
           </span>
           <span className="font-mono text-caption text-fg-muted">
-            · {task.isScheduled ? task.cron : "Manual only"}
+            · {task.isScheduled ? task.cron : t("tasks.manualOnly")}
           </span>
           {task.isScheduled && task.nextRun && (
             <span className="font-mono text-caption text-fg-faint">
-              · next <LiveCountdown targetAt={task.nextRun} unit="minutes" />
+              · {t("tasks.nextPrefix")} <LiveCountdown targetAt={task.nextRun} unit="minutes" />
             </span>
           )}
         </div>
@@ -53,20 +55,20 @@ export function TaskOverview({ task, project }: { task: TaskDefinition; project:
             ...(type === "agent"
               ? ([
                   [
-                    "Runtime",
+                    t("sessions.runtime"),
                     <span key="rt" className="font-mono">
                       {runtime.label}
-                      {runtime.overridden ? " (task)" : ""}
+                      {runtime.overridden ? t("tasks.runtimeOverrideSuffix") : ""}
                     </span>,
                   ],
                 ] as const)
               : []),
-            ...(task.timezone ? ([["Time zone", task.timezone]] as const) : []),
+            ...(task.timezone ? ([[t("tasks.timeZone"), task.timezone]] as const) : []),
             ...(task.timeoutMs
-              ? ([["Timeout", `${Math.round(task.timeoutMs / 1000)}s`]] as const)
+              ? ([[t("tasks.timeout"), `${Math.round(task.timeoutMs / 1000)}s`]] as const)
               : []),
             [
-              "File",
+              t("tasks.file"),
               <span key="f" className="font-mono text-caption break-all">
                 {task.filePath}
               </span>,
@@ -78,7 +80,7 @@ export function TaskOverview({ task, project }: { task: TaskDefinition; project:
       {task.promptTemplate && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <SectionLabel className="px-0">Prompt</SectionLabel>
+            <SectionLabel className="px-0">{t("jobs.prompt")}</SectionLabel>
             <div className="flex items-center gap-1">
               {!isCodePrompt && (
                 <button
@@ -87,10 +89,10 @@ export function TaskOverview({ task, project }: { task: TaskDefinition; project:
                   className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-caption text-fg-muted transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   {showRaw ? <Eye className="size-3.5" /> : <Code2 className="size-3.5" />}
-                  <span>{showRaw ? "Preview" : "Raw"}</span>
+                  <span>{showRaw ? t("tasks.preview") : t("tasks.raw")}</span>
                 </button>
               )}
-              <CopyButton text={task.promptTemplate} label="Copy prompt" />
+              <CopyButton text={task.promptTemplate} label={t("jobs.copyPrompt")} />
             </div>
           </div>
           {isCodePrompt || showRaw ? (

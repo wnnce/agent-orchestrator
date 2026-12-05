@@ -6,17 +6,22 @@ import {
   SessionRuntimeSummary,
 } from "@/features/sessions/SessionInspector";
 import { formatDateTime } from "@/lib/formatters";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { Badge, StatusBadge } from "@/ui/Badge";
 import { SectionLabel } from "@/ui/Card";
 import { JsonCollapsible } from "@/ui/Collapsible";
 import { EmptyState } from "@/ui/EmptyState";
 import { KeyValue } from "@/ui/KeyValue";
-import { actionStatus, EXECUTOR_LABEL, EXECUTOR_TONE, runStatus } from "@/ui/status";
+import { actionStatus, EXECUTOR_LABEL_KEY, EXECUTOR_TONE, runStatus } from "@/ui/status";
 import { TabPanel, Tabs } from "@/ui/Tabs";
 import { LiveCountdown, LiveDuration } from "@/ui/Time";
 import { nodeRunning, runNodes } from "./runModel";
 
-const WORKSPACE = { none: "None", active: "Active", cleaned: "Cleaned up" } as const;
+const WORKSPACE: Record<"none" | "active" | "cleaned", MessageKey> = {
+  none: "common.none",
+  active: "common.active",
+  cleaned: "pipelines.workspaceCleaned",
+};
 
 type RunInfoTab = "details" | "events" | "files" | "state";
 
@@ -46,20 +51,24 @@ function stateCountOf(nodeRun: PipelineNodeRunRecord): number {
 }
 
 function NodeStatePanel({ nodeRun }: { nodeRun: PipelineNodeRunRecord }) {
+  const { t } = useI18n();
   const state = nodeRun.stepState;
   if (stateCountOf(nodeRun) === 0) {
     return (
       <EmptyState
-        title="No recorded state"
-        description="Steps, waits and questions recorded by the code appear here."
+        title={t("tasks.noRecordedState")}
+        description={t("pipelines.noRecordedStateDescription")}
       />
     );
   }
   return (
     <div className="flex flex-col gap-5 p-4">
-      <StateGroup title="ctx.step" entries={Object.entries(state.steps ?? {})} />
-      <StateGroup title="ctx.waitUntil" entries={Object.entries(state.waits ?? {})} />
-      <StateGroup title="ctx.ask" entries={Object.entries(state.asks ?? {})} />
+      <StateGroup title="ctx.step" /* i18n-ignore */ entries={Object.entries(state.steps ?? {})} />
+      <StateGroup
+        title="ctx.waitUntil" /* i18n-ignore */
+        entries={Object.entries(state.waits ?? {})}
+      />
+      <StateGroup title="ctx.ask" /* i18n-ignore */ entries={Object.entries(state.asks ?? {})} />
     </div>
   );
 }
@@ -71,6 +80,7 @@ function NodeDetails({
   detail: PipelineRunDetail;
   nodeRun: PipelineNodeRunRecord;
 }) {
+  const { t } = useI18n();
   const node = runNodes(detail).find((n) => n.id === nodeRun.nodeId);
   const running = nodeRunning(nodeRun) && nodeRun.nodeRunId === detail.run.activeNodeRunId;
   return (
@@ -84,19 +94,19 @@ function NodeDetails({
       <KeyValue
         items={[
           [
-            "Executor",
+            t("pipelines.executor"),
             <Badge key="exec" tone={EXECUTOR_TONE[nodeRun.executorType]} className="font-mono">
-              {EXECUTOR_LABEL[nodeRun.executorType]}
+              {t(EXECUTOR_LABEL_KEY[nodeRun.executorType])}
             </Badge>,
           ],
           [
-            "Attempt",
+            t("pipelines.attempt"),
             <span key="att" className="font-mono">
               {nodeRun.attempt}
             </span>,
           ],
           [
-            "Duration",
+            t("tasks.duration"),
             <LiveDuration
               key="dur"
               className="font-mono"
@@ -109,7 +119,7 @@ function NodeDetails({
           ...(nodeRun.status === "waiting" && nodeRun.nextPollAt
             ? ([
                 [
-                  "Next check",
+                  t("pipelines.nextCheck"),
                   <LiveCountdown key="poll" targetAt={nodeRun.nextPollAt} className="font-mono" />,
                 ],
               ] as const)
@@ -117,16 +127,16 @@ function NodeDetails({
           ...(nodeRun.finalAction
             ? ([
                 [
-                  "Decision",
+                  t("pipelines.decision"),
                   <Badge key="act" tone={actionStatus(nodeRun.finalAction).tone}>
-                    {actionStatus(nodeRun.finalAction).label}
+                    {t(actionStatus(nodeRun.finalAction).labelKey)}
                   </Badge>,
                 ],
               ] as const)
             : []),
-          ["Started", formatDateTime(nodeRun.startedAt)],
+          [t("tasks.started"), formatDateTime(nodeRun.startedAt)],
           ...(nodeRun.finishedAt
-            ? ([["Finished", formatDateTime(nodeRun.finishedAt)]] as const)
+            ? ([[t("tasks.finished"), formatDateTime(nodeRun.finishedAt)]] as const)
             : []),
         ]}
       />
@@ -140,7 +150,7 @@ function NodeDetails({
           {nodeRun.outputSummary}
         </p>
       )}
-      <JsonCollapsible title="Input" value={nodeRun.inputContext} />
+      <JsonCollapsible title={t("overview.input")} value={nodeRun.inputContext} />
     </section>
   );
 }
@@ -154,6 +164,7 @@ function RunDetails({
   nodeRun?: PipelineNodeRunRecord | undefined;
   sessionId?: string | undefined;
 }) {
+  const { t } = useI18n();
   const { run } = detail;
   return (
     <div className="flex flex-col gap-5 p-4">
@@ -166,22 +177,24 @@ function RunDetails({
       )}
       {nodeRun && <div className="h-px bg-border-subtle" />}
       <section className="flex flex-col gap-3">
-        <SectionLabel>Run</SectionLabel>
+        <SectionLabel>{t("pipelines.runLabel")}</SectionLabel>
         <KeyValue
           items={[
             [
-              "Run",
+              t("pipelines.runLabel"),
               <span key="id" className="font-mono text-caption break-all">
                 {run.runId}
               </span>,
             ],
-            ["Version", `v${run.pipelineVersion}`],
-            ["Started by", run.createdBy],
-            ["Created", formatDateTime(run.createdAt)],
-            ...(run.finishedAt ? ([["Finished", formatDateTime(run.finishedAt)]] as const) : []),
-            ["External key", run.externalKey ?? "-"],
+            [t("pipelines.version"), /* i18n-ignore */ `v${run.pipelineVersion}`],
+            [t("pipelines.startedBy"), run.createdBy],
+            [t("common.created"), formatDateTime(run.createdAt)],
+            ...(run.finishedAt
+              ? ([[t("tasks.finished"), formatDateTime(run.finishedAt)]] as const)
+              : []),
+            [t("pipelines.externalKey"), run.externalKey ?? "-"],
             [
-              "Branch",
+              t("pipelines.branch"),
               run.branchName ? (
                 <span key="b" className="font-mono text-caption">
                   {run.branchName}
@@ -190,12 +203,12 @@ function RunDetails({
                 "-"
               ),
             ],
-            ["Worktree", WORKSPACE[run.workspaceStatus]],
+            [t("pipelines.worktree"), t(WORKSPACE[run.workspaceStatus])],
           ]}
         />
         <div className="flex flex-col gap-1.5">
-          <JsonCollapsible title="Entry data" value={run.data} />
-          <JsonCollapsible title="Metadata" value={run.metadata} />
+          <JsonCollapsible title={t("pipelines.entryData")} value={run.data} />
+          <JsonCollapsible title={t("jobs.metadata")} value={run.metadata} />
         </div>
       </section>
     </div>
@@ -213,6 +226,7 @@ export function RunInfo({
   detail: PipelineRunDetail;
   nodeRun?: PipelineNodeRunRecord | undefined;
 }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<RunInfoTab>("details");
   const sessionId = nodeRun?.executorType === "agent" ? nodeRun.sessionId : undefined;
   const codeNode = nodeRun?.executorType === "ts" ? nodeRun : undefined;
@@ -225,9 +239,9 @@ export function RunInfo({
         onValueChange={setTab}
         className="min-h-0 flex-1"
         items={[
-          { value: "details", label: "Details" },
-          { value: "events", label: "Events" },
-          { value: "files", label: "Files" },
+          { value: "details", label: t("common.details") },
+          { value: "events", label: t("sessions.tabEvents") },
+          { value: "files", label: t("sessions.tabFiles") },
         ]}
       >
         <TabPanel value="details">
@@ -251,8 +265,8 @@ export function RunInfo({
         onValueChange={setTab}
         className="min-h-0 flex-1"
         items={[
-          { value: "details", label: "Details" },
-          { value: "state", label: "State", count: stateCountOf(codeNode) },
+          { value: "details", label: t("common.details") },
+          { value: "state", label: t("tasks.tabState"), count: stateCountOf(codeNode) },
         ]}
       >
         <TabPanel value="details">

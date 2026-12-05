@@ -1,5 +1,6 @@
 import type { SessionRoute, SessionStatus } from "@/api/types";
 import { shortId } from "@/lib/formatters";
+import { type MessageKey, t } from "@/lib/i18n";
 
 export type SessionGroup = "active" | "idle" | "suspended" | "closed";
 
@@ -18,7 +19,7 @@ export function sessionGroup(status: SessionStatus): SessionGroup {
 }
 
 export function sessionTitle(session: Pick<SessionRoute, "title" | "sessionId">): string {
-  return session.title?.trim() || `Session ${shortId(session.sessionId)}`;
+  return session.title?.trim() || t("sessions.untitled", { id: shortId(session.sessionId) });
 }
 
 /** Runtime, model and where the session came from, for a row's second line. */
@@ -34,16 +35,16 @@ export function sessionMeta(session: SessionRoute): string {
 }
 
 /** Why a session cannot take messages, or undefined when it can. */
-export function readOnlyReason(session: SessionRoute | undefined): string | undefined {
+export function readOnlyReasonKey(session: SessionRoute | undefined): MessageKey | undefined {
   if (!session) return undefined;
-  if (session.source === "task") return "Task sessions are read-only.";
+  if (session.source === "task") return "sessions.readOnlyTask";
   if (
     session.status === "archived" ||
     session.status === "closed" ||
     session.status === "closing"
   ) {
-    return "This session has ended.";
+    return "sessions.readOnlyEnded";
   }
-  if (session.deletedAt) return "This session was deleted.";
+  if (session.deletedAt) return "sessions.readOnlyDeleted";
   return undefined;
 }

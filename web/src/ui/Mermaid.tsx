@@ -1,6 +1,7 @@
 import { renderMermaidSVG } from "beautiful-mermaid";
 import { Code, Eye } from "lucide-react";
 import { useState } from "react";
+import { t, useI18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 import { CodeBlock } from "./CodeBlock";
 import { IconButton } from "./IconButton";
@@ -32,11 +33,12 @@ function render(code: string, theme: "light" | "dark"): { svg: string } | { erro
     const svg = renderMermaidSVG(code.trim(), { ...PALETTE[theme], transparent: true });
     return { svg };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Could not render the diagram" };
+    return { error: error instanceof Error ? error.message : t("ui.diagramRenderError") };
   }
 }
 
 export function Mermaid({ code }: { code: string }) {
+  const { t: tr } = useI18n();
   const { resolved } = useTheme();
   const [showCode, setShowCode] = useState(false);
   const result = render(code, resolved);
@@ -46,7 +48,7 @@ export function Mermaid({ code }: { code: string }) {
       <div className="relative">
         {"svg" in result && (
           <IconButton
-            label="Show diagram"
+            label={tr("ui.showDiagram")}
             icon={<Eye />}
             size="sm"
             className="absolute top-0.5 right-9 z-10"
@@ -62,15 +64,15 @@ export function Mermaid({ code }: { code: string }) {
   return (
     <div className="my-3 overflow-hidden rounded-md border border-border-subtle bg-surface">
       <div className="flex h-8 items-center justify-between border-b border-border-subtle pr-1 pl-3 text-caption text-fg-muted">
-        <span>diagram</span>
+        <span>{tr("ui.diagram")}</span>
         <IconButton
-          label="Show source"
+          label={tr("ui.showSource")}
           icon={<Code />}
           size="sm"
           onClick={() => setShowCode(true)}
         />
       </div>
-      <ZoomableCanvas label="Diagram">
+      <ZoomableCanvas label={tr("ui.diagram")}>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the SVG is rendered locally from the diagram source */}
         <div className="mermaid-diagram" dangerouslySetInnerHTML={{ __html: result.svg }} />
       </ZoomableCanvas>

@@ -5,6 +5,7 @@ import { paths } from "@/app/paths";
 import { NotFoundPage } from "@/app/RootPages";
 import { Page, PageHeader } from "@/layouts/Page";
 import { ResponsivePanel, usePanel } from "@/layouts/ResponsivePanel";
+import { useI18n } from "@/lib/i18n";
 import { readStored, writeStored } from "@/lib/storage";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useSessionRunning } from "@/live/session";
@@ -16,11 +17,12 @@ import { sessionStatus } from "@/ui/status";
 import { ChatThread } from "./ChatThread";
 import { SessionActions } from "./SessionActions";
 import { SessionInspector } from "./SessionInspector";
-import { readOnlyReason, sessionTitle } from "./sessionInfo";
+import { readOnlyReasonKey, sessionTitle } from "./sessionInfo";
 
 const PANEL_KEY = "sessionPanel";
 
 export function SessionPage() {
+  const { t } = useI18n();
   const { sessionId = "" } = useParams<{ sessionId: string }>();
   const project = useCurrentProject();
   const navigate = useNavigate();
@@ -32,12 +34,13 @@ export function SessionPage() {
 
   if (error && !detail) return <NotFoundPage />;
   const session = detail?.session;
+  const readOnlyKey = readOnlyReasonKey(session);
 
   return (
     <Page>
       <PageHeader
         back={paths.sessions(project.projectId)}
-        title={session ? sessionTitle(session) : "Session"}
+        title={session ? sessionTitle(session) : t("sessions.sessionLabel")}
         meta={
           session && (
             <>
@@ -53,7 +56,7 @@ export function SessionPage() {
             {isDesktop ? (
               <IconButton
                 size="sm"
-                label={desktopPanel ? "Hide details" : "Show details"}
+                label={desktopPanel ? t("sessions.hideDetails") : t("sessions.showDetails")}
                 icon={<PanelRight />}
                 onClick={() => {
                   writeStored(PANEL_KEY, !desktopPanel);
@@ -61,7 +64,11 @@ export function SessionPage() {
                 }}
               />
             ) : (
-              <IconButton label="Details" icon={<Info />} onClick={() => openPanel(true)} />
+              <IconButton
+                label={t("common.details")}
+                icon={<Info />}
+                onClick={() => openPanel(true)}
+              />
             )}
             {session && (
               <SessionActions
@@ -73,8 +80,12 @@ export function SessionPage() {
         }
       />
       <div className="flex min-h-0 flex-1">
-        <ChatThread key={sessionId} sessionId={sessionId} readOnly={readOnlyReason(session)} />
-        <ResponsivePanel name="info" title="Session details" desktopOpen={desktopPanel}>
+        <ChatThread
+          key={sessionId}
+          sessionId={sessionId}
+          readOnly={readOnlyKey ? t(readOnlyKey) : undefined}
+        />
+        <ResponsivePanel name="info" title={t("sessions.detailsTitle")} desktopOpen={desktopPanel}>
           <SessionInspector key={sessionId} sessionId={sessionId} />
         </ResponsivePanel>
       </div>

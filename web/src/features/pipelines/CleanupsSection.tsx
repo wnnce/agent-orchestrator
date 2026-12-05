@@ -1,6 +1,7 @@
 import { RotateCcw } from "lucide-react";
 import type { PipelineCleanupRecord } from "@/api/types";
 import { formatDateTime } from "@/lib/formatters";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { useRetryCleanups } from "@/queries/pipelines";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -8,10 +9,13 @@ import { SectionLabel } from "@/ui/Card";
 import { LiveCountdown } from "@/ui/Time";
 
 const STATUS = {
-  pending: { label: "Pending", tone: "accent" },
-  done: { label: "Done", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-} as const;
+  pending: { labelKey: "status.pending", tone: "accent" },
+  done: { labelKey: "jobs.filterDone", tone: "success" },
+  failed: { labelKey: "status.failed", tone: "danger" },
+} as const satisfies Record<
+  string,
+  { labelKey: MessageKey; tone: "accent" | "success" | "danger" }
+>;
 
 /** Work registered to run after the run ends, e.g. closing a branch. */
 export function CleanupsSection({
@@ -21,13 +25,14 @@ export function CleanupsSection({
   runId: string;
   cleanups: PipelineCleanupRecord[];
 }) {
+  const { t } = useI18n();
   const retry = useRetryCleanups(runId);
   if (cleanups.length === 0) return null;
   const failed = cleanups.some((c) => c.status === "failed");
   return (
     <section className="flex flex-col gap-2.5 border-b border-border-subtle pb-5">
       <div className="flex items-center justify-between">
-        <SectionLabel className="px-0">Cleanups</SectionLabel>
+        <SectionLabel className="px-0">{t("pipelines.cleanups")}</SectionLabel>
         {failed && (
           <Button
             size="sm"
@@ -35,7 +40,7 @@ export function CleanupsSection({
             loading={retry.isPending}
             onClick={() => retry.mutate()}
           >
-            Retry failed
+            {t("pipelines.retryFailed")}
           </Button>
         )}
       </div>
@@ -52,12 +57,19 @@ export function CleanupsSection({
                   targetAt={cleanup.nextAttemptAt}
                 />
               )}
-              <Badge tone={STATUS[cleanup.status].tone}>{STATUS[cleanup.status].label}</Badge>
+              <Badge tone={STATUS[cleanup.status].tone}>{t(STATUS[cleanup.status].labelKey)}</Badge>
             </summary>
             <div className="mt-2 flex flex-col gap-1 text-small text-fg-muted">
               <span>
-                {cleanup.attempts} attempt{cleanup.attempts === 1 ? "" : "s"} · registered by{" "}
-                {cleanup.registeredBy}
+                {cleanup.attempts === 1
+                  ? t("pipelines.cleanupMetaOne", {
+                      count: cleanup.attempts,
+                      by: cleanup.registeredBy,
+                    })
+                  : t("pipelines.cleanupMetaMany", {
+                      count: cleanup.attempts,
+                      by: cleanup.registeredBy,
+                    })}
               </span>
               {cleanup.lastError && <span className="text-danger-text">{cleanup.lastError}</span>}
               {cleanup.logs.map((log, i) => (

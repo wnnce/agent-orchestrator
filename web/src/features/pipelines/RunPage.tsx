@@ -17,6 +17,7 @@ import { NotFoundPage } from "@/app/RootPages";
 import { Page, PageHeader } from "@/layouts/Page";
 import { ResizablePane } from "@/layouts/ResizablePane";
 import { ResponsivePanel, usePanel } from "@/layouts/ResponsivePanel";
+import { useI18n } from "@/lib/i18n";
 import { readStored, writeStored } from "@/lib/storage";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { usePipelineRun, useRunActions } from "@/queries/pipelines";
@@ -39,6 +40,7 @@ const PANEL_KEY = "runPanel";
 const STAGES_KEY = "runStagesOpen";
 
 export function RunPage() {
+  const { t } = useI18n();
   const { pipelineId = "", runId = "" } = useParams<{ pipelineId: string; runId: string }>();
   const project = useCurrentProject();
   const isDesktop = useIsDesktop();
@@ -63,24 +65,36 @@ export function RunPage() {
 
   const overflowMenu: MenuItem[] = [
     ...(!isDesktop && can.approve
-      ? [{ label: "Approve", icon: <ShieldCheck />, onSelect: () => setDialog("approve") }]
+      ? [
+          {
+            label: t("sessions.approve"),
+            icon: <ShieldCheck />,
+            onSelect: () => setDialog("approve"),
+          },
+        ]
       : []),
     ...(!isDesktop && can.revise
-      ? [{ label: "Revise", icon: <PenLine />, onSelect: () => setDialog("revise") }]
+      ? [{ label: t("pipelines.revise"), icon: <PenLine />, onSelect: () => setDialog("revise") }]
       : []),
     ...(!isDesktop && can.reject
-      ? [{ label: "Reject", icon: <Undo2 />, onSelect: () => setDialog("reject") }]
+      ? [{ label: t("pipelines.reject"), icon: <Undo2 />, onSelect: () => setDialog("reject") }]
       : []),
     ...(!isDesktop && can.retry
-      ? [{ label: "Retry", icon: <RotateCcw />, onSelect: () => setDialog("retry") }]
+      ? [{ label: t("common.retry"), icon: <RotateCcw />, onSelect: () => setDialog("retry") }]
       : []),
     ...(can.finish
-      ? [{ label: "Finish early", icon: <CircleStop />, onSelect: () => setDialog("finish") }]
+      ? [
+          {
+            label: t("pipelines.finishEarly"),
+            icon: <CircleStop />,
+            onSelect: () => setDialog("finish"),
+          },
+        ]
       : []),
     ...(can.cancel
       ? [
           {
-            label: "Cancel run",
+            label: t("pipelines.cancelRun"),
             icon: <XOctagon />,
             danger: true,
             onSelect: () => setDialog("cancel"),
@@ -100,7 +114,8 @@ export function RunPage() {
           <>
             <StatusBadge look={runStatus(run.status, humanWaitOf(detail))} />
             <span className="truncate font-mono text-micro text-fg-muted">
-              {run.externalKey ? `${run.externalKey} · ` : ""}v{run.pipelineVersion}
+              {run.externalKey ? `${run.externalKey} · ` : ""}
+              {/* i18n-ignore */}v{run.pipelineVersion}
             </span>
           </>
         }
@@ -115,17 +130,17 @@ export function RunPage() {
                     icon={<ShieldCheck />}
                     onClick={() => setDialog("approve")}
                   >
-                    Approve
+                    {t("sessions.approve")}
                   </Button>
                 )}
                 {can.revise && (
                   <Button size="sm" icon={<PenLine />} onClick={() => setDialog("revise")}>
-                    Revise
+                    {t("pipelines.revise")}
                   </Button>
                 )}
                 {can.reject && (
                   <Button size="sm" icon={<Undo2 />} onClick={() => setDialog("reject")}>
-                    Reject
+                    {t("pipelines.reject")}
                   </Button>
                 )}
                 {can.retry && (
@@ -135,12 +150,12 @@ export function RunPage() {
                     icon={<RotateCcw />}
                     onClick={() => setDialog("retry")}
                   >
-                    Retry
+                    {t("common.retry")}
                   </Button>
                 )}
                 <IconButton
                   size="sm"
-                  label={stagesOpen ? "Hide stages" : "Show stages"}
+                  label={stagesOpen ? t("pipelines.hideStages") : t("pipelines.showStages")}
                   icon={<PanelLeft />}
                   onClick={() => {
                     writeStored(STAGES_KEY, !stagesOpen);
@@ -149,7 +164,7 @@ export function RunPage() {
                 />
                 <IconButton
                   size="sm"
-                  label={desktopPanel ? "Hide details" : "Show details"}
+                  label={desktopPanel ? t("sessions.hideDetails") : t("sessions.showDetails")}
                   icon={<PanelRight />}
                   onClick={() => {
                     writeStored(PANEL_KEY, !desktopPanel);
@@ -159,14 +174,18 @@ export function RunPage() {
               </>
             )}
             {!isDesktop && (
-              <IconButton label="Details" icon={<Info />} onClick={() => openPanel(true)} />
+              <IconButton
+                label={t("common.details")}
+                icon={<Info />}
+                onClick={() => openPanel(true)}
+              />
             )}
             {overflowMenu.length > 0 && (
               <DropdownMenu
                 trigger={
                   <IconButton
                     size={isDesktop ? "sm" : "md"}
-                    label="Run actions"
+                    label={t("pipelines.runActionsAria")}
                     icon={<MoreHorizontal />}
                     tooltip={false}
                   />
@@ -187,7 +206,7 @@ export function RunPage() {
             minWidth={210}
             maxWidth={400}
             open={stagesOpen}
-            label="Stages"
+            label={t("pipelines.stages")}
           >
             <div className="min-h-0 flex-1 overflow-y-auto">
               <StageList detail={detail} view={view} onSelect={select} />
@@ -206,7 +225,11 @@ export function RunPage() {
           )}
           <HumanWaitBar detail={detail} onAction={setDialog} />
         </div>
-        <ResponsivePanel name="run" title="Run details" desktopOpen={desktopPanel}>
+        <ResponsivePanel
+          name="run"
+          title={t("pipelines.runDetailsTitle")}
+          desktopOpen={desktopPanel}
+        >
           <RunInfo detail={detail} nodeRun={selectedNodeRun} />
         </ResponsivePanel>
       </div>

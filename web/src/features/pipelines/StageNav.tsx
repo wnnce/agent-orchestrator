@@ -3,11 +3,12 @@ import { AnimatePresence, LayoutGroup, m } from "motion/react";
 import { useId, useState } from "react";
 import type { PipelineNodeRunRecord, PipelineRunDetail } from "@/api/types";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { transition } from "@/lib/motion";
 import { ActiveBar } from "@/ui/ActiveBar";
 import { Badge, StatusDot } from "@/ui/Badge";
 import { Drawer } from "@/ui/Drawer";
-import { actionStatus, EXECUTOR_LABEL, EXECUTOR_TONE, runStatus, type Tone } from "@/ui/status";
+import { actionStatus, EXECUTOR_LABEL_KEY, EXECUTOR_TONE, runStatus, type Tone } from "@/ui/status";
 import { LiveDuration } from "@/ui/Time";
 import { attemptsByNode, nodeRunning, type RunView, runNodes } from "./runModel";
 
@@ -35,6 +36,7 @@ function isSelected(view: RunView, nodeRun: PipelineNodeRunRecord): boolean {
  * bar. Expanded stages keep Level-1 calm so focus lands squarely on the selected attempt row.
  */
 export function StageList({ detail, view, onSelect }: StageNavProps) {
+  const { t } = useI18n();
   const groupId = useId();
   const attempts = attemptsByNode(detail.nodeRuns);
   const nodes = runNodes(detail);
@@ -56,7 +58,7 @@ export function StageList({ detail, view, onSelect }: StageNavProps) {
 
   return (
     <LayoutGroup id={groupId}>
-      <nav aria-label="Stages" className="flex flex-col gap-1 p-2 select-none">
+      <nav aria-label={t("pipelines.stages")} className="flex flex-col gap-1 p-2 select-none">
         <button
           type="button"
           onClick={() => onSelect("overview")}
@@ -70,12 +72,12 @@ export function StageList({ detail, view, onSelect }: StageNavProps) {
         >
           {view.kind === "overview" && <ActiveBar layoutId="stage-active" />}
           <FileText className="size-3.5 shrink-0" />
-          <span className="flex-1 text-small">Overview</span>
+          <span className="flex-1 text-small">{t("nav.overview")}</span>
         </button>
 
         <div className="mt-2 flex items-center justify-between px-2 pb-1">
           <span className="font-mono text-micro font-semibold tracking-wider text-fg-faint uppercase">
-            Stages
+            {t("pipelines.stages")}
           </span>
           <span className="font-mono text-micro text-fg-faint tabular-nums">
             {completedStages}/{nodes.length}
@@ -97,7 +99,11 @@ export function StageList({ detail, view, onSelect }: StageNavProps) {
                   {runs.length > 0 ? (
                     <button
                       type="button"
-                      aria-label={`${expanded ? "Collapse" : "Expand"} ${node.name} attempts`}
+                      aria-label={
+                        expanded
+                          ? t("pipelines.collapseAttempts", { name: node.name })
+                          : t("pipelines.expandAttempts", { name: node.name })
+                      }
                       aria-expanded={expanded}
                       onClick={() => toggle(node.id, expanded)}
                       className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-fg-faint transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
@@ -153,7 +159,10 @@ export function StageList({ detail, view, onSelect }: StageNavProps) {
 
                     <div className="flex shrink-0 items-center gap-1">
                       {node.gate === "manual" && (
-                        <ShieldAlert className="size-3 text-purple-text" aria-label="Manual gate" />
+                        <ShieldAlert
+                          className="size-3 text-purple-text"
+                          aria-label={t("pipelines.manualGate")}
+                        />
                       )}
                       {runs.length > 1 ? (
                         <Badge tone="warning" className="px-1 py-0 font-mono">
@@ -161,7 +170,7 @@ export function StageList({ detail, view, onSelect }: StageNavProps) {
                         </Badge>
                       ) : (
                         <Badge tone={EXECUTOR_TONE[node.executor]} className="px-1 py-0 font-mono">
-                          {EXECUTOR_LABEL[node.executor]}
+                          {t(EXECUTOR_LABEL_KEY[node.executor])}
                         </Badge>
                       )}
                     </div>
@@ -201,7 +210,7 @@ export function StageList({ detail, view, onSelect }: StageNavProps) {
                                 <span
                                   className={cn("min-w-0 flex-1 truncate", TONE_TEXT[look.tone])}
                                 >
-                                  {look.label}
+                                  {t(look.labelKey)}
                                 </span>
                                 <LiveDuration
                                   className="shrink-0 text-fg-faint tabular-nums"
@@ -234,6 +243,7 @@ export function StageList({ detail, view, onSelect }: StageNavProps) {
  * bottom drawer instead of squeezing stages into overflowing chips.
  */
 export function StageDrawerBar({ detail, view, onSelect }: StageNavProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const nodes = runNodes(detail);
   const attempts = attemptsByNode(detail.nodeRuns);
@@ -241,7 +251,7 @@ export function StageDrawerBar({ detail, view, onSelect }: StageNavProps) {
 
   const currentLabel =
     view.kind === "overview"
-      ? "Overview"
+      ? t("nav.overview")
       : `${nodes.find((n) => n.id === view.nodeRun.nodeId)?.name ?? view.nodeRun.nodeId}${
           (attempts.get(view.nodeRun.nodeId)?.length ?? 0) > 1 ? ` · ${view.nodeRun.attempt}` : ""
         }`;
@@ -266,13 +276,18 @@ export function StageDrawerBar({ detail, view, onSelect }: StageNavProps) {
         </span>
         <span className="flex shrink-0 items-center gap-1.5 font-mono text-micro text-fg-faint tabular-nums">
           <span>
-            {reachedCount}/{nodes.length} stages
+            {t("pipelines.stagesProgress", { reached: reachedCount, total: nodes.length })}
           </span>
           <ChevronDown className="size-3.5" />
         </span>
       </button>
 
-      <Drawer open={open} onOpenChange={setOpen} title="Pipeline stages" className="h-[75dvh]">
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        title={t("pipelines.stagesTitle")}
+        className="h-[75dvh]"
+      >
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           <StageList
             detail={detail}
