@@ -40,3 +40,6 @@ repository:
 extensions:
   branch-info:
     includeStatus: true
+  # The built-in project memory takes no settings; `enabled: false` turns it off.
+  memory:
+    enabled: true

@@ -1076,6 +1076,621 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/memory/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a memory category */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        description: string;
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created category */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemoryNode"];
+                    };
+                };
+                /** @description Invalid request parameters or payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Operation conflicts with current resource state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/memory/keywords/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a category without keywords or a keyword without memories */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A category or keyword name */
+                    name: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Operation conflicts with current resource state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Rename a category or keyword, change its description, or move a keyword */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A category or keyword name */
+                    name: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Moves a keyword to this category */
+                        category?: string;
+                        /** @description Null clears a keyword's description */
+                        description?: string | null;
+                        name?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated node */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemoryNode"];
+                    };
+                };
+                /** @description Invalid request parameters or payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Operation conflicts with current resource state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/memory/keywords/{name}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge a category or keyword into another of the same level */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A category or keyword name */
+                    name: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        into: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The node merged into, with the merged names as aliases */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemoryNode"];
+                    };
+                };
+                /** @description Invalid request parameters or payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/memory/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List memories, newest first or by relevance to a query */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description A keyword, or a category for all its keywords */
+                    keyword?: string;
+                    /** @description Default 50 */
+                    limit?: number;
+                    offset?: number | null;
+                    /** @description Full-text search; searches active memories only */
+                    query?: string;
+                    status?: "active" | "archived";
+                };
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Memories */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            memories: components["schemas"]["MemorySummary"][];
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/memory/memories/{hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A memory in full */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description 7 lowercase hex digits */
+                    hash: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Memory */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemoryView"];
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a memory; its hash is never reused and its revisions are kept */
+        delete: {
+            parameters: {
+                query: {
+                    version: number;
+                };
+                header?: never;
+                path: {
+                    /** @description 7 lowercase hex digits */
+                    hash: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Operation conflicts with current resource state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a memory's content, keywords or status (archive or restore) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description 7 lowercase hex digits */
+                    hash: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body?: string;
+                        /** @description Existing keyword names */
+                        keywords?: string[];
+                        /** @enum {string} */
+                        status?: "active" | "archived";
+                        title?: string;
+                        /** @description The version edited */
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated memory */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemoryView"];
+                    };
+                };
+                /** @description Invalid request parameters or payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Operation conflicts with current resource state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/memory/memories/{hash}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A memory's revisions, newest first, also after it was deleted */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description 7 lowercase hex digits */
+                    hash: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revisions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            revisions: components["schemas"]["MemoryRevision"][];
+                        };
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/memory/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How well the memory served the project's agents: lookup, writes, health */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The period, in days back from now (default 30) */
+                    days?: number;
+                };
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Memory metrics */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemoryMetrics"];
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/memory/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The memory directory: categories, their keywords and counts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Memory directory */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemoryTree"];
+                    };
+                };
+                /** @description Requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/metrics": {
         parameters: {
             query?: never;
@@ -1403,7 +2018,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions";
+                    kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions" | "memory";
                     projectId: string;
                 };
                 cookie?: never;
@@ -1418,7 +2033,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions";
+                            kind: "tasks" | "hooks" | "listeners" | "pipelines" | "extensions" | "memory";
                             loadedCount: number;
                             projectId: string;
                         };
@@ -3071,6 +3686,116 @@ export interface components {
             sessionId: string;
             turnId?: string;
             type: string;
+        };
+        MemoryMetrics: {
+            days: number;
+            health: {
+                categories: number;
+                dormant: components["schemas"]["MemorySummary"][];
+                keywords: number;
+                memories: {
+                    active: number;
+                    archived: number;
+                };
+                noisy: (components["schemas"]["MemorySummary"] & {
+                    found: number;
+                })[];
+                singleMemoryKeywordRate: number | null;
+            };
+            lookup: {
+                browses: {
+                    category: number;
+                    keyword: number;
+                    root: number;
+                };
+                reads: number;
+                readsBy: {
+                    browse: number;
+                    direct: number;
+                    search: number;
+                };
+                recentZeroResultQueries: string[];
+                searchAdoptionRate: number | null;
+                searches: number;
+                turns: number;
+                zeroResultRate: number | null;
+                zeroResultSearches: number;
+            };
+            since: string;
+            writes: {
+                created: number;
+                duplicateSuspectRate: number | null;
+                duplicateSuspects: number;
+                forgotten: number;
+                updated: number;
+            };
+        };
+        MemoryNode: {
+            aliases: string[];
+            /** @description Null for a category */
+            category: string | null;
+            description: string | null;
+            name: string;
+        };
+        MemoryRevision: {
+            createdAt: string;
+            hash: string;
+            id: number;
+            /** @enum {string} */
+            op: "create" | "update" | "archive" | "restore" | "delete";
+            reason: string | null;
+            snapshot: {
+                body: string;
+                keywords: string[];
+                /** @enum {string} */
+                status: "active" | "archived";
+                title: string;
+            };
+            /** @description Who made the change; null for changes made through the API */
+            source: {
+                originId: string;
+                /** @enum {string} */
+                originKind: "session" | "task" | "pipeline" | "pipeline_cleanup" | "hook" | "listener" | "extension";
+                turnId?: string;
+            } | null;
+            version: number;
+        };
+        MemorySummary: {
+            hash: string;
+            keywords: string[];
+            /** @enum {string} */
+            status: "active" | "archived";
+            title: string;
+            updatedAt: string;
+        };
+        MemoryTree: {
+            categories: {
+                aliases: string[];
+                description: string | null;
+                keywordCount: number;
+                keywords: {
+                    aliases: string[];
+                    description: string | null;
+                    memoryCount: number;
+                    name: string;
+                }[];
+                memoryCount: number;
+                name: string;
+            }[];
+            memories: {
+                active: number;
+                archived: number;
+            };
+        };
+        MemoryView: components["schemas"]["MemorySummary"] & {
+            body: string;
+            /** @description Each keyword with its category */
+            categories: {
+                [key: string]: string;
+            };
+            createdAt: string;
+            related: components["schemas"]["MemorySummary"][];
+            version: number;
         };
         PipelineActionRecord: {
             /** @enum {string} */

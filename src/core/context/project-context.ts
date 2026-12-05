@@ -22,6 +22,7 @@ import {
 import type {
   PipelineRunsFilter,
   ProjectContext,
+  ProjectMemory,
   StartSessionParams,
   StartedSession,
 } from "./types.ts";
@@ -50,6 +51,8 @@ export interface ProjectContextServices {
   };
   /** Where the project's custom events are published. */
   readonly events: EventPublisher;
+  /** The project's memory as `origin` uses it. */
+  readonly memory: (origin: Origin) => ProjectMemory;
   readonly mcpClientFactory?: McpClientFactory | undefined;
 }
 
@@ -169,6 +172,8 @@ export function createProjectContext(
         });
       },
     },
+
+    memory: services.memory(origin),
 
     pipelines: {
       async start(params) {

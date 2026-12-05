@@ -22,6 +22,7 @@ import {
   type DefinedExtension,
 } from "../../core/extensions/index.ts";
 import { ProjectListeners } from "../../features/listeners/index.ts";
+import { MemoryPool, projectMemory } from "../../core/memory/index.ts";
 import { PipelineEngine } from "../../features/pipelines/index.ts";
 import type { AgentRuntime } from "../../agents/runtime.ts";
 import { AgentRuntimes } from "../../core/session/agents.ts";
@@ -114,7 +115,8 @@ function sessionSourceMetadata(origin: Origin): Record<string, string> {
  * - `scheduledJobs`: the wake-ups agents schedule for their sessions;
  * - `tasks`, `pipelines`, `hooks`, `listeners`: the project's tasks, pipelines, HTTP hooks and
  *   event listeners;
- * - `tools`, `agentTools`: the tools the project's agents are offered.
+ * - `tools`, `agentTools`: the tools the project's agents are offered;
+ * - `memory`: what the project's agents learned, for its later sessions.
  */
 export class ProjectRuntime {
   readonly project: ProjectConfig;
@@ -134,6 +136,8 @@ export class ProjectRuntime {
   readonly tools: ToolRegistry;
   /** The same tools, bound to the session calling them. */
   readonly agentTools: AgentTools;
+  /** The project's memory; the global project has none. */
+  readonly memory: MemoryPool;
 
   private readonly store: Store;
   private readonly logger: Logger;
@@ -151,6 +155,7 @@ export class ProjectRuntime {
     this.artifacts = deps.artifacts;
     this.notifications = deps.notifications ?? new NotificationOutbox(store, new NotificationHub());
     this.sessionManager = deps.sessionManager ?? new SessionManager(store);
+    this.memory = new MemoryPool({ projectId: project.id, store: store.agentMemory, logger });
     // The global project only reads; its agents get no tools that act on projects.
     this.tools = new ToolRegistry(deps.tools ?? (isGlobal ? [] : builtinTools), logger, (record) =>
       store.recordToolExecution(record),
@@ -293,6 +298,7 @@ export class ProjectRuntime {
         projectDir ? this.listeners.load(path.join(projectDir, "listeners"), projectDir) : 0,
       pipelines: () => this.pipelines.reload(),
       extensions: () => this.extensions.load(),
+      memory: () => this.memory.reload(),
     });
     this.agentTools = new AgentTools({
       registry: this.tools,
@@ -332,6 +338,7 @@ export class ProjectRuntime {
           list: () => this.pipelines.listPipelinesWithVersions(),
         },
         events: this.deps.eventBus,
+        memory: (origin) => projectMemory(this.memory, origin),
         mcpClientFactory: this.deps.mcpClientFactory,
       },
       origin,
@@ -359,6 +366,7 @@ export class ProjectRuntime {
     );
 
     const isGlobal = project.id === GLOBAL_PROJECT_ID;
+    if (!isGlobal) await this.memory.open();
     if (project.projectDir && !isGlobal) {
       if (!this.deps.tools) await this.loadProjectTools(project.projectDir);
       await this.hooks.load(project.projectDir);
@@ -404,6 +412,7 @@ export class ProjectRuntime {
       // Listeners handle the events of the shutdown above, then their notifications go out.
       await this.listeners.stop();
       await this.notifications.drain().catch(() => {});
+      await this.memory.stop();
     }
     this.logger.info("project runtime stopped", { projectId: this.project.id });
   }

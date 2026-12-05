@@ -4,6 +4,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  char,
   index,
   integer,
   jsonb,
@@ -45,6 +46,12 @@ import type {
   PipelineStepState,
   PipelineWorkspaceStatus,
 } from "../../domain/pipeline.ts";
+import type {
+  MemoryContentSnapshot,
+  MemoryEventKind,
+  MemoryRevisionOp,
+  MemoryStatus,
+} from "../../domain/memory.ts";
 
 export const sessions = pgTable(
   "sessions",
@@ -514,6 +521,85 @@ export const pipelineRunCleanups = pgTable(
   ],
 );
 
+export const agentMemories = pgTable(
+  "agent_memories",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    projectId: varchar("project_id", { length: 100 }).notNull(),
+    hash: char("hash", { length: 7 }).notNull(),
+    title: varchar("title", { length: 100 }).notNull(),
+    body: text("body").notNull(),
+    keywordIds: bigint("keyword_ids", { mode: "number" }).array().notNull(),
+    status: varchar("status", { length: 20 }).$type<MemoryStatus>().notNull().default("active"),
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: bigint("deleted_at", { mode: "number" }).notNull().default(NOT_DELETED),
+  },
+  // Without deleted_at: a memory's hash is never given to another one, deleted or not.
+  (table) => [uniqueIndex("idx_agent_memories_hash").on(table.projectId, table.hash)],
+);
+
+/** The memory directory: categories (no parent) and the keywords under them. */
+export const agentMemoryKeywords = pgTable(
+  "agent_memory_keywords",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    projectId: varchar("project_id", { length: 100 }).notNull(),
+    name: varchar("name", { length: 32 }).notNull(),
+    parentId: bigint("parent_id", { mode: "number" }),
+    description: varchar("description", { length: 200 }),
+    aliases: text("aliases")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: bigint("deleted_at", { mode: "number" }).notNull().default(NOT_DELETED),
+  },
+  // With deleted_at: a deleted or merged node's name may be used again.
+  (table) => [
+    uniqueIndex("idx_agent_memory_keywords_name").on(table.projectId, table.name, table.deletedAt),
+  ],
+);
+
+export const agentMemoryRevisions = pgTable(
+  "agent_memory_revisions",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    projectId: varchar("project_id", { length: 100 }).notNull(),
+    memoryId: bigint("memory_id", { mode: "number" }).notNull(),
+    hash: char("hash", { length: 7 }).notNull(),
+    version: integer("version").notNull(),
+    op: varchar("op", { length: 20 }).$type<MemoryRevisionOp>().notNull(),
+    snapshot: jsonb("snapshot").$type<MemoryContentSnapshot>().notNull(),
+    reason: varchar("reason", { length: 200 }),
+    originKind: varchar("origin_kind", { length: 20 }).$type<OriginKind>(),
+    originId: varchar("origin_id", { length: 100 }),
+    turnId: varchar("turn_id", { length: 100 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_agent_memory_revisions_hash").on(table.projectId, table.hash, table.id.desc()),
+  ],
+);
+
+export const agentMemoryEvents = pgTable(
+  "agent_memory_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    projectId: varchar("project_id", { length: 100 }).notNull(),
+    kind: varchar("kind", { length: 20 }).$type<MemoryEventKind>().notNull(),
+    memoryId: bigint("memory_id", { mode: "number" }),
+    originKind: varchar("origin_kind", { length: 20 }).$type<OriginKind>().notNull(),
+    originId: varchar("origin_id", { length: 100 }).notNull(),
+    turnId: varchar("turn_id", { length: 100 }),
+    data: jsonb("data").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_agent_memory_events_time").on(table.projectId, table.createdAt)],
+);
+
 export const schema = {
   sessions,
   turns,
@@ -531,6 +617,10 @@ export const schema = {
   pipelineActionRecords,
   pipelineNodeLogs,
   pipelineRunCleanups,
+  agentMemories,
+  agentMemoryKeywords,
+  agentMemoryRevisions,
+  agentMemoryEvents,
 };
 
 export type SessionRow = typeof sessions.$inferSelect;
@@ -552,3 +642,7 @@ export type PipelineNodeRunRow = typeof pipelineNodeRuns.$inferSelect;
 export type PipelineActionRecordRow = typeof pipelineActionRecords.$inferSelect;
 export type PipelineNodeLogRow = typeof pipelineNodeLogs.$inferSelect;
 export type PipelineRunCleanupRow = typeof pipelineRunCleanups.$inferSelect;
+export type AgentMemoryRow = typeof agentMemories.$inferSelect;
+export type AgentMemoryKeywordRow = typeof agentMemoryKeywords.$inferSelect;
+export type AgentMemoryRevisionRow = typeof agentMemoryRevisions.$inferSelect;
+export type AgentMemoryEventRow = typeof agentMemoryEvents.$inferSelect;

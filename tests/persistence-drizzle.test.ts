@@ -462,3 +462,58 @@ describe("MemoryStore behavior consistency", () => {
     });
   });
 });
+
+describe("PostgresStore agent memory", () => {
+  test("loads a pool without deleted rows, but with the hashes of deleted memories", async () => {
+    const { store, captured } = createMockDrizzlePool();
+    expect(await store.agentMemory.loadPool("demo")).toEqual({
+      nodes: [],
+      memories: [],
+      deletedHashes: [],
+    });
+    const [nodes, memories, deleted] = captured.map((query) => query.sql);
+    expect(nodes).toContain('from "agent_memory_keywords"');
+    expect(nodes).toContain('"agent_memory_keywords"."deleted_at" = $');
+    expect(memories).toContain('"agent_memories"."deleted_at" = $');
+    expect(deleted).toContain('select "hash" from "agent_memories"');
+    expect(deleted).toContain('"agent_memories"."deleted_at" <> $');
+  });
+
+  test("writes a change in one transaction with a statement timeout", async () => {
+    const { store, captured } = createMockDrizzlePool((sql) =>
+      sql.startsWith("insert") && sql.includes("returning") ? [[7]] : [],
+    );
+    const at = "2026-12-04T00:00:00.000Z";
+    const id = await store.agentMemory.transaction(async (writer) => {
+      const nodeId = await writer.insertNode({
+        projectId: "demo",
+        name: "docker",
+        parentId: null,
+        description: "容器",
+        aliases: [],
+        createdAt: at,
+        updatedAt: at,
+      });
+      await writer.deleteMemory("demo", 3, 1_700_000_000_000);
+      return nodeId;
+    });
+    expect(id).toBe(7);
+    expect(captured.map((query) => query.sql.split(" ")[0])).toEqual([
+      "begin",
+      "SET",
+      "insert",
+      "update",
+      "commit",
+    ]);
+    expect(captured[1]!.sql).toBe("SET LOCAL statement_timeout = 5000");
+    expect(captured[3]!.sql).toContain(
+      'update "agent_memories" set "updated_at" = $1, "deleted_at" = $2',
+    );
+  });
+
+  test("appends nothing for no events", async () => {
+    const { store, captured } = createMockDrizzlePool();
+    await store.agentMemory.appendEvents([]);
+    expect(captured).toEqual([]);
+  });
+});

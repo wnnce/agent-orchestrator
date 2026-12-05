@@ -22,6 +22,7 @@ export type {
   ProjectEvents,
   ProjectInfo,
   ProjectMcp,
+  ProjectMemory,
   ProjectPipelines,
   ProjectSessions,
   StartSessionParams,
@@ -29,6 +30,20 @@ export type {
   TaskState,
 } from "../core/context/types.ts";
 export type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../platform/mcp/index.ts";
+export type {
+  MemoryBrowseResult,
+  MemoryCategoryEntry,
+  MemoryForgetInput,
+  MemoryKeywordEntry,
+  MemorySaveInput,
+  MemorySaveResult,
+  MemorySearchHit,
+  MemorySearchOptions,
+  MemoryStatus,
+  MemorySummary,
+  MemoryTree,
+  MemoryView,
+} from "../domain/memory.ts";
 export type { NotificationMessage, NotificationOptions } from "../platform/notifications/types.ts";
 
 // Agent tools: `projects/<id>/tools/`.

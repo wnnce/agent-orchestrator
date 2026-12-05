@@ -1,5 +1,6 @@
 export * from "./tools.ts";
 export * from "./common.ts";
+export * from "./memory.ts";
 export * from "./pipelines.ts";
 export * from "./projects.ts";
 export * from "./scheduled-jobs.ts";

@@ -46,5 +46,6 @@
 | 22 | [Web Studio 移动端优先重构与前端规范化](22-web-ui-system/README.md) | Implemented | 2026-12-02 |
 | 23 | [Agent 扩展（Extensions）与结构化回合输入](23-agent-extensions/README.md) | Implemented | 2026-12-04 |
 | 24 | [后端源码分层目录与统一 SDK 入口](24-source-layout/README.md) | Implemented | 2026-12-04 |
+| 25 | [项目记忆（Project Memory）](25-project-memory/README.md) | Implemented | 2026-12-04 |
 
 返回 [文档首页](../README.md)。

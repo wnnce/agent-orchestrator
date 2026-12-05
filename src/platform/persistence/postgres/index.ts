@@ -30,6 +30,7 @@ import type {
   Store,
   TurnPatch,
 } from "../types.ts";
+import { PostgresAgentMemoryRepo } from "./agent-memory-repo.ts";
 import { PostgresPipelineRepo } from "./pipeline-repo.ts";
 import { PostgresSessionRepo } from "./session-repo.ts";
 import { PostgresProjectStatsRepo } from "./stats-repo.ts";
@@ -43,6 +44,7 @@ export class PostgresStore implements Store {
   private readonly taskAuditRepo: PostgresTaskAuditRepo;
   private readonly statsRepo: PostgresProjectStatsRepo;
   readonly pipelines: PostgresPipelineRepo;
+  readonly agentMemory: PostgresAgentMemoryRepo;
   private readonly onClose: () => Promise<void>;
 
   constructor(pool: Pool);
@@ -55,6 +57,7 @@ export class PostgresStore implements Store {
       this.taskAuditRepo = new PostgresTaskAuditRepo(db);
       this.statsRepo = new PostgresProjectStatsRepo(db);
       this.pipelines = new PostgresPipelineRepo(db);
+      this.agentMemory = new PostgresAgentMemoryRepo(db);
       this.onClose = () => poolOrDb.end();
     } else {
       this.sessionRepo = new PostgresSessionRepo(poolOrDb);
@@ -62,6 +65,7 @@ export class PostgresStore implements Store {
       this.taskAuditRepo = new PostgresTaskAuditRepo(poolOrDb);
       this.statsRepo = new PostgresProjectStatsRepo(poolOrDb);
       this.pipelines = new PostgresPipelineRepo(poolOrDb);
+      this.agentMemory = new PostgresAgentMemoryRepo(poolOrDb);
       this.onClose = onClose ?? (async () => {});
     }
   }

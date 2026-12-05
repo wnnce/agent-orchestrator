@@ -38,6 +38,12 @@ import type {
   PipelineVersionRunCounts,
 } from "../../domain/pipeline.ts";
 import type {
+  MemoryEventRecord,
+  MemoryNodeRecord,
+  MemoryRecord,
+  MemoryRevisionRecord,
+} from "../../domain/memory.ts";
+import type {
   ProjectMetricsData,
   ProjectMetricsQueryOptions,
   ProjectOverviewQueryOptions,
@@ -154,6 +160,50 @@ export interface PipelineStore {
   getNextCleanupAttemptAt(projectId: string): Promise<string | null>;
 }
 
+/** Everything stored of one project's memory, as its pool is loaded. Deleted rows are left out. */
+export interface MemoryPoolData {
+  readonly nodes: readonly MemoryNodeRecord[];
+  readonly memories: readonly MemoryRecord[];
+  /** The hashes of deleted memories, which are never given to another memory. */
+  readonly deletedHashes: readonly string[];
+}
+
+export type NewMemoryNode = Omit<MemoryNodeRecord, "id">;
+export type NewMemory = Omit<MemoryRecord, "id">;
+export type NewMemoryRevision = Omit<MemoryRevisionRecord, "id">;
+
+/** The writes of one memory change; see `AgentMemoryStore.transaction`. */
+export interface AgentMemoryWriter {
+  /** Returns the new node's id. */
+  insertNode(node: NewMemoryNode): Promise<number>;
+  /** Saves a node's current state. */
+  updateNode(node: MemoryNodeRecord): Promise<void>;
+  deleteNode(projectId: string, id: number, deletedAt: number): Promise<void>;
+  /** Returns the new memory's id. */
+  insertMemory(memory: NewMemory): Promise<number>;
+  /** Saves a memory's current state. */
+  updateMemory(memory: MemoryRecord): Promise<void>;
+  deleteMemory(projectId: string, id: number, deletedAt: number): Promise<void>;
+  appendRevision(revision: NewMemoryRevision): Promise<void>;
+}
+
+/**
+ * Persistence of project memory. The database is the source of truth; the orchestrator keeps a
+ * snapshot of each pool in memory for searching and reads the rows here only to load it, plus
+ * the revisions and events for the occasional query.
+ */
+export interface AgentMemoryStore {
+  loadPool(projectId: string): Promise<MemoryPoolData>;
+  /** Runs `work` in one transaction: all of its writes are kept, or none if it throws. */
+  transaction<T>(work: (writer: AgentMemoryWriter) => Promise<T>): Promise<T>;
+  /** A memory's revisions, newest first, deleted memories included. */
+  listRevisions(projectId: string, hash: string): Promise<MemoryRevisionRecord[]>;
+  appendEvents(events: readonly MemoryEventRecord[]): Promise<void>;
+  /** A project's events since `since`, oldest first. */
+  listEvents(projectId: string, since: Date): Promise<MemoryEventRecord[]>;
+  deleteEventsBefore(projectId: string, before: Date): Promise<void>;
+}
+
 export interface Store {
   createSession(route: SessionRoute): Promise<SessionRoute>;
   getSession(sessionId: string): Promise<SessionRoute | null>;
@@ -223,6 +273,7 @@ export interface Store {
     options: ProjectMetricsQueryOptions,
   ): Promise<ProjectMetricsData>;
   readonly pipelines: PipelineStore;
+  readonly agentMemory: AgentMemoryStore;
   close(): Promise<void>;
 }
 

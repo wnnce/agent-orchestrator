@@ -7,7 +7,8 @@ import { defineTask } from "../../../src/sdk/index.ts";
  * 1. Default-export `defineTask({ ... })`, or an array of them.
  * 2. When a file exports several tasks, every task must specify a unique `id`.
  * 3. `run(ctx)` gets the project context acting as this execution: `ctx.project.env` / `vars`,
- *    `ctx.notify`, `ctx.artifacts`, `ctx.mcp`, `ctx.sessions`, `ctx.pipelines`, `ctx.render`.
+ *    `ctx.notify`, `ctx.artifacts`, `ctx.mcp`, `ctx.sessions`, `ctx.pipelines`, `ctx.memory`,
+ *    `ctx.render`.
  * 4. `ctx.state` holds the task's state between executions; it is saved when `run` succeeds.
  *    An object `run` returns is recorded as the execution's summary.
  * 5. Helper files starting with `_` (e.g. `_helpers.ts`) are ignored by the task loader.
@@ -109,13 +110,16 @@ export default [
     description: "Writes a daily status artifact and posts a concise notification.",
     async run(ctx) {
       const runCount = (ctx.state.get().runCount ?? 0) + 1;
+      // What the project's agents have saved to the project memory so far.
+      const { memories } = ctx.memory.tree();
       const report = ctx.render(
         [
           "# Daily Heartbeat (#{{ runCount }})",
           "- Project: {{ project.id }}",
           "- Time: {{ now.local }}",
+          "- Memories: {{ memories }} active",
         ].join("\n"),
-        { runCount },
+        { runCount, memories: memories.active },
       );
 
       const artifact = await ctx.artifacts.create({

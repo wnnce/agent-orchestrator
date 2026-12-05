@@ -5,6 +5,7 @@ import { Logger } from "../../src/platform/observability/logger.ts";
 import type { PipelineRunRecord } from "../../src/domain/pipeline.ts";
 import type { ContextOptions, ScopedContext } from "../../src/core/context/index.ts";
 import { testEventBus } from "./events.ts";
+import { testMemory } from "./memory.ts";
 
 export function testProject(overrides: Partial<ProjectConfig> = {}): ProjectConfig {
   return {
@@ -29,6 +30,7 @@ export function testContextServices(
     project,
     logger: new Logger({ sink: () => {} }),
     events: testEventBus(),
+    memory: testMemory(project.id).memory,
     notifications: {
       queue: async (...args: unknown[]) => {
         notified.push(args);

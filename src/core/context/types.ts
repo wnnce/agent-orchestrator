@@ -8,6 +8,16 @@ import type {
 } from "../../platform/notifications/index.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
 import type {
+  MemoryBrowseResult,
+  MemoryForgetInput,
+  MemorySaveInput,
+  MemorySaveResult,
+  MemorySearchHit,
+  MemorySearchOptions,
+  MemoryTree,
+  MemoryView,
+} from "../../domain/memory.ts";
+import type {
   PipelineCleanupRecord,
   PipelineHistoryEntrySummary,
   PipelineRunRecord,
@@ -36,9 +46,31 @@ export interface ProjectContext {
   readonly sessions: ProjectSessions;
   readonly pipelines: ProjectPipelines;
   readonly events: ProjectEvents;
+  readonly memory: ProjectMemory;
 
   /** Renders a prompt template with `project`, `vars`, `now` and the origin's own variables. */
   render(template: string, extra?: Readonly<Record<string, unknown>>): string;
+}
+
+/**
+ * The project's memory: what agents learned while working, under a two-level directory of
+ * categories and keywords. Reading is served from memory and returns at once; saving and
+ * forgetting are written to the database first. What this context reads, finds and saves is
+ * recorded for the memory's usage metrics, attributed to its origin.
+ */
+export interface ProjectMemory {
+  /** The whole directory, for showing it to an agent; not recorded as a use. */
+  tree(): MemoryTree;
+  /** The categories; a category's keywords; or a keyword's memories and related keywords. */
+  browse(name?: string): MemoryBrowseResult;
+  /** Active memories matching `query` (BM25 over title, keywords and body), best first. */
+  search(query: string, options?: MemorySearchOptions): MemorySearchHit[];
+  /** Active memories in full, by hash. */
+  read(hashes: readonly string[]): MemoryView[];
+  /** Creates a memory, or updates the one `input.hash` names at `input.version`. */
+  save(input: MemorySaveInput): Promise<MemorySaveResult>;
+  /** Archives a memory that no longer holds; it leaves search. */
+  forget(input: MemoryForgetInput): Promise<MemoryView>;
 }
 
 /** A task's persistent state, carried from one execution to the next. */

@@ -6,6 +6,7 @@ export const PROJECT_RELOAD_KINDS = [
   "listeners",
   "pipelines",
   "extensions",
+  "memory",
 ] as const;
 export type ProjectReloadKind = (typeof PROJECT_RELOAD_KINDS)[number];
 

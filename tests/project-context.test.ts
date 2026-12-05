@@ -10,6 +10,7 @@ import type { McpClientLike } from "../src/platform/mcp/index.ts";
 import { Logger } from "../src/platform/observability/logger.ts";
 import type { PipelineRunRecord, StartPipelineRunParams } from "../src/domain/pipeline.ts";
 import { testEventBus } from "./helpers/events.ts";
+import { testMemory } from "./helpers/memory.ts";
 
 const project: ProjectConfig = {
   id: "shop",
@@ -52,6 +53,7 @@ function harness() {
   const services: ProjectContextServices = {
     project,
     events: testEventBus(),
+    memory: testMemory(project.id).memory,
     logger: new Logger({ sink: (line) => lines.push(line) }),
     notifications: {
       queue: async (...args: unknown[]) => {

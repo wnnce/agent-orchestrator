@@ -16,6 +16,7 @@ import { createGlobalProjectConfig, ensureGlobalPrompt } from "./global.ts";
 import { SessionManager } from "../../core/session/index.ts";
 import { MemoryEventBus, type EventBus } from "../../core/events/index.ts";
 import { GLOBAL_PROJECT_ID } from "../../domain/ids.ts";
+import type { MemoryPool } from "../../core/memory/index.ts";
 
 export class ProjectManager {
   private readonly runtimes = new Map<string, ProjectRuntime>();
@@ -123,6 +124,14 @@ export class ProjectManager {
     }
     const loadedCount = await this.get(projectId).reloads.reload(kind);
     return { projectId, kind, loadedCount };
+  }
+
+  /** A project's memory; the global project has none. */
+  memory(projectId: string): MemoryPool {
+    if (projectId === GLOBAL_PROJECT_ID) {
+      throw new NotFoundError("the global project has no memory", ErrorCode.PROJECT_NOT_FOUND);
+    }
+    return this.get(projectId).memory;
   }
 
   /** The runtime of the project that owns `sessionId`. */

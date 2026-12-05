@@ -10,6 +10,7 @@ Bearer API token when authentication is enabled. Each route takes no request bod
 | `POST /api/v1/projects/{projectId}/reload/listeners` | TypeScript modules in `listeners/` |
 | `POST /api/v1/projects/{projectId}/reload/pipelines` | TypeScript modules in `pipelines/` and their referenced prompt files |
 | `POST /api/v1/projects/{projectId}/reload/extensions` | TypeScript modules in `extensions/` and the shared `projects/.extensions/` |
+| `POST /api/v1/projects/{projectId}/reload/memory` | The project memory tables in the database; `loadedCount` is the number of memories |
 
 A successful response returns HTTP 200 with `projectId`, `kind`, and `loadedCount`. For example,
 reloading two hooks for `demo` returns:
@@ -33,6 +34,9 @@ one project run in request order. Different projects can reload independently.
   statistics and per-subject ordering carry across reloads for the same listener ID.
 - Extensions apply from the next turn on; a turn being prepared keeps the extensions it started
   with. The tools extensions bring are replaced with them. See [Extensions](extensions.md).
+- Memory reload rebuilds the in-memory snapshot of the project memory after the writes queued
+  before it; reads keep using the previous snapshot until the new one is ready. Use it after
+  changing the memory tables directly. See [Project memory](project-memory.md).
 - Pipeline runs keep their executable definition through settlement in the current process. See
   [Pipeline SDK](pipeline-sdk.md#8-run-definitions-and-topology-versions) for restart behavior.
 

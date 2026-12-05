@@ -4,7 +4,7 @@
 | --- | --- |
 | **状态** | `Stable` |
 | **对应源码** | `src/domain/origin.ts`, `src/core/context/`, `src/core/tools/` |
-| **最后更新** | `2026-12-02` |
+| **最后更新** | `2026-12-04` |
 
 本文定义所有项目代码共享的 `ProjectContext` 能力、`Origin` 类型、`defineTool` 自定义工具接口，以及编排器内置的 18 个 Agent 工具清单。如与源码存在差异，以源码为准并同步更新本文。
 
@@ -46,6 +46,7 @@
 | `pipelines.list()` | 列出本项目已加载的流水线摘要与版本 |
 | `pipelines.signal(query)` | 唤醒处于 `waiting` 状态的流水线（按 `runId` 或 `{ pipelineId, externalKey }`）→ `{ woken }` |
 | `events.publish(type, data, subject?)` | 向 `EventBus` 发布自定义事件（`type` 必须匹配 `/^x\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/`） |
+| `memory` | 项目记忆：`tree()`、`browse(name?)`、`search(query, options?)`、`read(hashes)` 同步读取，`save(input)`、`forget(input)` 异步写入，见 [项目记忆](project-memory.md#2-ctxmemory) |
 | `render(template, extra?)` | 单遍渲染 `{{ path }}` / `{{ path \| default }}`，内置 `project.*`、`vars.*`、`now.*` 及当前上下文扩展变量 |
 
 ---
