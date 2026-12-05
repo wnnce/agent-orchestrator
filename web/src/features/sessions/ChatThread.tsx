@@ -5,6 +5,7 @@ import {
   useSessionPhase,
   useSessionRunning,
 } from "@/live/session";
+import { useI18n } from "@/lib/i18n";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import { useInterruptTurn, useSendTurn } from "@/queries/sessions";
 import { Button } from "@/ui/Button";
@@ -21,6 +22,7 @@ export function ChatThread({
   sessionId: string;
   readOnly?: string | undefined;
 }) {
+  const { t } = useI18n();
   const phase = useSessionPhase(sessionId);
   const messages = useSessionMessages(sessionId);
   const running = useSessionRunning(sessionId);
@@ -31,7 +33,7 @@ export function ChatThread({
     HTMLDivElement,
     HTMLDivElement
   >();
-  const closed = readOnly ?? (phase === "ended" ? "This session has ended." : undefined);
+  const closed = readOnly ?? (phase === "ended" ? t("sessions.readOnlyEnded") : undefined);
 
   const handleSend = async (text: string) => {
     try {
@@ -66,7 +68,7 @@ export function ChatThread({
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-12 lg:px-6">
           <div className="flex w-full max-w-2xl flex-col items-center gap-5">
             <h2 className="text-heading font-semibold tracking-tight text-fg">
-              What are we working on?
+              {t("sessions.emptyGreeting")}
             </h2>
             <div className="w-full">{composer}</div>
           </div>
@@ -84,14 +86,14 @@ export function ChatThread({
             className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pt-5 pb-8 lg:px-6"
           >
             {phase === "loading" ? (
-              <Loading label="Loading conversation" />
+              <Loading label={t("sessions.loadingConversation")} />
             ) : phase === "error" ? (
               <EmptyState
-                title="Could not load the conversation"
-                description="Check the service and reload the page."
+                title={t("sessions.loadErrorTitle")}
+                description={t("sessions.loadErrorDescription")}
               />
             ) : messages.length === 0 ? (
-              <EmptyState icon={<MessageSquare />} title="No messages yet" />
+              <EmptyState icon={<MessageSquare />} title={t("sessions.noMessagesYet")} />
             ) : (
               messages.map((message) => (
                 <div key={message.id} className="offscreen-skip">
@@ -111,7 +113,7 @@ export function ChatThread({
             onClick={() => scrollToBottom()}
             className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border-border bg-surface-elevated shadow-md"
           >
-            Latest
+            {t("sessions.latest")}
           </Button>
         )}
       </div>

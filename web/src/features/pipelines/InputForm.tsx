@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { InputField } from "@/api/types";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { Checkbox, Switch } from "@/ui/Checkbox";
 import { Field } from "@/ui/Field";
 import { Input, Textarea } from "@/ui/Input";
@@ -37,6 +38,7 @@ function FieldControl({
   onChange: (value: DynamicFormDraft[string]) => void;
   invalid: boolean;
 }) {
+  const { t } = useI18n();
   const id = `field-${field.name}`;
   switch (field.type) {
     case "text":
@@ -78,7 +80,9 @@ function FieldControl({
       return (
         <label className="flex min-h-control items-center gap-3">
           <Switch id={id} checked={Boolean(value)} onCheckedChange={onChange} />
-          <span className="text-body text-fg-muted">{value ? "Yes" : "No"}</span>
+          <span className="text-body text-fg-muted">
+            {value ? t("pipelines.yes") : t("pipelines.no")}
+          </span>
         </label>
       );
     case "select":
@@ -102,10 +106,10 @@ function FieldControl({
           id={id}
           aria-invalid={invalid}
           value={String(value ?? "")}
-          placeholder="Choose…"
+          placeholder={t("pipelines.choosePlaceholder")}
           onValueChange={onChange}
           options={[
-            ...(field.required ? [] : [{ value: "", label: "None" }]),
+            ...(field.required ? [] : [{ value: "", label: t("common.none") }]),
             ...field.options.map((o) => ({ value: o, label: o })),
           ]}
         />

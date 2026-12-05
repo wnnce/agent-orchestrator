@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
 import { type ComponentProps, useRef } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 
 const fieldBase =
   "w-full rounded-md border border-border bg-surface-elevated text-fg outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-fg-faint hover:border-border-strong/70 focus-visible:border-border-strong focus-visible:ring-3 focus-visible:ring-focus/10 dark:focus-visible:ring-focus/15 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger-line";
@@ -40,6 +41,7 @@ export function SearchInput({
   inputClassName,
   ...props
 }: SearchInputProps) {
+  const { t } = useI18n();
   const ref = useRef<HTMLInputElement>(null);
   const compact = size === "sm";
 
@@ -73,7 +75,7 @@ export function SearchInput({
             onValueChange("");
             ref.current?.focus();
           }}
-          aria-label="Clear search"
+          aria-label={t("ui.clearSearch")}
           className={cn(
             "absolute top-1/2 -translate-y-1/2 cursor-pointer rounded-xs p-0.5 text-fg-faint transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus/20",
             compact ? "right-1.5" : "right-2",

@@ -2,6 +2,7 @@ import { ChevronRight, WrapText } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import type { LogLevel } from "@/api/types";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { useInView } from "@/lib/useInView";
 import { CopyButton } from "./CopyButton";
 import { EmptyState, Spinner } from "./EmptyState";
@@ -92,7 +93,7 @@ export function LogView({
   hasMore,
   loadingMore,
   onLoadMore,
-  emptyText = "No logs yet",
+  emptyText,
   className,
 }: {
   entries: LogEntry[];
@@ -105,6 +106,7 @@ export function LogView({
   emptyText?: string;
   className?: string;
 }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [wrap, setWrap] = useState(true);
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
@@ -125,32 +127,32 @@ export function LogView({
           size="sm"
           value={query}
           onValueChange={setQuery}
-          placeholder="Filter logs…"
-          aria-label="Search logs"
+          placeholder={t("ui.filterLogs")}
+          aria-label={t("ui.searchLogs")}
           className="min-w-40 flex-1"
         />
         {onLevelChange && (
           <SegmentedControl
-            label="Log level"
+            label={t("ui.logLevel")}
             value={level ?? "all"}
             onValueChange={onLevelChange}
             items={[
-              { value: "all", label: "All" },
-              { value: "info", label: "Info" },
-              { value: "warn", label: "Warn" },
-              { value: "error", label: "Error" },
+              { value: "all", label: t("common.all") },
+              { value: "info", label: t("ui.logInfo") },
+              { value: "warn", label: t("ui.logWarn") },
+              { value: "error", label: t("ui.logError") },
             ]}
           />
         )}
         <div className="flex items-center gap-0.5">
           <IconButton
-            label={wrap ? "Don't wrap lines" : "Wrap lines"}
+            label={wrap ? t("ui.unwrapLines") : t("ui.wrapLines")}
             icon={<WrapText />}
             size="sm"
             className={cn(wrap && "text-fg")}
             onClick={() => setWrap((v) => !v)}
           />
-          <CopyButton text={plain} label="Copy logs" />
+          <CopyButton text={plain} label={t("ui.copyLogs")} />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
@@ -159,7 +161,11 @@ export function LogView({
             <Spinner />
           </div>
         ) : shown.length === 0 ? (
-          <EmptyState title={entries.length === 0 ? emptyText : "No matching lines"} />
+          <EmptyState
+            title={
+              entries.length === 0 ? (emptyText ?? t("ui.noLogsYet")) : t("ui.noMatchingLines")
+            }
+          />
         ) : (
           <div className="py-1.5">
             {shown.map((entry) => (

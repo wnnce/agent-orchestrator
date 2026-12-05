@@ -8,25 +8,26 @@ import type {
   SessionStatus,
   TaskExecutionStatus,
 } from "@/api/types";
+import type { MessageKey } from "@/lib/i18n";
 
 export type Tone = "accent" | "warning" | "success" | "danger" | "purple" | "neutral";
 
 export interface StatusLook {
-  label: string;
+  labelKey: MessageKey;
   tone: Tone;
   /** In progress: its dot pulses. */
   live?: boolean;
 }
 
 const RUN: Record<PipelineRunStatus | PipelineNodeRunStatus, StatusLook> = {
-  queued: { label: "Queued", tone: "neutral" },
-  running: { label: "Running", tone: "accent", live: true },
-  waiting: { label: "Waiting", tone: "accent", live: true },
-  waiting_human: { label: "Needs you", tone: "warning" },
-  settling: { label: "Cleaning up", tone: "accent", live: true },
-  completed: { label: "Completed", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+  queued: { labelKey: "status.queued", tone: "neutral" },
+  running: { labelKey: "status.running", tone: "accent", live: true },
+  waiting: { labelKey: "status.waiting", tone: "accent", live: true },
+  waiting_human: { labelKey: "status.waitingHuman", tone: "warning" },
+  settling: { labelKey: "status.settling", tone: "accent", live: true },
+  completed: { labelKey: "status.completed", tone: "success" },
+  failed: { labelKey: "status.failed", tone: "danger" },
+  cancelled: { labelKey: "status.cancelled", tone: "neutral" },
 };
 
 /** A pipeline run's or node's status; a human wait names what the person is asked for. */
@@ -35,33 +36,34 @@ export function runStatus(
   humanWait?: PipelineHumanWait,
 ): StatusLook {
   if (status === "waiting_human" && humanWait) {
-    if (humanWait.kind === "input") return { label: "Needs input", tone: "warning" };
-    if (humanWait.proposal.action === "prev") return { label: "Loop limit", tone: "warning" };
-    return { label: "Needs approval", tone: "warning" };
+    if (humanWait.kind === "input") return { labelKey: "status.needsInput", tone: "warning" };
+    if (humanWait.proposal.action === "prev")
+      return { labelKey: "status.loopLimit", tone: "warning" };
+    return { labelKey: "status.needsApproval", tone: "warning" };
   }
   return RUN[status];
 }
 
 const SESSION: Record<SessionStatus, StatusLook> = {
-  active: { label: "Active", tone: "accent" },
-  idle: { label: "Idle", tone: "neutral" },
-  suspended: { label: "Suspended", tone: "warning" },
-  closing: { label: "Closing", tone: "neutral", live: true },
-  closed: { label: "Closed", tone: "neutral" },
-  archived: { label: "Archived", tone: "neutral" },
-  failed: { label: "Failed", tone: "danger" },
+  active: { labelKey: "status.active", tone: "accent" },
+  idle: { labelKey: "status.idle", tone: "neutral" },
+  suspended: { labelKey: "status.suspended", tone: "warning" },
+  closing: { labelKey: "status.closing", tone: "neutral", live: true },
+  closed: { labelKey: "status.closed", tone: "neutral" },
+  archived: { labelKey: "status.archived", tone: "neutral" },
+  failed: { labelKey: "status.failed", tone: "danger" },
 };
 
 export function sessionStatus(status: SessionStatus, running = false): StatusLook {
-  if (running) return { label: "Working", tone: "accent", live: true };
+  if (running) return { labelKey: "status.working", tone: "accent", live: true };
   return SESSION[status];
 }
 
 const EXECUTION: Record<TaskExecutionStatus, StatusLook> = {
-  success: { label: "Succeeded", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  timeout: { label: "Timed out", tone: "danger" },
-  skipped_overlapping: { label: "Skipped", tone: "neutral" },
+  success: { labelKey: "status.succeeded", tone: "success" },
+  failed: { labelKey: "status.failed", tone: "danger" },
+  timeout: { labelKey: "status.timedOut", tone: "danger" },
+  skipped_overlapping: { labelKey: "status.skipped", tone: "neutral" },
 };
 
 export function executionStatus(status: TaskExecutionStatus): StatusLook {
@@ -69,49 +71,54 @@ export function executionStatus(status: TaskExecutionStatus): StatusLook {
 }
 
 const JOB: Record<number, StatusLook> = {
-  0: { label: "Completed", tone: "success" },
-  1: { label: "Pending", tone: "warning" },
-  2: { label: "Running", tone: "accent", live: true },
-  3: { label: "Cancelled", tone: "neutral" },
-  4: { label: "Abandoned", tone: "danger" },
+  0: { labelKey: "status.completed", tone: "success" },
+  1: { labelKey: "status.pending", tone: "warning" },
+  2: { labelKey: "status.running", tone: "accent", live: true },
+  3: { labelKey: "status.cancelled", tone: "neutral" },
+  4: { labelKey: "status.abandoned", tone: "danger" },
 };
 
 export function jobStatus(status: number): StatusLook {
-  return JOB[status] ?? { label: "Unknown", tone: "neutral" };
+  return JOB[status] ?? { labelKey: "status.unknown", tone: "neutral" };
 }
 
 const ACTION: Record<PipelineActionName, StatusLook> = {
-  pipeline_next: { label: "Advanced", tone: "success" },
-  pipeline_prev: { label: "Sent back", tone: "warning" },
-  pipeline_request_input: { label: "Asked for input", tone: "warning" },
-  pipeline_fail: { label: "Failed", tone: "danger" },
-  pipeline_finish: { label: "Finished", tone: "success" },
-  human_approve: { label: "Approved", tone: "success" },
-  human_respond: { label: "Answered", tone: "accent" },
-  human_revise: { label: "Revision asked", tone: "warning" },
-  human_reject: { label: "Rejected", tone: "warning" },
-  human_retry: { label: "Retried", tone: "accent" },
-  human_finish: { label: "Finished", tone: "success" },
-  human_cancel: { label: "Cancelled", tone: "neutral" },
-  system_fallback: { label: "Fallback", tone: "danger" },
-  system_loop_breaker: { label: "Loop limit", tone: "warning" },
-  system_settled: { label: "Settled", tone: "neutral" },
+  pipeline_next: { labelKey: "status.advanced", tone: "success" },
+  pipeline_prev: { labelKey: "status.sentBack", tone: "warning" },
+  pipeline_request_input: { labelKey: "status.askedForInput", tone: "warning" },
+  pipeline_fail: { labelKey: "status.failed", tone: "danger" },
+  pipeline_finish: { labelKey: "status.finished", tone: "success" },
+  human_approve: { labelKey: "status.approved", tone: "success" },
+  human_respond: { labelKey: "status.answered", tone: "accent" },
+  human_revise: { labelKey: "status.revisionAsked", tone: "warning" },
+  human_reject: { labelKey: "status.rejected", tone: "warning" },
+  human_retry: { labelKey: "status.retried", tone: "accent" },
+  human_finish: { labelKey: "status.finished", tone: "success" },
+  human_cancel: { labelKey: "status.cancelled", tone: "neutral" },
+  system_fallback: { labelKey: "status.fallback", tone: "danger" },
+  system_loop_breaker: { labelKey: "status.loopLimit", tone: "warning" },
+  system_settled: { labelKey: "status.settled", tone: "neutral" },
 };
 
 export function actionStatus(action: PipelineActionName): StatusLook {
   return ACTION[action];
 }
 
-export const EXECUTOR_LABEL = { agent: "Agent", ts: "TS", human: "Human" } as const;
-export const EXECUTOR_TONE: Record<keyof typeof EXECUTOR_LABEL, Tone> = {
+export const EXECUTOR_LABEL_KEY = {
+  agent: "executor.agent",
+  ts: "executor.ts",
+  human: "executor.human",
+} as const satisfies Record<"agent" | "ts" | "human", MessageKey>;
+
+export const EXECUTOR_TONE: Record<keyof typeof EXECUTOR_LABEL_KEY, Tone> = {
   agent: "accent",
   ts: "neutral",
   human: "purple",
 };
 
 const MEMORY_STATUS: Record<MemoryStatus, StatusLook> = {
-  active: { label: "Active", tone: "success" },
-  archived: { label: "Archived", tone: "neutral" },
+  active: { labelKey: "status.active", tone: "success" },
+  archived: { labelKey: "status.archived", tone: "neutral" },
 };
 
 export function memoryStatus(status: MemoryStatus): StatusLook {
@@ -119,11 +126,11 @@ export function memoryStatus(status: MemoryStatus): StatusLook {
 }
 
 const MEMORY_REVISION_OP: Record<MemoryRevisionOp, StatusLook> = {
-  create: { label: "Created", tone: "success" },
-  update: { label: "Updated", tone: "accent" },
-  archive: { label: "Archived", tone: "warning" },
-  restore: { label: "Restored", tone: "success" },
-  delete: { label: "Deleted", tone: "danger" },
+  create: { labelKey: "status.created", tone: "success" },
+  update: { labelKey: "status.updated", tone: "accent" },
+  archive: { labelKey: "status.archived", tone: "warning" },
+  restore: { labelKey: "status.restored", tone: "success" },
+  delete: { labelKey: "status.deleted", tone: "danger" },
 };
 
 export function memoryRevisionOp(op: MemoryRevisionOp): StatusLook {

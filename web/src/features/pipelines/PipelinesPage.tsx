@@ -16,6 +16,7 @@ import { ProjectLead } from "@/app/ProjectSwitcher";
 import { Page, PageHeader, PageSubbar } from "@/layouts/Page";
 import { cn } from "@/lib/cn";
 import { shortId } from "@/lib/formatters";
+import { useI18n } from "@/lib/i18n";
 import { cardPresence, staggerTransition } from "@/lib/motion";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useInView } from "@/lib/useInView";
@@ -30,7 +31,7 @@ import { IconButton } from "@/ui/IconButton";
 import { SearchInput } from "@/ui/Input";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Select } from "@/ui/Select";
-import { EXECUTOR_LABEL, EXECUTOR_TONE, runStatus } from "@/ui/status";
+import { EXECUTOR_LABEL_KEY, EXECUTOR_TONE, runStatus } from "@/ui/status";
 import { RelativeTime } from "@/ui/Time";
 import { NewRunDialog } from "./NewRunDialog";
 
@@ -66,6 +67,7 @@ function RunCard({
   stageName?: string;
   index: number;
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const totalLoops = Object.values(run.loopCounts ?? {}).reduce((sum, n) => sum + n, 0);
 
@@ -124,7 +126,7 @@ function RunCard({
         )}
 
         {totalLoops > 0 && (
-          <Badge tone="warning" title="Rework loops" className="font-mono">
+          <Badge tone="warning" title={t("pipelines.reworkLoops")} className="font-mono">
             <Repeat className="size-2.5" />
             {totalLoops}
           </Badge>
@@ -145,7 +147,9 @@ function RunCard({
             <span className="truncate">{run.branchName}</span>
           </span>
         ) : (
-          <span className="font-mono text-micro text-fg-faint">v{run.pipelineVersion}</span>
+          <span className="font-mono text-micro text-fg-faint">
+            {/* i18n-ignore */}v{run.pipelineVersion}
+          </span>
         )}
         <RelativeTime
           at={run.updatedAt}
@@ -206,6 +210,7 @@ function PipelineWorkspace({
   versionPicker: ReactNode;
   onStartRun: () => void;
 }) {
+  const { t } = useI18n();
   const isDesktop = useIsDesktop();
   const runsQuery = usePipelineRuns(projectId, pipeline.id, version);
   const [filter, setFilter] = useState<Filter>("all");
@@ -226,20 +231,20 @@ function PipelineWorkspace({
 
   const lanes: { id: string; name: string; node?: PipelineNodeSnapshot }[] = [
     ...nodes.map((n) => ({ id: n.id, name: n.name, node: n })),
-    { id: ENDED, name: "Ended" },
+    { id: ENDED, name: t("jobs.filterEnded") },
   ];
 
   const filterControl = (
     <SegmentedControl
-      label="Run filter"
+      label={t("pipelines.runFilterAria")}
       value={filter}
       onValueChange={setFilter}
       className="lg:w-auto"
       items={[
-        { value: "all", label: "All", count: counted.length },
-        { value: "attention", label: "Needs you", count: count("attention") },
-        { value: "active", label: "Active", count: count("active") },
-        { value: "ended", label: "Ended", count: count("ended") },
+        { value: "all", label: t("common.all"), count: counted.length },
+        { value: "attention", label: t("status.waitingHuman"), count: count("attention") },
+        { value: "active", label: t("common.active"), count: count("active") },
+        { value: "ended", label: t("jobs.filterEnded"), count: count("ended") },
       ]}
     />
   );
@@ -248,8 +253,8 @@ function PipelineWorkspace({
     <SearchInput
       value={query}
       onValueChange={setQuery}
-      placeholder="Filter runs…"
-      aria-label="Search runs"
+      placeholder={t("pipelines.filterRunsPlaceholder")}
+      aria-label={t("pipelines.searchRunsAria")}
       className={className}
     />
   );
@@ -274,11 +279,11 @@ function PipelineWorkspace({
               disabled={!pipeline.enabled}
               onClick={onStartRun}
             >
-              New run
+              {t("pipelines.newRun")}
             </Button>
           ) : (
             <IconButton
-              label="New run"
+              label={t("pipelines.newRun")}
               icon={<Plus />}
               variant="primary"
               disabled={!pipeline.enabled}
@@ -301,7 +306,7 @@ function PipelineWorkspace({
       ) : shown.length === 0 ? (
         <EmptyState
           className="flex-1"
-          title={runs.length === 0 ? "No runs yet" : "No matching runs"}
+          title={runs.length === 0 ? t("pipelines.noRunsYet") : t("pipelines.noMatchingRuns")}
           description={runs.length === 0 ? pipeline.description : undefined}
         />
       ) : isDesktop ? (
@@ -330,7 +335,7 @@ function PipelineWorkspace({
                       </span>
                       <h2
                         className="truncate font-mono text-caption font-semibold tracking-wider text-fg uppercase"
-                        title={lane.node ? `${lane.name} (${lane.id})` : "Ended runs"}
+                        title={lane.node ? `${lane.name} (${lane.id})` : t("pipelines.endedRuns")}
                       >
                         {lane.name}
                       </h2>
@@ -339,11 +344,15 @@ function PipelineWorkspace({
                     <div className="flex shrink-0 items-center gap-1">
                       {lane.node && (
                         <Badge tone={EXECUTOR_TONE[lane.node.executor]} className="font-mono">
-                          {EXECUTOR_LABEL[lane.node.executor]}
+                          {t(EXECUTOR_LABEL_KEY[lane.node.executor])}
                         </Badge>
                       )}
                       {lane.node?.gate === "manual" && (
-                        <Badge tone="purple" title="Manual approval gate" className="px-1">
+                        <Badge
+                          tone="purple"
+                          title={t("pipelines.manualApprovalGate")}
+                          className="px-1"
+                        >
                           <ShieldAlert className="size-3" />
                         </Badge>
                       )}
@@ -356,7 +365,7 @@ function PipelineWorkspace({
                   <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 pb-4">
                     {laneRuns.length === 0 ? (
                       <div className="rounded-md border border-dashed border-border-subtle px-4 py-8 text-center font-mono text-micro text-fg-faint">
-                        No runs
+                        {t("pipelines.noRuns")}
                       </div>
                     ) : (
                       <AnimatePresence initial={false}>
@@ -403,6 +412,7 @@ function PipelineWorkspace({
 }
 
 export function PipelinesPage() {
+  const { t } = useI18n();
   const project = useCurrentProject();
   const { pipelineId } = useParams<{ pipelineId?: string }>();
   const [params, setParams] = useSearchParams();
@@ -413,12 +423,12 @@ export function PipelinesPage() {
   if (!pipelines || pipelines.length === 0) {
     return (
       <Page>
-        <PageHeader leading={<ProjectLead />} title="Pipelines" />
+        <PageHeader leading={<ProjectLead />} title={t("nav.pipelines")} />
         <EmptyState
           className="flex-1"
           icon={<GitBranch />}
-          title="No pipelines"
-          description="Define one under the project's pipelines/ directory."
+          title={t("pipelines.emptyTitle")}
+          description={t("pipelines.emptyDescription")}
         />
       </Page>
     );
@@ -438,7 +448,7 @@ export function PipelinesPage() {
       <Select
         variant="ghost"
         size="sm"
-        aria-label="Version"
+        aria-label={t("pipelines.version")}
         value={String(version)}
         className="shrink-0 font-mono"
         contentClassName="min-w-32"
@@ -450,8 +460,8 @@ export function PipelinesPage() {
         }}
         options={versions.map((v) => ({
           value: String(v),
-          label: `v${v}`,
-          hint: v === pipeline.currentVersion ? "current" : undefined,
+          label: /* i18n-ignore */ `v${v}`,
+          hint: v === pipeline.currentVersion ? t("pipelines.currentVersion") : undefined,
         }))}
       />
     ) : undefined;

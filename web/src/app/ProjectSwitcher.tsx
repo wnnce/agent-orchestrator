@@ -1,16 +1,19 @@
-import { Check, ChevronsUpDown, FolderKanban } from "lucide-react";
+import { Check, ChevronsUpDown, FolderKanban, Settings } from "lucide-react";
 import { useState } from "react";
 import { useMatches, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
+import { type Locale, useI18n } from "@/lib/i18n";
 import { type ThemeMode, useTheme } from "@/lib/theme";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useCurrentProject, useProjects } from "@/queries/projects";
+import { Button } from "@/ui/Button";
 import { SectionLabel } from "@/ui/Card";
 import { Drawer } from "@/ui/Drawer";
 import { DropdownMenu } from "@/ui/DropdownMenu";
 import { ListGroup, ListRow } from "@/ui/ListRow";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { type RouteHandle, TAB_PATH } from "./paths";
+import { SettingsDialog } from "./SettingsDialog";
 
 function useSwitchProject() {
   const navigate = useNavigate();
@@ -53,16 +56,18 @@ function DesktopProjectMenu() {
 }
 
 function MobileProjectDrawer() {
+  const { locale, setLocale, t } = useI18n();
   const project = useCurrentProject();
   const { data: projects = [] } = useProjects();
   const switchTo = useSwitchProject();
   const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { mode, setMode } = useTheme();
   return (
     <>
       <button
         type="button"
-        aria-label={`Project: ${projectName(project)}. Switch project`}
+        aria-label={t("nav.switchProjectAria", { name: projectName(project) })}
         onClick={() => setOpen(true)}
         className="flex h-control-sm cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-surface px-2 font-mono text-caption font-semibold text-fg uppercase transition-colors outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-focus"
       >
@@ -77,7 +82,7 @@ function MobileProjectDrawer() {
         <span className="max-w-20 truncate">{project.projectId}</span>
         <ChevronsUpDown className="size-3 shrink-0 text-fg-faint" />
       </button>
-      <Drawer open={open} onOpenChange={setOpen} title="Projects">
+      <Drawer open={open} onOpenChange={setOpen} title={t("nav.projects")}>
         <div className="px-4 pb-4">
           <ListGroup>
             {projects.map((p) => (
@@ -98,26 +103,48 @@ function MobileProjectDrawer() {
               />
             ))}
           </ListGroup>
-          <SectionLabel className="mt-5 mb-2">Appearance</SectionLabel>
+          <SectionLabel className="mt-5 mb-2">{t("settings.language")}</SectionLabel>
+          <SegmentedControl<Locale>
+            label={t("settings.language")}
+            value={locale}
+            onValueChange={setLocale}
+            items={[
+              { value: "en", label: t("settings.languageEn") },
+              { value: "zh", label: t("settings.languageZh") },
+            ]}
+          />
+          <SectionLabel className="mt-4 mb-2">{t("settings.theme")}</SectionLabel>
           <SegmentedControl<ThemeMode>
-            label="Theme"
+            label={t("settings.theme")}
             value={mode}
             onValueChange={setMode}
             items={[
-              { value: "system", label: "System" },
-              { value: "light", label: "Light" },
-              { value: "dark", label: "Dark" },
+              { value: "system", label: t("settings.themeSystem") },
+              { value: "light", label: t("settings.themeLight") },
+              { value: "dark", label: t("settings.themeDark") },
             ]}
           />
+          <Button
+            variant="secondary"
+            className="mt-4 w-full"
+            onClick={() => {
+              setOpen(false);
+              setSettingsOpen(true);
+            }}
+          >
+            <Settings className="size-3.5" />
+            {t("settings.title")}
+          </Button>
         </div>
       </Drawer>
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </>
   );
 }
 
 /**
  * Leading project switcher for top-level pages: inline `Project /` dropdown on desktop, drawer
- * trigger with appearance controls on phones.
+ * trigger with appearance and settings controls on phones.
  */
 export function ProjectLead() {
   return useIsDesktop() ? <DesktopProjectMenu /> : <MobileProjectDrawer />;

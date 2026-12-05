@@ -10,6 +10,7 @@ import { Page, PageHeader, PageSubbar } from "@/layouts/Page";
 import { useCopyFeedback } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { shortId } from "@/lib/formatters";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { cardPresence, staggerTransition } from "@/lib/motion";
 import { useIsDesktop } from "@/lib/useBreakpoint";
 import { useCurrentProject } from "@/queries/projects";
@@ -27,11 +28,36 @@ import { NewSessionDialog } from "./NewSessionDialog";
 import { SessionActions } from "./SessionActions";
 import { type SessionGroup, sessionGroup, sessionTitle } from "./sessionInfo";
 
-const GROUPS: { value: SessionGroup; label: string; dot: string }[] = [
-  { value: "active", label: "Active", dot: "bg-success-solid" },
-  { value: "idle", label: "Idle", dot: "bg-accent-solid" },
-  { value: "suspended", label: "Suspended", dot: "bg-warning-solid" },
-  { value: "closed", label: "Closed", dot: "bg-neutral-solid" },
+const GROUPS: {
+  value: SessionGroup;
+  labelKey: MessageKey;
+  emptyKey: MessageKey;
+  dot: string;
+}[] = [
+  {
+    value: "active",
+    labelKey: "status.active",
+    emptyKey: "sessions.emptyActive",
+    dot: "bg-success-solid",
+  },
+  {
+    value: "idle",
+    labelKey: "status.idle",
+    emptyKey: "sessions.emptyIdle",
+    dot: "bg-accent-solid",
+  },
+  {
+    value: "suspended",
+    labelKey: "status.suspended",
+    emptyKey: "sessions.emptySuspended",
+    dot: "bg-warning-solid",
+  },
+  {
+    value: "closed",
+    labelKey: "status.closed",
+    emptyKey: "sessions.emptyClosed",
+    dot: "bg-neutral-solid",
+  },
 ];
 
 function matches(session: SessionRoute, query: string): boolean {
@@ -58,6 +84,7 @@ function SessionCard({
   projectId: string;
   index: number;
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { copied, copy } = useCopyFeedback(1200);
   const channel = session.externalChannel ?? session.source;
@@ -68,7 +95,7 @@ function SessionCard({
   const copyId = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (await copy(session.sessionId)) {
-      toast.info(`Copied ${shortId(session.sessionId)}`);
+      toast.info(t("sessions.copiedId", { id: shortId(session.sessionId) }));
     }
   };
 
@@ -108,7 +135,7 @@ function SessionCard({
         <button
           type="button"
           onClick={copyId}
-          title={`Copy session ID: ${session.sessionId}`}
+          title={t("sessions.copyIdTooltip", { id: session.sessionId })}
           className="inline-flex cursor-pointer items-center gap-1 rounded-xs border border-border-subtle bg-muted px-1.5 py-0.5 font-mono text-micro text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
         >
           {copied ? (
@@ -148,6 +175,7 @@ function SessionCard({
 }
 
 export function SessionsPage() {
+  const { t } = useI18n();
   const project = useCurrentProject();
   const isDesktop = useIsDesktop();
   const { data: sessions, isPending } = useSessions(project.projectId);
@@ -165,25 +193,25 @@ export function SessionsPage() {
     <Page>
       <PageHeader
         leading={<ProjectLead />}
-        title="Sessions"
+        title={t("nav.sessions")}
         meta={<span className="font-mono text-micro tabular-nums">{visible.length}</span>}
         toolbar={
           <SearchInput
             value={query}
             onValueChange={setQuery}
-            placeholder="Filter sessions…"
-            aria-label="Search sessions"
+            placeholder={t("sessions.filterPlaceholder")}
+            aria-label={t("sessions.searchAria")}
             className="w-56"
           />
         }
         actions={
           isDesktop ? (
             <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
-              New session
+              {t("common.new")}
             </Button>
           ) : (
             <IconButton
-              label="New session"
+              label={t("sessions.newTitle")}
               icon={<Plus />}
               variant="primary"
               onClick={() => setCreating(true)}
@@ -196,14 +224,18 @@ export function SessionsPage() {
         <SearchInput
           value={query}
           onValueChange={setQuery}
-          placeholder="Search sessions…"
-          aria-label="Search sessions"
+          placeholder={t("sessions.searchPlaceholder")}
+          aria-label={t("sessions.searchAria")}
         />
         <SegmentedControl
-          label="Session status"
+          label={t("sessions.statusFilterAria")}
           value={group}
           onValueChange={setGroup}
-          items={GROUPS.map((g) => ({ ...g, count: byGroup(g.value).length }))}
+          items={GROUPS.map((g) => ({
+            value: g.value,
+            label: t(g.labelKey),
+            count: byGroup(g.value).length,
+          }))}
         />
       </PageSubbar>
 
@@ -219,7 +251,7 @@ export function SessionsPage() {
                   <div className="flex items-center gap-2">
                     <span className={cn("size-2 rounded-full", g.dot)} />
                     <h2 className="font-mono text-caption font-semibold tracking-wider text-fg uppercase">
-                      {g.label}
+                      {t(g.labelKey)}
                     </h2>
                   </div>
                   <span className="rounded-full border border-border-subtle bg-surface px-2 py-0.5 font-mono text-micro text-fg-muted tabular-nums">
@@ -240,7 +272,7 @@ export function SessionsPage() {
                     </AnimatePresence>
                   ) : (
                     <div className="rounded-md border border-dashed border-border-subtle px-4 py-8 text-center font-mono text-caption text-fg-faint">
-                      No {g.label.toLowerCase()} sessions
+                      {t(g.emptyKey)}
                     </div>
                   )}
                 </div>
@@ -264,7 +296,7 @@ export function SessionsPage() {
               </AnimatePresence>
             </div>
           ) : (
-            <EmptyState title={search ? "No matching sessions" : "No sessions here"} />
+            <EmptyState title={search ? t("sessions.noMatching") : t("sessions.noneHere")} />
           )}
         </div>
       )}

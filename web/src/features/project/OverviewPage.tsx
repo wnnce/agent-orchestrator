@@ -7,6 +7,7 @@ import { ProjectLead } from "@/app/ProjectSwitcher";
 import { Page, PageBody, PageHeader } from "@/layouts/Page";
 import { cn } from "@/lib/cn";
 import { formatTokenCount } from "@/lib/formatters";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { projectQueries, useCurrentProject, useReloadProject } from "@/queries/projects";
 import { Badge, StatusDot } from "@/ui/Badge";
 import { Card, SectionLabel } from "@/ui/Card";
@@ -16,7 +17,7 @@ import { EmptyState, Loading } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
 import { ListGroup, ListRow } from "@/ui/ListRow";
 import { SegmentedControl } from "@/ui/SegmentedControl";
-import { EXECUTOR_LABEL, executionStatus, runStatus, sessionStatus } from "@/ui/status";
+import { EXECUTOR_LABEL_KEY, executionStatus, runStatus, sessionStatus } from "@/ui/status";
 import { TabPanel, Tabs } from "@/ui/Tabs";
 import { LiveCountdown, LiveDuration, RelativeTime } from "@/ui/Time";
 import { buildMetricsView } from "./metricsModel";
@@ -26,6 +27,7 @@ const MetricsCharts = lazy(() => import("./MetricsCharts"));
 type ConfigTab = "tools" | "skills" | "hooks" | "listeners";
 
 function ProjectInfo({ project }: { project: ProjectSummary }) {
+  const { t } = useI18n();
   const title = project.displayName || project.projectId;
   const showId = Boolean(project.displayName && project.displayName !== project.projectId);
   const runtimeParts = [
@@ -61,7 +63,7 @@ function ProjectInfo({ project }: { project: ProjectSummary }) {
             <span className="max-w-72 truncate font-mono text-micro text-fg-muted sm:max-w-96">
               {project.repository}
             </span>
-            <CopyButton text={project.repository} label="Copy repository" />
+            <CopyButton text={project.repository} label={t("overview.copyRepository")} />
           </div>
         )}
       </div>
@@ -101,12 +103,13 @@ function Stat({
 }
 
 function Attention({ overview, projectId }: { overview: ProjectOverview; projectId: string }) {
+  const { t } = useI18n();
   const { waitingHumanRuns, failedPipelineRuns, failedTaskExecutions } = overview.attention;
   const total = waitingHumanRuns.length + failedPipelineRuns.length + failedTaskExecutions.length;
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2 px-1">
-        <SectionLabel className="px-0">Needs attention</SectionLabel>
+        <SectionLabel className="px-0">{t("overview.needsAttention")}</SectionLabel>
         <Badge tone={total > 0 ? "warning" : "success"} className="font-mono">
           {total}
         </Badge>
@@ -114,7 +117,7 @@ function Attention({ overview, projectId }: { overview: ProjectOverview; project
       {total === 0 ? (
         <Card padding="sm" className="flex items-center gap-2.5 text-small text-fg-muted">
           <CheckCircle2 className="size-4 shrink-0 text-success-text" />
-          Nothing is waiting for you.
+          {t("overview.nothingWaiting")}
         </Card>
       ) : (
         <ListGroup>
@@ -124,7 +127,7 @@ function Attention({ overview, projectId }: { overview: ProjectOverview; project
               to={paths.run(projectId, run.pipelineId, run.runId)}
               leading={<StatusDot look={runStatus(run.status)} />}
               title={run.title}
-              meta={`${runStatus(run.status).label}${run.statusSummary ? ` · ${run.statusSummary}` : ""}`}
+              meta={`${t(runStatus(run.status).labelKey)}${run.statusSummary ? ` · ${run.statusSummary}` : ""}`}
               trailing={
                 <RelativeTime at={run.updatedAt} className="font-mono text-micro text-fg-faint" />
               }
@@ -136,7 +139,7 @@ function Attention({ overview, projectId }: { overview: ProjectOverview; project
               to={paths.execution(projectId, ex.taskId, ex.executionId)}
               leading={<StatusDot look={executionStatus(ex.status)} />}
               title={ex.taskId}
-              meta={ex.errorMessage ?? executionStatus(ex.status).label}
+              meta={ex.errorMessage ?? t(executionStatus(ex.status).labelKey)}
               trailing={
                 <RelativeTime at={ex.startedAt} className="font-mono text-micro text-fg-faint" />
               }
@@ -149,19 +152,20 @@ function Attention({ overview, projectId }: { overview: ProjectOverview; project
 }
 
 function Live({ overview, projectId }: { overview: ProjectOverview; projectId: string }) {
+  const { t } = useI18n();
   const { activeSessions, activePipelineNodes, upcomingJobs } = overview.live;
   const total = activeSessions.length + activePipelineNodes.length + upcomingJobs.length;
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2 px-1">
-        <SectionLabel className="px-0">Happening now</SectionLabel>
+        <SectionLabel className="px-0">{t("overview.happeningNow")}</SectionLabel>
         <Badge tone={total > 0 ? "accent" : "neutral"} className="font-mono">
           {total}
         </Badge>
       </div>
       {total === 0 ? (
         <Card padding="sm" className="font-mono text-caption text-fg-faint">
-          No active work right now.
+          {t("overview.noActiveWork")}
         </Card>
       ) : (
         <ListGroup>
@@ -171,7 +175,7 @@ function Live({ overview, projectId }: { overview: ProjectOverview; projectId: s
               to={paths.run(projectId, node.pipelineId, node.runId, node.nodeRunId)}
               leading={<StatusDot look={runStatus(node.status)} />}
               title={node.runTitle ?? node.runId}
-              meta={`${node.nodeId} · ${EXECUTOR_LABEL[node.executorType]}`}
+              meta={`${node.nodeId} · ${t(EXECUTOR_LABEL_KEY[node.executorType])}`}
               trailing={
                 <LiveDuration
                   startedAt={node.startedAt}
@@ -202,9 +206,9 @@ function Live({ overview, projectId }: { overview: ProjectOverview; projectId: s
             <ListRow
               key={job.jobId}
               to={paths.jobs(projectId)}
-              leading={<StatusDot look={{ label: "Scheduled", tone: "warning" }} />}
+              leading={<StatusDot look={{ labelKey: "overview.scheduled", tone: "warning" }} />}
               title={job.name}
-              meta="Scheduled job"
+              meta={t("overview.scheduledJob")}
               trailing={
                 <LiveCountdown
                   targetAt={job.triggerAt}
@@ -221,22 +225,23 @@ function Live({ overview, projectId }: { overview: ProjectOverview; projectId: s
 }
 
 function Metrics({ projectId }: { projectId: string }) {
+  const { t } = useI18n();
   const [range, setRange] = useState<ProjectMetricsRange>("7d");
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { data } = useQuery(projectQueries.metrics(projectId, range, tz));
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <SectionLabel>Usage & metrics</SectionLabel>
+        <SectionLabel>{t("overview.usageMetrics")}</SectionLabel>
         <SegmentedControl
-          label="Range"
+          label={t("overview.range")}
           value={range}
           onValueChange={setRange}
           className="w-auto"
           items={[
-            { value: "7d", label: "7d" },
-            { value: "14d", label: "14d" },
-            { value: "30d", label: "30d" },
+            { value: "7d", label: t("overview.rangeDays", { count: 7 }) },
+            { value: "14d", label: t("overview.rangeDays", { count: 14 }) },
+            { value: "30d", label: t("overview.rangeDays", { count: 30 }) },
           ]}
         />
       </div>
@@ -246,12 +251,12 @@ function Metrics({ projectId }: { projectId: string }) {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat
-              label="Tokens"
+              label={t("overview.tokens")}
               value={formatTokenCount(data.summary.totalTokens)}
-              hint={`${data.summary.turnCount} turns`}
+              hint={t("overview.turnsCount", { count: data.summary.turnCount })}
             />
             <Stat
-              label="Cache hit"
+              label={t("overview.cacheHit")}
               value={
                 data.summary.cacheHitRate === null
                   ? "-"
@@ -259,18 +264,18 @@ function Metrics({ projectId }: { projectId: string }) {
               }
             />
             <Stat
-              label="Task success"
+              label={t("overview.taskSuccess")}
               value={
                 data.summary.taskSuccessRate === null
                   ? "-"
                   : `${Math.round(data.summary.taskSuccessRate)}%`
               }
-              hint={`${data.summary.taskTotal} executions`}
+              hint={t("overview.executionsCount", { count: data.summary.taskTotal })}
             />
             <Stat
-              label="Pipeline runs"
+              label={t("overview.pipelineRuns")}
               value={data.summary.pipelineTotal}
-              hint={`${data.summary.pipelineFailed} failed`}
+              hint={t("overview.failedCount", { count: data.summary.pipelineFailed })}
             />
           </div>
           <Suspense fallback={<Loading />}>
@@ -283,6 +288,7 @@ function Metrics({ projectId }: { projectId: string }) {
 }
 
 function Configuration({ project }: { project: ProjectSummary }) {
+  const { t } = useI18n();
   const id = project.projectId;
   const [tab, setTab] = useState<ConfigTab>("tools");
   const skillsQuery = useQuery(projectQueries.skills(id));
@@ -297,24 +303,24 @@ function Configuration({ project }: { project: ProjectSummary }) {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <SectionLabel>Configuration</SectionLabel>
+      <SectionLabel>{t("overview.configuration")}</SectionLabel>
 
       <Card padding="none" className="overflow-hidden">
         <Tabs<ConfigTab>
           value={tab}
           onValueChange={setTab}
           items={[
-            { value: "tools", label: "Agent tools", count: tools?.length },
-            { value: "skills", label: "Skills", count: skills?.length },
-            { value: "hooks", label: "Hooks", count: hooks?.length },
-            { value: "listeners", label: "Listeners", count: listeners?.length },
+            { value: "tools", label: t("overview.agentTools"), count: tools?.length },
+            { value: "skills", label: t("overview.skills"), count: skills?.length },
+            { value: "hooks", label: t("overview.hooks"), count: hooks?.length },
+            { value: "listeners", label: t("overview.listeners"), count: listeners?.length },
           ]}
         >
           <TabPanel value="tools" className={panelClass}>
             {toolsQuery.isPending ? (
               <Loading className="h-full" />
             ) : !tools || tools.length === 0 ? (
-              <EmptyState title="No tools registered" className="h-full" />
+              <EmptyState title={t("overview.noTools")} className="h-full" />
             ) : (
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {tools.map((tool) => (
@@ -327,7 +333,7 @@ function Configuration({ project }: { project: ProjectSummary }) {
                         {tool.name}
                       </span>
                       <Badge tone={tool.source === "project" ? "accent" : "neutral"}>
-                        {tool.overridesBuiltin ? "overrides" : tool.source}
+                        {tool.overridesBuiltin ? t("overview.overrides") : tool.source}
                       </Badge>
                     </div>
                     <p className="line-clamp-2 text-caption text-fg-muted">{tool.description}</p>
@@ -341,7 +347,7 @@ function Configuration({ project }: { project: ProjectSummary }) {
             {skillsQuery.isPending ? (
               <Loading className="h-full" />
             ) : !skills || skills.length === 0 ? (
-              <EmptyState title="No skills configured" className="h-full" />
+              <EmptyState title={t("overview.noSkills")} className="h-full" />
             ) : (
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {skills.map((skill) => (
@@ -365,7 +371,7 @@ function Configuration({ project }: { project: ProjectSummary }) {
             {hooksQuery.isPending ? (
               <Loading className="h-full" />
             ) : !hooks || hooks.length === 0 ? (
-              <EmptyState title="No HTTP hooks" className="h-full" />
+              <EmptyState title={t("overview.noHooks")} className="h-full" />
             ) : (
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {hooks.map((hook) => {
@@ -381,7 +387,7 @@ function Configuration({ project }: { project: ProjectSummary }) {
                           {hook.path}
                         </div>
                       </div>
-                      <CopyButton text={url} label="Copy hook URL" />
+                      <CopyButton text={url} label={t("overview.copyHookUrl")} />
                     </div>
                   );
                 })}
@@ -393,7 +399,7 @@ function Configuration({ project }: { project: ProjectSummary }) {
             {listenersQuery.isPending ? (
               <Loading className="h-full" />
             ) : !listeners || listeners.length === 0 ? (
-              <EmptyState title="No listeners" className="h-full" />
+              <EmptyState title={t("overview.noListeners")} className="h-full" />
             ) : (
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {listeners.map((listener) => (
@@ -406,7 +412,10 @@ function Configuration({ project }: { project: ProjectSummary }) {
                         {listener.name}
                       </span>
                       <span className="shrink-0 font-mono text-micro text-fg-faint tabular-nums">
-                        {listener.stats.delivered} ok · {listener.stats.failed} err
+                        {t("overview.listenerStats", {
+                          delivered: listener.stats.delivered,
+                          failed: listener.stats.failed,
+                        })}
                       </span>
                     </div>
                     <div className="truncate font-mono text-micro text-fg-muted">
@@ -428,7 +437,15 @@ function Configuration({ project }: { project: ProjectSummary }) {
   );
 }
 
+const RELOAD_KIND_LABEL: Record<"pipelines" | "tasks" | "hooks" | "listeners", MessageKey> = {
+  pipelines: "overview.reloadPipelines",
+  tasks: "overview.reloadTasks",
+  hooks: "overview.reloadHooks",
+  listeners: "overview.reloadListeners",
+};
+
 export function OverviewPage() {
+  const { t } = useI18n();
   const project = useCurrentProject();
   const { data: overview } = useQuery(projectQueries.overview(project.projectId));
   const reload = useReloadProject(project.projectId);
@@ -437,19 +454,19 @@ export function OverviewPage() {
     <Page>
       <PageHeader
         leading={<ProjectLead />}
-        title="Overview"
+        title={t("nav.overview")}
         actions={
           <DropdownMenu
             trigger={
               <IconButton
                 size="sm"
-                label="Reload project code"
+                label={t("overview.reloadProjectCode")}
                 icon={<RefreshCw />}
                 tooltip={false}
               />
             }
             items={(["pipelines", "tasks", "hooks", "listeners"] as const).map((kind) => ({
-              label: `Reload ${kind}`,
+              label: t(RELOAD_KIND_LABEL[kind]),
               onSelect: () => reload.mutate(kind),
             }))}
           />
@@ -463,25 +480,28 @@ export function OverviewPage() {
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat
-                label="Needs you"
+                label={t("status.waitingHuman")}
                 value={overview.pipelines.waitingHuman}
                 tone={overview.pipelines.waitingHuman > 0 ? "warning" : undefined}
-                hint={`${overview.pipelines.failed} failed runs`}
+                hint={t("overview.failedRunsCount", { count: overview.pipelines.failed })}
               />
               <Stat
-                label="Running"
+                label={t("status.running")}
                 value={overview.pipelines.running + overview.pipelines.waiting}
-                hint={`${overview.pipelines.total} runs total`}
+                hint={t("overview.totalRunsCount", { count: overview.pipelines.total })}
               />
               <Stat
-                label="Active sessions"
+                label={t("overview.activeSessions")}
                 value={overview.sessions.active}
-                hint={`${overview.sessions.suspended} suspended`}
+                hint={t("overview.suspendedCount", { count: overview.sessions.suspended })}
               />
               <Stat
-                label="Pending jobs"
+                label={t("overview.pendingJobs")}
                 value={overview.scheduledJobs.pending}
-                hint={`${overview.tasks.enabled}/${overview.tasks.total} tasks on`}
+                hint={t("overview.tasksEnabledCount", {
+                  enabled: overview.tasks.enabled,
+                  total: overview.tasks.total,
+                })}
               />
             </div>
 

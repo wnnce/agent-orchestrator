@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, apiUrl, unwrap } from "@/api/client";
 import type { RuntimeEvent } from "@/api/events";
 import { openEventStream } from "@/api/sse";
+import { t } from "@/lib/i18n";
 import { keys } from "@/queries/keys";
 import type { SessionStreamState } from "./reducer";
 import { SessionStreams } from "./store";
@@ -27,8 +28,8 @@ export function createSessionStreams(queryClient: QueryClient): SessionStreams {
         if (event.type === "artifact.created") {
           void queryClient.invalidateQueries({ queryKey: keys.sessionArtifacts(sessionId) });
         } else if (event.type === "session.runtime_reset") {
-          toast.warning("The agent's runtime session was reset", {
-            description: "It no longer remembers the earlier conversation.",
+          toast.warning(t("sessions.runtimeResetTitle"), {
+            description: t("sessions.runtimeResetDescription"),
           });
         }
       }

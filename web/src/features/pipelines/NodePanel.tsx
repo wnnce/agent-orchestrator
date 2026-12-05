@@ -2,6 +2,7 @@ import { Clock, Loader2 } from "lucide-react";
 import { useState } from "react";
 import type { LogLevel, PipelineNodeRunRecord, PipelineRunDetail } from "@/api/types";
 import { ChatThread } from "@/features/sessions/ChatThread";
+import { useI18n } from "@/lib/i18n";
 import { useNodeLogs } from "@/queries/pipelines";
 import { Badge } from "@/ui/Badge";
 import { SectionLabel } from "@/ui/Card";
@@ -37,6 +38,7 @@ function CodeNode({ nodeRun }: { nodeRun: PipelineNodeRunRecord }) {
 }
 
 function HumanNode({ nodeRun }: { nodeRun: PipelineNodeRunRecord }) {
+  const { t } = useI18n();
   const wait = nodeRun.humanWait;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 lg:px-6">
@@ -44,7 +46,7 @@ function HumanNode({ nodeRun }: { nodeRun: PipelineNodeRunRecord }) {
         {wait && nodeRun.status === "waiting_human" ? (
           <>
             <SectionLabel className="px-0">
-              {wait.kind === "input" ? "Question" : "Waiting for approval"}
+              {wait.kind === "input" ? t("pipelines.question") : t("pipelines.waitingForApproval")}
             </SectionLabel>
             <p className="text-body leading-relaxed whitespace-pre-wrap text-fg">
               {wait.kind === "input" ? wait.question : wait.summary}
@@ -53,10 +55,10 @@ function HumanNode({ nodeRun }: { nodeRun: PipelineNodeRunRecord }) {
         ) : (
           <>
             <div className="flex items-center gap-2">
-              <SectionLabel className="px-0">Decision</SectionLabel>
+              <SectionLabel className="px-0">{t("pipelines.decision")}</SectionLabel>
               {nodeRun.finalAction && (
                 <Badge tone={actionStatus(nodeRun.finalAction).tone}>
-                  {actionStatus(nodeRun.finalAction).label}
+                  {t(actionStatus(nodeRun.finalAction).labelKey)}
                 </Badge>
               )}
             </div>
@@ -69,7 +71,7 @@ function HumanNode({ nodeRun }: { nodeRun: PipelineNodeRunRecord }) {
                 {nodeRun.errorMessage}
               </p>
             ) : (
-              <p className="text-small text-fg-faint">No response summary recorded.</p>
+              <p className="text-small text-fg-faint">{t("pipelines.noResponseSummary")}</p>
             )}
           </>
         )}
@@ -85,6 +87,7 @@ function AgentNode({
   detail: PipelineRunDetail;
   nodeRun: PipelineNodeRunRecord;
 }) {
+  const { t } = useI18n();
   if (!nodeRun.sessionId) {
     return (
       <EmptyState
@@ -92,10 +95,10 @@ function AgentNode({
         icon={nodeRun.status === "queued" ? <Clock /> : <Loader2 className="animate-spin" />}
         title={
           nodeRun.status === "queued"
-            ? "Queued"
+            ? t("status.queued")
             : nodeRun.errorMessage
-              ? "No agent session"
-              : "Starting the agent…"
+              ? t("pipelines.noAgentSession")
+              : t("pipelines.startingAgent")
         }
         description={nodeRun.errorMessage}
       />
@@ -106,8 +109,8 @@ function AgentNode({
   const reason = live
     ? undefined
     : active
-      ? "The node is not running."
-      : "A past attempt, shown read-only.";
+      ? t("pipelines.nodeNotRunning")
+      : t("pipelines.pastAttemptReadOnly");
   return <ChatThread key={nodeRun.sessionId} sessionId={nodeRun.sessionId} readOnly={reason} />;
 }
 

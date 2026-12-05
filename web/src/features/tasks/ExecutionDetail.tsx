@@ -7,6 +7,7 @@ import {
   SessionRuntimeSummary,
 } from "@/features/sessions/SessionInspector";
 import { formatDateTime } from "@/lib/formatters";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { useExecutionLogs } from "@/queries/tasks";
 import { Badge, StatusBadge } from "@/ui/Badge";
 import { SectionLabel } from "@/ui/Card";
@@ -23,6 +24,7 @@ import { taskType } from "./taskInfo";
 type InspectorTab = "details" | "events" | "files" | "state";
 
 function PreSection({ label, text, tone }: { label: string; text: string; tone?: "danger" }) {
+  const { t } = useI18n();
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -32,27 +34,28 @@ function PreSection({ label, text, tone }: { label: string; text: string; tone?:
       <pre
         className={`max-h-[60dvh] overflow-auto rounded-sm bg-muted p-3 font-mono text-caption whitespace-pre-wrap select-text ${tone === "danger" ? "text-danger-text" : "text-fg"}`}
       >
-        {text || "(empty)"}
+        {text || t("tasks.emptyOutput")}
       </pre>
     </section>
   );
 }
 
 function stateEntriesOf(execution: TaskExecutionRecord) {
-  const entries: [string, Record<string, unknown>][] = [];
+  const entries: [MessageKey, Record<string, unknown>][] = [];
   if (execution.stateBefore && Object.keys(execution.stateBefore).length > 0) {
-    entries.push(["State before", execution.stateBefore]);
+    entries.push(["tasks.stateBefore", execution.stateBefore]);
   }
   if (execution.stateAfter && Object.keys(execution.stateAfter).length > 0) {
-    entries.push(["State after", execution.stateAfter]);
+    entries.push(["tasks.stateAfter", execution.stateAfter]);
   }
   if (execution.actionsSummary && Object.keys(execution.actionsSummary).length > 0) {
-    entries.push(["Summary", execution.actionsSummary]);
+    entries.push(["tasks.summary", execution.actionsSummary]);
   }
   return entries;
 }
 
 function CodeLogs({ execution }: { execution: TaskExecutionRecord }) {
+  const { t } = useI18n();
   const [level, setLevel] = useState<LogLevel | "all">("all");
   const finished = execution.status !== "skipped_overlapping" && Boolean(execution.finishedAt);
   const logs = useExecutionLogs(execution.executionId, level, finished);
@@ -72,7 +75,7 @@ function CodeLogs({ execution }: { execution: TaskExecutionRecord }) {
       hasMore={logs.hasNextPage}
       loadingMore={logs.isFetchingNextPage}
       onLoadMore={() => void logs.fetchNextPage()}
-      emptyText="This execution logged nothing"
+      emptyText={t("tasks.noLogsForExecution")}
     />
   );
 }
@@ -85,6 +88,7 @@ export function ExecutionCanvas({
   execution: TaskExecutionRecord;
   task: TaskDefinition | undefined;
 }) {
+  const { t } = useI18n();
   const type = task ? taskType(task) : "ts";
   const summary = execution.actionsSummary ?? {};
 
@@ -93,7 +97,7 @@ export function ExecutionCanvas({
       <ChatThread
         key={execution.sessionId}
         sessionId={execution.sessionId}
-        readOnly="Task sessions are read-only."
+        readOnly={t("sessions.readOnlyTask")}
       />
     );
   }
@@ -111,16 +115,16 @@ export function ExecutionCanvas({
             </code>
             {"exitCode" in summary && (
               <Badge tone={summary.exitCode === 0 ? "success" : "danger"} className="font-mono">
-                exit {String(summary.exitCode)}
+                {t("sessions.exitCode", { code: String(summary.exitCode) })}
               </Badge>
             )}
           </div>
           <PreSection
-            label="stdout"
+            label="stdout" /* i18n-ignore */
             text={typeof summary.stdout === "string" ? summary.stdout : ""}
           />
           {typeof summary.stderr === "string" && summary.stderr && (
-            <PreSection label="stderr" text={summary.stderr} tone="danger" />
+            <PreSection label="stderr" /* i18n-ignore */ text={summary.stderr} tone="danger" />
           )}
         </div>
       </div>
@@ -132,7 +136,7 @@ export function ExecutionCanvas({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 lg:px-6">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           <PreSection
-            label={`Action · ${String(summary.action ?? "")}`}
+            label={t("tasks.actionLabel", { name: String(summary.action ?? "") })}
             text={JSON.stringify(summary.result ?? null, null, 2)}
           />
         </div>
@@ -150,6 +154,7 @@ function ExecutionDetails({
   execution: TaskExecutionRecord;
   includeState: boolean;
 }) {
+  const { t } = useI18n();
   const running = !execution.finishedAt && execution.status !== "skipped_overlapping";
   const states = includeState ? stateEntriesOf(execution) : [];
 
@@ -157,20 +162,20 @@ function ExecutionDetails({
     <div className="flex flex-col gap-5 p-4">
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
-          <SectionLabel className="px-0">Execution</SectionLabel>
+          <SectionLabel className="px-0">{t("tasks.execution")}</SectionLabel>
           <StatusBadge look={executionStatus(execution.status)} />
         </div>
         <KeyValue
           items={[
             [
-              "ID",
+              /* i18n-ignore */ "ID",
               <span key="id" className="inline-flex min-w-0 items-center gap-1">
                 <span className="truncate font-mono text-caption">{execution.executionId}</span>
-                <CopyButton text={execution.executionId} label="Copy execution ID" />
+                <CopyButton text={execution.executionId} label={t("tasks.copyExecutionId")} />
               </span>,
             ],
             [
-              "Duration",
+              t("tasks.duration"),
               <LiveDuration
                 key="dur"
                 className="font-mono"
@@ -180,9 +185,9 @@ function ExecutionDetails({
                 running={running}
               />,
             ],
-            ["Started", formatDateTime(execution.startedAt ?? execution.createdAt)],
+            [t("tasks.started"), formatDateTime(execution.startedAt ?? execution.createdAt)],
             ...(execution.finishedAt
-              ? ([["Finished", formatDateTime(execution.finishedAt)]] as const)
+              ? ([[t("tasks.finished"), formatDateTime(execution.finishedAt)]] as const)
               : []),
           ]}
         />
@@ -193,8 +198,8 @@ function ExecutionDetails({
         )}
         {states.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            {states.map(([title, value]) => (
-              <JsonCollapsible key={title} title={title} value={value} />
+            {states.map(([titleKey, value]) => (
+              <JsonCollapsible key={titleKey} title={t(titleKey)} value={value} />
             ))}
           </div>
         )}
@@ -211,14 +216,15 @@ function ExecutionDetails({
 }
 
 function ExecutionStatePanel({ execution }: { execution: TaskExecutionRecord }) {
+  const { t } = useI18n();
   const states = stateEntriesOf(execution);
   if (states.length === 0) {
-    return <EmptyState title="No recorded state" />;
+    return <EmptyState title={t("tasks.noRecordedState")} />;
   }
   return (
     <div className="flex flex-col gap-1.5 p-4">
-      {states.map(([title, value]) => (
-        <JsonCollapsible key={title} title={title} value={value} />
+      {states.map(([titleKey, value]) => (
+        <JsonCollapsible key={titleKey} title={t(titleKey)} value={value} />
       ))}
     </div>
   );
@@ -226,6 +232,7 @@ function ExecutionStatePanel({ execution }: { execution: TaskExecutionRecord }) 
 
 /** Right-hand inspector for a task execution, matching RunInfo's flat tab bar. */
 export function ExecutionInfo({ execution }: { execution: TaskExecutionRecord }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<InspectorTab>("details");
   const sessionId = execution.sessionId;
 
@@ -237,9 +244,9 @@ export function ExecutionInfo({ execution }: { execution: TaskExecutionRecord })
         onValueChange={setTab}
         className="min-h-0 flex-1"
         items={[
-          { value: "details", label: "Details" },
-          { value: "events", label: "Events" },
-          { value: "files", label: "Files" },
+          { value: "details", label: t("common.details") },
+          { value: "events", label: t("sessions.tabEvents") },
+          { value: "files", label: t("sessions.tabFiles") },
         ]}
       >
         <TabPanel value="details">
@@ -263,8 +270,8 @@ export function ExecutionInfo({ execution }: { execution: TaskExecutionRecord })
       onValueChange={setTab}
       className="min-h-0 flex-1"
       items={[
-        { value: "details", label: "Details" },
-        { value: "state", label: "State", count: states.length },
+        { value: "details", label: t("common.details") },
+        { value: "state", label: t("tasks.tabState"), count: states.length },
       ]}
     >
       <TabPanel value="details">

@@ -15,6 +15,7 @@ import { LayoutGroup } from "motion/react";
 import { useId, useState } from "react";
 import type { MemoryTree } from "@/api/types";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n";
 import { ActiveBar } from "@/ui/ActiveBar";
 import { DropdownMenu } from "@/ui/DropdownMenu";
 import { SearchInput } from "@/ui/Input";
@@ -43,6 +44,7 @@ export function MemoryTreeNav({
   onMergeNode,
   onDeleteNode,
 }: MemoryTreeNavProps) {
+  const { t } = useI18n();
   const groupId = useId();
   const [treeFilter, setTreeFilter] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -62,7 +64,7 @@ export function MemoryTreeNav({
   return (
     <LayoutGroup id={groupId}>
       <nav
-        aria-label="Memory directory"
+        aria-label={t("memory.directoryAria")}
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 select-none"
       >
         <button
@@ -78,7 +80,7 @@ export function MemoryTreeNav({
         >
           {selection.kind === "all" && <ActiveBar layoutId="memory-tree-active" />}
           <Layers className="size-3.5 shrink-0" />
-          <span className="flex-1 truncate text-small">All active</span>
+          <span className="flex-1 truncate text-small">{t("memory.allActive")}</span>
           <span className="font-mono text-micro text-fg-faint tabular-nums">
             {tree.memories.active}
           </span>
@@ -97,7 +99,7 @@ export function MemoryTreeNav({
         >
           {selection.kind === "archived" && <ActiveBar layoutId="memory-tree-active" />}
           <Archive className="size-3.5 shrink-0" />
-          <span className="flex-1 truncate text-small">Archived</span>
+          <span className="flex-1 truncate text-small">{t("common.archived")}</span>
           <span className="font-mono text-micro text-fg-faint tabular-nums">
             {tree.memories.archived}
           </span>
@@ -105,13 +107,13 @@ export function MemoryTreeNav({
 
         <div className="mt-3 flex items-center justify-between px-2">
           <span className="font-mono text-micro font-semibold tracking-wider text-fg-faint uppercase">
-            Directory
+            {t("memory.directory")}
           </span>
           <button
             type="button"
             onClick={onCreateCategory}
-            title="New category"
-            aria-label="New category"
+            title={t("memory.newCategory")}
+            aria-label={t("memory.newCategory")}
             className="inline-flex size-5 cursor-pointer items-center justify-center rounded-xs text-fg-faint transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus/25"
           >
             <Plus className="size-3.5" />
@@ -123,15 +125,15 @@ export function MemoryTreeNav({
             size="sm"
             value={treeFilter}
             onValueChange={setTreeFilter}
-            placeholder="Filter folders…"
-            aria-label="Filter folders"
+            placeholder={t("memory.filterFoldersPlaceholder")}
+            aria-label={t("memory.filterFoldersAria")}
             className="px-1 py-1"
           />
         )}
 
         {filtered.length === 0 ? (
           <p className="px-2.5 py-4 text-center font-mono text-micro text-fg-faint">
-            {filtering ? "No matching folders" : "No categories yet"}
+            {filtering ? t("memory.noMatchingFolders") : t("memory.noCategoriesYet")}
           </p>
         ) : (
           <ul className="mt-0.5 flex flex-col gap-0.5">
@@ -155,7 +157,11 @@ export function MemoryTreeNav({
                     <button
                       type="button"
                       onClick={() => toggleCategory(category.name)}
-                      aria-label={isOpen ? `Collapse ${category.name}` : `Expand ${category.name}`}
+                      aria-label={
+                        isOpen
+                          ? t("memory.collapseNode", { name: category.name })
+                          : t("memory.expandNode", { name: category.name })
+                      }
                       className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-fg-faint transition-colors outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus/25"
                     >
                       <ChevronRight
@@ -193,7 +199,7 @@ export function MemoryTreeNav({
                         trigger={
                           <button
                             type="button"
-                            aria-label={`Actions for ${category.name}`}
+                            aria-label={t("memory.nodeActionsAria", { name: category.name })}
                             className="flex size-6 cursor-pointer items-center justify-center rounded-xs text-fg-faint outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus/25"
                           >
                             <MoreHorizontal className="size-3.5" />
@@ -201,19 +207,19 @@ export function MemoryTreeNav({
                         }
                         items={[
                           {
-                            label: "Rename / edit",
+                            label: t("memory.renameOrEdit"),
                             icon: <Pencil />,
                             onSelect: () => onEditNode(catInfo),
                           },
                           {
-                            label: "Merge into…",
+                            label: t("memory.mergeInto"),
                             icon: <GitMerge />,
                             disabled: tree.categories.length < 2,
                             onSelect: () => onMergeNode(catInfo),
                           },
                           "separator",
                           {
-                            label: canDeleteCat ? "Delete" : "Delete (not empty)",
+                            label: canDeleteCat ? t("common.delete") : t("memory.deleteNotEmpty"),
                             icon: <Trash2 />,
                             danger: true,
                             disabled: !canDeleteCat,
@@ -239,7 +245,9 @@ export function MemoryTreeNav({
                         const canDeleteKw = kw.memoryCount === 0;
                         const tooltipText = [
                           kw.description,
-                          kw.aliases.length > 0 ? `Aliases: ${kw.aliases.join(", ")}` : undefined,
+                          kw.aliases.length > 0
+                            ? t("memory.aliasesInline", { aliases: kw.aliases.join(", ") })
+                            : undefined,
                         ]
                           .filter(Boolean)
                           .join(" · ");
@@ -280,7 +288,7 @@ export function MemoryTreeNav({
                                 trigger={
                                   <button
                                     type="button"
-                                    aria-label={`Actions for ${kw.name}`}
+                                    aria-label={t("memory.nodeActionsAria", { name: kw.name })}
                                     className="flex size-5 cursor-pointer items-center justify-center rounded-xs text-fg-faint outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus/25"
                                   >
                                     <MoreHorizontal className="size-3" />
@@ -288,18 +296,20 @@ export function MemoryTreeNav({
                                 }
                                 items={[
                                   {
-                                    label: "Edit / move",
+                                    label: t("memory.editOrMove"),
                                     icon: <Pencil />,
                                     onSelect: () => onEditNode(kwInfo),
                                   },
                                   {
-                                    label: "Merge into…",
+                                    label: t("memory.mergeInto"),
                                     icon: <GitMerge />,
                                     onSelect: () => onMergeNode(kwInfo),
                                   },
                                   "separator",
                                   {
-                                    label: canDeleteKw ? "Delete" : "Delete (has memories)",
+                                    label: canDeleteKw
+                                      ? t("common.delete")
+                                      : t("memory.deleteHasMemories"),
                                     icon: <Trash2 />,
                                     danger: true,
                                     disabled: !canDeleteKw,

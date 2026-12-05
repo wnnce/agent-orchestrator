@@ -15,6 +15,7 @@ import type {
   StartRunBody,
 } from "@/api/types";
 import { STUDIO_ACTOR_ID } from "@/lib/constants";
+import { type MessageKey, t } from "@/lib/i18n";
 import { isLiveConnected, pollWhenOffline } from "@/live/status";
 import { keys } from "./keys";
 
@@ -68,7 +69,7 @@ export const pipelineQueries = {
             api.GET("/api/v1/projects/{projectId}/pipelines", { params: { path: { projectId } } }),
           )
         ).pipelines,
-      meta: { errorTitle: "Failed to load pipelines" },
+      meta: { errorTitle: "query.pipelinesLoadFailed" },
     }),
   runs: (projectId: string, pipelineId: string, version: number) =>
     infiniteQueryOptions({
@@ -95,7 +96,7 @@ export const pipelineQueries = {
         return ids.length > 0 ? Math.min(...ids) : undefined;
       },
       refetchInterval: pollWhenOffline(POLL_MS),
-      meta: { errorTitle: "Failed to load runs" },
+      meta: { errorTitle: "query.runsLoadFailed" },
     }),
   run: (runId: string) =>
     queryOptions({
@@ -103,7 +104,7 @@ export const pipelineQueries = {
       queryFn: ({ signal }) =>
         unwrap(api.GET("/api/v1/pipeline-runs/{runId}", { params: { path: { runId } }, signal })),
       refetchInterval: ({ state }) => runDetailPollInterval(isLiveConnected(), state.data),
-      meta: { errorTitle: "Failed to load the run" },
+      meta: { errorTitle: "query.runLoadFailed" },
     }),
   runActions: (runId: string) =>
     queryOptions({
@@ -135,7 +136,7 @@ export const pipelineQueries = {
         ).logs,
       initialPageParam: 0,
       getNextPageParam: (page) => (page.length < LOGS_PAGE ? undefined : page.at(-1)?.sequence),
-      meta: { errorTitle: "Failed to load node logs" },
+      meta: { errorTitle: "query.nodeLogsLoadFailed" },
     }),
 };
 
@@ -173,7 +174,7 @@ export function useStartRun(projectId: string, pipelineId: string) {
           body: { createdBy: STUDIO_ACTOR_ID, ...body },
         }),
       ),
-    meta: { errorTitle: "Failed to start the run" },
+    meta: { errorTitle: "query.runStartFailed" },
     onSuccess: ({ run }) => runUpdated(run),
   });
 }
@@ -188,14 +189,14 @@ export type RunAction =
   | { kind: "finish"; summary: string; reason?: string }
   | { kind: "cancel"; reason?: string };
 
-const ACTION_DONE: Record<RunAction["kind"], string> = {
-  approve: "Approved",
-  respond: "Response sent",
-  revise: "Sent back to the agent",
-  reject: "Rejected for rework",
-  retry: "Retry queued",
-  finish: "Run finished",
-  cancel: "Run cancelled",
+const ACTION_DONE: Record<RunAction["kind"], MessageKey> = {
+  approve: "query.runApproved",
+  respond: "query.runResponded",
+  revise: "query.runRevised",
+  reject: "query.runRejected",
+  retry: "query.runRetried",
+  finish: "query.runFinished",
+  cancel: "query.runCancelled",
 };
 
 async function postRunAction(runId: string, action: RunAction): Promise<PipelineRunRecord> {
@@ -268,9 +269,9 @@ export function useRunAction(runId: string) {
   const runUpdated = useRunUpdated();
   return useMutation({
     mutationFn: (action: RunAction) => postRunAction(runId, action),
-    meta: { errorTitle: "The action failed" },
+    meta: { errorTitle: "query.actionFailed" },
     onSuccess: async (run, action) => {
-      toast.success(ACTION_DONE[action.kind]);
+      toast.success(t(ACTION_DONE[action.kind]));
       await runUpdated(run);
     },
   });
@@ -281,7 +282,7 @@ export function useSignalRun(runId: string) {
   return useMutation({
     mutationFn: () =>
       unwrap(api.POST("/api/v1/pipeline-runs/{runId}/signal", { params: { path: { runId } } })),
-    meta: { errorTitle: "Failed to signal the run" },
+    meta: { errorTitle: "query.runSignalFailed" },
     onSuccess: ({ run }) => runUpdated(run),
   });
 }
@@ -293,7 +294,7 @@ export function useRetryCleanups(runId: string) {
       unwrap(
         api.POST("/api/v1/pipeline-runs/{runId}/cleanups/retry", { params: { path: { runId } } }),
       ),
-    meta: { errorTitle: "Failed to retry cleanups", successMessage: "Cleanups queued" },
+    meta: { errorTitle: "query.cleanupsRetryFailed", successMessage: "query.cleanupsQueued" },
     onSuccess: ({ run }) => runUpdated(run),
   });
 }

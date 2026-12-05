@@ -11,7 +11,7 @@ export const projectQueries = {
       queryKey: keys.projects(),
       queryFn: async () => (await unwrap(api.GET("/api/v1/projects"))).projects,
       staleTime: 60_000,
-      meta: { errorTitle: "Failed to load projects" },
+      meta: { errorTitle: "query.projectsLoadFailed" },
     }),
   overview: (projectId: string) =>
     queryOptions({
@@ -21,7 +21,7 @@ export const projectQueries = {
           api.GET("/api/v1/projects/{projectId}/overview", { params: { path: { projectId } } }),
         ),
       refetchInterval: pollWhenOffline(15_000),
-      meta: { errorTitle: "Failed to load the overview" },
+      meta: { errorTitle: "query.overviewLoadFailed" },
     }),
   metrics: (projectId: string, range: ProjectMetricsRange, tz: string) =>
     queryOptions({
@@ -33,7 +33,7 @@ export const projectQueries = {
           }),
         ),
       staleTime: 60_000,
-      meta: { errorTitle: "Failed to load metrics" },
+      meta: { errorTitle: "query.metricsLoadFailed" },
     }),
   skills: (projectId: string) =>
     queryOptions({
@@ -84,7 +84,7 @@ export const projectQueries = {
       queryKey: keys.runtimes(),
       queryFn: async () => (await unwrap(api.GET("/api/v1/runtimes"))).runtimes,
       staleTime: 5 * 60_000,
-      meta: { errorTitle: "Failed to load runtimes" },
+      meta: { errorTitle: "query.runtimesLoadFailed" },
     }),
 };
 
@@ -110,7 +110,7 @@ export function useReloadProject(projectId: string) {
           params: { path: { projectId, kind } },
         }),
       ),
-    meta: { errorTitle: "Reload failed" },
+    meta: { errorTitle: "query.reloadFailed" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.project(projectId) }),
   });
 }
