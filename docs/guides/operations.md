@@ -32,18 +32,17 @@
 ### 2.3 构建、迁移与拉起
 
 1. **同步代码时保留运行时数据**：切勿覆盖项目仓库的 `.env`、`.data/`、各项目下的 `.env` 和 `repos/`。
-2. **仅改动前端 `web/` 时**：在服务的 `web/` 下执行 `bun run build` 生成 `web/dist/` 即可，`Gateway` 直接从磁盘读取静态文件，**不需要重启后端**。
-3. **升级服务版本时**（项目仓库里更新 submodule 指向的提交，或更新链接的本地服务仓库）：
+2. **链接本地服务仓库、只改了前端 `web/` 时**：在服务的 `web/` 下执行 `bun run build` 生成 `web/dist/` 即可，`Gateway` 直接从磁盘读取静态文件，**不需要重启后端**。
+3. **升级服务版本时**（项目仓库的 `package.json` 里把 Release 包 URL 换成新版本，`bun install` 后提交 `bun.lock`）：
 
 ```bash
 bun install --frozen-lockfile
-(cd agent-orchestrator/web && bun install --frozen-lockfile && bun run build)
 bun run check        # 新版本下项目代码与配置都还能加载
 bun run db:migrate   # 使用 PostgreSQL 时
 bun run start
 ```
 
-服务直接运行 TS 源码，没有单独的构建步骤。
+Release 包里已带构建好的 Web Studio；服务直接运行 TS 源码，没有单独的构建步骤。启动后 `GET /healthz` 返回的 `version` 就是正在运行的版本，启动日志 `service bootstrap started` 和链路追踪的 `service.version` 也带着它。
 
 ## 3. 验证方式
 

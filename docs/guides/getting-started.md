@@ -81,47 +81,45 @@ bun run start
      bun install
      ```
 
-   - **部署**：把服务仓库作为 git submodule 放进项目仓库，并声明为 workspace 成员。升级服务就是更新 submodule 指向的提交：
-
-     ```bash
-     git submodule add git@github.com:wnnce/agent-orchestrator.git agent-orchestrator
-     ```
+   - **部署**：依赖 GitHub Release 上的包。每个版本的 Release 附带一个 tgz，里面是服务源码、数据库迁移和构建好的 Web Studio：
 
      ```json
      {
-       "workspaces": ["agent-orchestrator"],
-       "dependencies": { "agent-orchestrator": "workspace:*" }
+       "dependencies": {
+         "agent-orchestrator": "https://github.com/wnnce/agent-orchestrator/releases/download/v0.1.0/agent-orchestrator-0.1.0.tgz"
+       }
      }
      ```
+
+     `bun.lock` 会记下包的校验和。升级服务就是改 URL 里的版本号，`bun install` 后提交 `bun.lock`。`vX.Y.Z-rc.N` 是预发布版本，用来在正式发布前试用。
 
 4. `bun run check` 通过后 `bun run start`。
 
 ## 5. Docker 部署
 
-服务仓库提供运行时基础镜像 `infra/agent-runtime-base`（Bun、Node、Go、Python、Git 等）。项目仓库按 submodule 方式依赖服务，在自己的 Dockerfile 里基于它构建：
+服务仓库提供运行时基础镜像 `infra/agent-runtime-base`（Bun、Node、Go、Python、Git 等）。项目仓库按 Release 包依赖服务（Web Studio 已在包里），在自己的 Dockerfile 里基于它构建：
 
 ```dockerfile
 FROM agent-orchestrator-runtime-base:local
 WORKDIR /app
 COPY . .
-RUN bun install --frozen-lockfile \
- && cd agent-orchestrator/web && bun install --frozen-lockfile && bun run build
+RUN bun install --frozen-lockfile
 RUN chown -R agent:agent /app
 USER agent
 EXPOSE 7070
-CMD ["bun", "agent-orchestrator/src/cli.ts", "start"]
+CMD ["bun", "run", "start"]
 ```
 
 - 基础镜像先构建一次：`docker buildx build --load -t agent-orchestrator-runtime-base:local infra/agent-runtime-base`（在服务仓库里执行）。
 - `.env` 与项目的 `.env` 不进镜像，在运行时注入（环境变量、挂载或 secrets）。
 - 数据目录（`storage.dataDir`）挂成卷。
-- 使用 PostgreSQL 时，升级前先执行一次 `bun agent-orchestrator/src/cli.ts db migrate`。
+- 使用 PostgreSQL 时，升级前先执行一次 `bun run db:migrate`。
 - **运行服务的用户必须持有运行时凭据（`~/.codex`、`~/.claude` 等）和 SSH 密钥**，否则会话会静默失去认证。
 
 ## 6. 验证
 
 ```bash
-curl http://127.0.0.1:7070/healthz        # {"status":"ok"}
+curl http://127.0.0.1:7070/healthz        # {"status":"ok","version":"0.1.0"}
 curl http://127.0.0.1:7070/api/v1/projects
 ```
 
@@ -131,7 +129,7 @@ curl http://127.0.0.1:7070/api/v1/projects
 
 | 现象 | 原因 | 处理方式 |
 | --- | --- | --- |
-| 访问 `/` 返回 404 | 包内的 `web/dist/index.html` 尚未构建 | 在服务仓库的 `web/` 下执行 `bun run build`，无需重启 |
+| 访问 `/` 返回 404 | 链接本地服务仓库时，`web/dist/index.html` 尚未构建（Release 包里已带） | 在服务仓库的 `web/` 下执行 `bun run build`，无需重启 |
 | 某个项目没有加载 | `project.ts` 缺失、导出不对或校验失败 | 执行 `bun run check`，或看启动日志里的 `project not loaded` |
 | 配了 `auth.token` 接口仍不鉴权 | `auth.allowUnauthenticated` 默认 `true` | 显式设为 `false` |
 | 新建会话报认证失败 | 以错误的系统用户运行，读不到登录凭据 | 换成持有 `~/.codex` / `~/.claude` / SSH 密钥的用户 |

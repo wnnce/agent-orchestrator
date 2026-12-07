@@ -358,6 +358,21 @@ docs: design the project runtime split
   unrelated user changes.
 - Create commits only when asked. Do not amend, rebase, push, or force-push unless asked.
 
+## Releases
+
+The package is not published to npm. Pushing a tag `vX.Y.Z` runs `release.yml`: the checks, then
+a GitHub Release with the packed `agent-orchestrator-X.Y.Z.tgz` (source, migrations and the built
+web UI), which project repositories depend on by URL. A tag with a prerelease part
+(`vX.Y.Z-rc.N`) makes a prerelease and may point at any branch; a release tag must be on `main`.
+
+- The tag is the only source of the version: the workflow writes it into the packed
+  `package.json`, and the repository keeps `0.0.0-dev`. Do not bump the version in a commit.
+- Rc and release builds are the same code. What differs between deployments (log level, tracing)
+  is configuration, never a build flag.
+- The running version is in the startup log, `GET /healthz`, and the `service.version` trace
+  attribute.
+- Tag and push only when the user asks.
+
 ## Pull Requests
 
 Only create a pull request when the user explicitly asks. Use the `label: title` format for the

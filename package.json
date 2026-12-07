@@ -1,6 +1,6 @@
 {
   "name": "agent-orchestrator",
-  "version": "0.1.0",
+  "version": "0.0.0-dev",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
@@ -11,6 +11,11 @@
   "bin": {
     "orchestrator": "./src/cli.ts"
   },
+  "files": [
+    "src",
+    "database",
+    "web/dist"
+  ],
   "workspaces": [
     "example"
   ],
