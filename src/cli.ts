@@ -5,23 +5,31 @@
  */
 import { parseArgs } from "node:util";
 import { checkProjects } from "./application/project/check.ts";
+import { releaseChannelSchema } from "./application/upgrade/channels.ts";
+import { PACKAGE_NAME, upgradePackage } from "./application/upgrade/upgrade.ts";
 import { startOrchestrator } from "./orchestrator.ts";
 import { loadConfig } from "./platform/config/config.ts";
+import { httpClient } from "./platform/http/client.ts";
 import { migrateDatabase } from "./platform/persistence/migrate.ts";
 
 const DEFAULT_CONFIG = "orchestrator.config.ts";
 
-const USAGE = `Usage: orchestrator <command> [--config <file>]
+const USAGE = `Usage: orchestrator <command> [options]
 
 Commands:
   start        start the service
   db migrate   apply the database migrations
   check        load the configuration and all project code without starting anything,
                and report what fails to load
+  upgrade      move the ${PACKAGE_NAME} dependency in ./package.json to the newest release
+               of its channel and install it
 
 Options:
-  -c, --config <file>   the service configuration (default: ${DEFAULT_CONFIG})
-  -h, --help            show this help`;
+  -c, --config <file>          the service configuration (default: ${DEFAULT_CONFIG})
+      --channel <latest|next>  upgrade: follow this channel from now on (default: the one in
+                               package.json, else latest)
+      --dry-run                upgrade: show the release without changing anything
+  -h, --help                   show this help`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -29,6 +37,8 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       config: { type: "string", short: "c", default: DEFAULT_CONFIG },
+      channel: { type: "string" },
+      "dry-run": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -44,6 +54,8 @@ async function main(argv: string[]): Promise<number> {
       return migrate(values.config);
     case "check":
       return check(values.config);
+    case "upgrade":
+      return upgrade(values.channel, values["dry-run"]);
     default:
       console.error(`unknown command: ${command}\n\n${USAGE}`);
       return 2;
@@ -90,6 +102,44 @@ async function check(configFile: string): Promise<number> {
   console.error(`\n${report.problems.length} problems:`);
   for (const problem of report.problems) console.error(`- ${problem}`);
   return 1;
+}
+
+async function upgrade(channelOption: string | undefined, dryRun: boolean): Promise<number> {
+  const parsed = releaseChannelSchema.optional().safeParse(channelOption);
+  if (!parsed.success) {
+    console.error(`--channel must be one of: ${releaseChannelSchema.options.join(", ")}`);
+    return 2;
+  }
+  const channel = parsed.data;
+  const result = await upgradePackage(
+    { dir: process.cwd(), channel, dryRun },
+    {
+      http: httpClient,
+      githubToken: process.env.GITHUB_TOKEN || process.env.GH_TOKEN,
+      install: installDependencies,
+    },
+  );
+  const release = `v${result.version} (${result.channel})`;
+  if (!result.changed) {
+    console.log(`${PACKAGE_NAME} is already on ${release}`);
+  } else if (dryRun) {
+    console.log(`${PACKAGE_NAME} would move to ${release}: ${result.to}`);
+  } else {
+    console.log(
+      `${PACKAGE_NAME} moved to ${release}; check it, then commit package.json and bun.lock`,
+    );
+  }
+  return 0;
+}
+
+async function installDependencies(dir: string): Promise<void> {
+  const install = Bun.spawn([process.execPath, "install"], {
+    cwd: dir,
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+  const code = await install.exited;
+  if (code !== 0) throw new Error(`bun install failed with exit code ${code}`);
 }
 
 let exitCode: number;

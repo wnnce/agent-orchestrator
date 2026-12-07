@@ -27,6 +27,7 @@ export default defineConfig({
 ```
 
 - `orchestrator start` / `check` / `db migrate` 默认读取当前目录的 `orchestrator.config.ts`，可用 `--config <file>`（`-c`）指定。
+- `orchestrator upgrade [--channel latest|next] [--dry-run]` 不读配置：它把当前目录 `package.json` 里的 `agent-orchestrator` 依赖换成所跟随通道的最新 Release 包并安装，见[快速开始](../guides/getting-started.md)。
 - 文件必须 `export default` 配置；其中的相对路径按配置文件所在目录解析。
 - 密钥从环境变量读取，不写进代码。Bun 启动时会自动加载工作目录下的 `.env`。
 - 读自环境变量的空字符串视同未设置。

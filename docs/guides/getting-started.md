@@ -91,7 +91,16 @@ bun run start
      }
      ```
 
-     `bun.lock` 会记下包的校验和。升级服务就是改 URL 里的版本号，`bun install` 后提交 `bun.lock`。`vX.Y.Z-rc.N` 是预发布版本，用来在正式发布前试用。
+     依赖始终是某一个版本的固定 URL，`bun.lock` 记下它的校验和，部署按 lockfile 安装，装到的就是这一个包。
+
+     升级用 `orchestrator upgrade`（可在 `package.json` 里加脚本 `"upgrade": "bun node_modules/agent-orchestrator/src/cli.ts upgrade"`）。它按项目跟随的通道找到最新版本，把依赖改成那个版本的 URL，再执行 `bun install`；之后跑 `bun run check`，提交 `package.json` 和 `bun.lock`。
+
+     | 通道 | 跟随 | 例子 |
+     | --- | --- | --- |
+     | `latest`（默认） | 最新的正式版 | 已有 1.1.0、1.2.0-rc.1 时是 1.1.0 |
+     | `next` | 所有版本里最新的一个，含预发布版 `vX.Y.Z-rc.N` | 已有 1.1.0-rc.2、1.1.0 时是 1.1.0；再发 1.1.1-rc.1 后是它 |
+
+     通道记在 `package.json` 的 `"agentOrchestrator": { "channel": "next" }`；`orchestrator upgrade --channel next` 切换通道并记下来，`--dry-run` 只显示会升级到哪个版本。命令通过 GitHub API 查询 Release，未登录时每小时限 60 次，设置了 `GITHUB_TOKEN`（或 `GH_TOKEN`）会带上。
 
 4. `bun run check` 通过后 `bun run start`。
 

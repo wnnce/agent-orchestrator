@@ -40,7 +40,7 @@ higher one; `tests/architecture.test.ts` enforces this.
 | 3 | `src/agents/` | Agent runtime adapters, the runtime and tool contracts they implement, skill mounting |
 | 4 | `src/core/` | The orchestration core: `session`, `context`, `events`, `modules`, `prompt`, `tools`, `extensions` |
 | 5 | `src/features/` | Project code with its own engine: `tasks`, `pipelines`, `hooks`, `listeners` |
-| 6 | `src/application/` | Assembly and use cases: `project`, `services`, `router`, `agent-tools` |
+| 6 | `src/application/` | Assembly and use cases: `project`, `services`, `router`, `agent-tools`, `upgrade` |
 | 7 | `src/interfaces/` | Entry points: `gateway`, `channels` |
 
 - Modules inside a layer may depend on each other but never in a cycle. The modules under
@@ -52,7 +52,7 @@ higher one; `tests/architecture.test.ts` enforces this.
 - `src/orchestrator.ts` is the composition root: `startOrchestrator(config)` loads the projects,
   creates the `Store`, `SessionManager`, `SessionStream`, `ProjectManager`, chat channels, the
   application services, and the HTTP `Gateway`, and owns startup and shutdown order.
-- `src/cli.ts` is the `orchestrator` command (`start`, `db migrate`, `check`): it loads
+- `src/cli.ts` is the `orchestrator` command (`start`, `db migrate`, `check`, `upgrade`): it loads
   `orchestrator.config.ts` and calls into the rest. These two files sit above every layer.
 
 ### Interfaces
@@ -86,6 +86,8 @@ higher one; `tests/architecture.test.ts` enforces this.
   tasks and sessions for agents, and `AgentTools`, which binds the project's tools to a session.
   Built-in tool names and parameters are referenced by project prompts; do not rename them
   casually.
+- `src/application/upgrade/`: `orchestrator upgrade`, which moves a project repository's
+  dependency to the newest release of its channel (see Releases).
 
 ### Core
 
@@ -371,6 +373,11 @@ web UI), which project repositories depend on by URL. A tag with a prerelease pa
   is configuration, never a build flag.
 - The running version is in the startup log, `GET /healthz`, and the `service.version` trace
   attribute.
+- Project repositories follow a channel: `latest` (the highest release) or `next` (the highest
+  version of all, prereleases included). `orchestrator upgrade` (`src/application/upgrade/`)
+  moves their dependency to that release's fixed URL; a floating URL would break
+  `bun install --frozen-lockfile` with an integrity error after every release. `release.yml`
+  marks a release as GitHub's "Latest" only when it is the highest one.
 - Tag and push only when the user asks.
 
 ## Pull Requests

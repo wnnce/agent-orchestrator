@@ -161,7 +161,7 @@ Repository layout:
 
 ```text
 src/
-  cli.ts          The orchestrator command: start, db migrate, check
+  cli.ts          The orchestrator command: start, db migrate, check, upgrade
   orchestrator.ts startOrchestrator(): assembles and starts the service
   sdk/            agent-orchestrator/sdk, the only module project code imports
   domain/         Shared types, schemas, errors and events

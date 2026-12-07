@@ -159,7 +159,7 @@ cd web && bun run check   # 前端格式检查、单测、类型检查和构建
 
 ```text
 src/
-  cli.ts          orchestrator 命令：start、db migrate、check
+  cli.ts          orchestrator 命令：start、db migrate、check、upgrade
   orchestrator.ts startOrchestrator()：装配并启动服务
   sdk/            agent-orchestrator/sdk，项目代码唯一导入的模块
   domain/         共享类型、schema、错误与事件

@@ -33,7 +33,7 @@
 
 1. **同步代码时保留运行时数据**：切勿覆盖项目仓库的 `.env`、`.data/`、各项目下的 `.env` 和 `repos/`。
 2. **链接本地服务仓库、只改了前端 `web/` 时**：在服务的 `web/` 下执行 `bun run build` 生成 `web/dist/` 即可，`Gateway` 直接从磁盘读取静态文件，**不需要重启后端**。
-3. **升级服务版本时**（项目仓库的 `package.json` 里把 Release 包 URL 换成新版本，`bun install` 后提交 `bun.lock`）：
+3. **升级服务版本时**：先在项目仓库里执行 `orchestrator upgrade`（按 `latest` / `next` 通道把依赖换成最新版本的 Release 包并安装，见[快速开始](getting-started.md)），检查通过后提交 `package.json` 和 `bun.lock`。部署的机器上：
 
 ```bash
 bun install --frozen-lockfile
