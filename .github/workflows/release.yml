@@ -75,7 +75,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.tag.outputs.prerelease }}
+        # GitHub's "Latest" badge goes to the highest release, so a patch to an older line (1.0.x
+        # after 1.1.0) does not take it. `orchestrator upgrade` picks channels the same way.
         run: |
           flags=(--repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag)
-          if [[ $PRERELEASE == true ]]; then flags+=(--prerelease); fi
+          if [[ $PRERELEASE == true ]]; then
+            flags+=(--prerelease)
+          else
+            highest=$(
+              {
+                gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+                  --limit 100 --json tagName --jq '.[].tagName'
+                echo "$TAG"
+              } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1
+            )
+            if [[ $highest == "$TAG" ]]; then flags+=(--latest); else flags+=(--latest=false); fi
+          fi
           gh release create "$TAG" dist/*.tgz "${flags[@]}"
