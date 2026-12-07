@@ -12,7 +12,8 @@
     "generate:api": "bun run scripts/generate-api.ts",
     "format": "prettier --write src scripts",
     "formatCheck": "prettier --check src scripts",
-    "check": "bun run formatCheck && bun run lint && bun test && bun run build"
+    "static": "tsc && bun run formatCheck && bun run lint",
+    "check": "bun run static && bun test && bun run build"
   },
   "dependencies": {
     "@radix-ui/colors": "^3.0.0",

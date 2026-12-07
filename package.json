@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "exports": {
     ".": "./src/orchestrator.ts",
     "./sdk": "./src/sdk/index.ts"
@@ -19,7 +20,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p example",
     "lint": "biome lint --diagnostic-level=error src scripts tests example",
     "test": "bun test",
-    "check": "bun run typecheck && bun run lint && bun run formatCheck && bun test",
+    "static": "bun run typecheck && bun run lint && bun run formatCheck",
+    "check": "bun run static && bun test",
     "generate:codex": "codex app-server generate-ts --out src/agents/codex/generated",
     "generate:openapi": "bun run scripts/generate-openapi.ts",
     "format": "prettier --write src scripts tests example",

@@ -293,8 +293,10 @@ cd example && bun run check   # orchestrator check: load every example project's
 cd web && bun run check   # web format, unit tests, type check, and production build
 ```
 
-CI runs the backend and web checks in separate workflows, each only when its files change. Pushes
-to `main` and pull requests run every step; pushes to other branches skip the tests.
+CI (`.github/workflows/`) runs on pushes to `main` and on pull requests; pushes to other branches
+run nothing. `ci.yml` checks the commit messages, then calls `checks.yml`, whose three jobs run in
+parallel over both the service and the web app: typecheck, lint and format (`bun run static`),
+tests, and the build (web build plus `bun pm pack`). `pr-title.yml` checks the pull request title.
 
 Before handoff, run every check the change affects (always `bun run check`; `orchestrator check`
 on `example/` for anything project code or configuration uses; the web tests and build for
@@ -344,6 +346,9 @@ test: cover agent runtime settings and idle session slots
 docs: design the project runtime split
 ```
 
+- `scripts/check-commit-message.ts` enforces the format in CI for every commit pushed to `main`
+  or in a pull request, and for pull request titles. Pull requests are squash-merged with their
+  title as the commit subject.
 - Make atomic commits: one coherent change each, independently understandable and, where
   practical, passing the checks. Do not split tightly coupled changes just to add commits, and do
   not mix unrelated cleanup into a feature or fix.

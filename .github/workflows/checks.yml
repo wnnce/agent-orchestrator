@@ -1,0 +1,85 @@
+name: Checks
+
+# The checks every change goes through, called by ci.yml and release.yml. The service and the web
+# app are checked together: a skipped workflow would leave a required check waiting forever.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version written into the package before packing; empty outside a release.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck, lint, format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Service
+        run: bun run static
+
+      - name: Web
+        working-directory: web
+        run: bun run static
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Service
+        run: bun test
+
+      - name: Web
+        working-directory: web
+        run: bun test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Set the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: bun pm pkg set version="$VERSION"
+
+      - name: Build the web app
+        working-directory: web
+        run: bun run build
+
+      # The package ships the built web UI, so a package without it is a broken release.
+      - name: Pack
+        run: |
+          file=$(bun pm pack --destination dist/package --quiet)
+          tar -tzf "dist/package/$(basename "$file")" | grep -qx 'package/web/dist/index.html' ||
+            { echo "::error::the package does not contain web/dist/index.html"; exit 1; }
+
+      - name: Upload the package
+        if: inputs.version != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist/package/*.tgz
+          if-no-files-found: error
+          retention-days: 7
