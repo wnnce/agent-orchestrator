@@ -17,7 +17,7 @@ import {
   TracerProvider,
   type SpanProcessor,
 } from "@opentelemetry/sdk-trace";
-import type { TracingConfig } from "../config/service.ts";
+import { PACKAGE_VERSION, type TracingConfig } from "../config/service.ts";
 import type { Logger } from "./logger.ts";
 
 const DEFAULT_SERVICE_NAME = "agent-orchestrator";
@@ -44,7 +44,10 @@ export function setupTelemetry(
 
   // Later sources win: built-in default, then OTEL_SERVICE_NAME / OTEL_RESOURCE_ATTRIBUTES,
   // then the service configuration.
-  const resource = resourceFromAttributes({ "service.name": DEFAULT_SERVICE_NAME })
+  const resource = resourceFromAttributes({
+    "service.name": DEFAULT_SERVICE_NAME,
+    "service.version": PACKAGE_VERSION,
+  })
     .merge(detectResources({ detectors: [envDetector] }))
     .merge(
       resourceFromAttributes({

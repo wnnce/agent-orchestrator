@@ -34,7 +34,14 @@ export const healthzRoute = createRoute({
   summary: "Liveness health check",
   security: [],
   responses: {
-    200: jsonContent(z.object({ status: z.literal("ok") }), "Service is alive"),
+    200: jsonContent(
+      z.object({
+        status: z.literal("ok"),
+        /** The running package's version: a release's tag version, or `0.0.0-dev`. */
+        version: z.string(),
+      }),
+      "Service is alive",
+    ),
   },
 });
 

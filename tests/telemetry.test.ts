@@ -106,6 +106,19 @@ describe("telemetry setup", () => {
     expect(JSON.parse(lines[0]!)).not.toHaveProperty("traceId");
   });
 
+  test("spans name the service and its version", async () => {
+    const { spans } = record();
+    await within("work", () => undefined);
+
+    const { version } = (await Bun.file(path.join(import.meta.dir, "../package.json")).json()) as {
+      version: string;
+    };
+    expect(spans("work")[0]!.resource.attributes).toMatchObject({
+      "service.name": "agent-orchestrator",
+      "service.version": version,
+    });
+  });
+
   test("reads the tracing section of the service config", () => {
     expect(testConfig({ tracing: { enabled: true, sampleRate: 0.25 } }).tracing).toEqual({
       enabled: true,

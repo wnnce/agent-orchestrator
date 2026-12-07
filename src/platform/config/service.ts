@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -6,6 +6,14 @@ import { notificationConfigSchema } from "../../domain/schemas.ts";
 
 /** The package's own directory: its database migrations and its built web UI live under it. */
 export const PACKAGE_ROOT = path.resolve(import.meta.dir, "../../..");
+
+/**
+ * The running package's version. A release build carries the version of its tag; a source
+ * checkout says `0.0.0-dev`.
+ */
+export const PACKAGE_VERSION = z
+  .object({ version: z.string().min(1) })
+  .parse(JSON.parse(readFileSync(path.join(PACKAGE_ROOT, "package.json"), "utf8"))).version;
 
 const optionalText = z
   .string()

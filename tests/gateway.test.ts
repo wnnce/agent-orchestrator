@@ -48,7 +48,11 @@ describe("Gateway with Hono", () => {
     const { gateway } = createTestGateway();
     const resHealth = await gateway.handle(new Request("http://localhost/healthz"));
     expect(resHealth.status).toBe(200);
-    expect(await resHealth.json()).toEqual({ status: "ok" });
+    // The version comes from the package's own package.json, which a release build rewrites.
+    const { version } = (await Bun.file(path.join(import.meta.dir, "../package.json")).json()) as {
+      version: string;
+    };
+    expect(await resHealth.json()).toEqual({ status: "ok", version });
 
     const resReady = await gateway.handle(new Request("http://localhost/readyz"));
     expect(resReady.status).toBe(200);

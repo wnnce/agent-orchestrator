@@ -2,6 +2,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { ErrorCode, NotFoundError } from "../../../domain/errors.ts";
 import { RuntimeModelCatalog } from "../../../agents/catalog.ts";
 import type { RuntimeRegistry } from "../../../agents/registry.ts";
+import { PACKAGE_VERSION } from "../../../platform/config/service.ts";
 import {
   healthzRoute,
   listRuntimeModelsRoute,
@@ -13,7 +14,9 @@ import { createOpenAPIApp } from "../openapi.ts";
 export function createHealthRouter(): OpenAPIHono {
   const router = createOpenAPIApp();
 
-  router.openapi(healthzRoute, (c) => c.json({ status: "ok" as const }, 200));
+  router.openapi(healthzRoute, (c) =>
+    c.json({ status: "ok" as const, version: PACKAGE_VERSION }, 200),
+  );
   router.openapi(readyzRoute, (c) => c.json({ status: "ready" as const }, 200));
 
   return router;

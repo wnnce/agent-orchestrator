@@ -3600,6 +3600,7 @@ export interface paths {
                         "application/json": {
                             /** @enum {string} */
                             status: "ok";
+                            version: string;
                         };
                     };
                 };

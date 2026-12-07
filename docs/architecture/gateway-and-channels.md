@@ -38,7 +38,7 @@
 
 1. **追踪与日志**：`/api/v1/*` 和 `/hooks/*` 经过 `httpTracing()`（解析 W3C `traceparent`，创建 `SERVER` span，响应头返回 `x-trace-id`）；全局路由生成或透传 `x-request-id`。
 2. **免鉴权根路由**：
-   - `GET /healthz`（`{"status":"ok"}`）、`GET /readyz`（`{"status":"ready"}`）
+   - `GET /healthz`（`{"status":"ok","version":"<运行中的版本>"}`）、`GET /readyz`（`{"status":"ready"}`）
    - `GET /openapi.json`（OpenAPI 3.1 规范）、`GET /docs`（Scalar 交互式接口文档）
    - `ALL /hooks/:projectId/:hookId`（各项目 Hook 自行验签）
 3. **`/api/v1` 鉴权分层**：

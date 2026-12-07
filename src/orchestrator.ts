@@ -6,6 +6,7 @@ import { MemorySessionStream } from "./core/session/stream.ts";
 import { createChannels } from "./interfaces/channels/index.ts";
 import { Gateway } from "./interfaces/gateway/server.ts";
 import { loadProjects, type AppConfig } from "./platform/config/config.ts";
+import { PACKAGE_VERSION } from "./platform/config/service.ts";
 import { Logger } from "./platform/observability/logger.ts";
 import { setupTelemetry } from "./platform/observability/setup.ts";
 import {
@@ -32,6 +33,7 @@ export async function startOrchestrator(config: AppConfig): Promise<Orchestrator
   const telemetry = setupTelemetry(config.tracing, { logger });
   const { storage, server } = config;
   logger.info("service bootstrap started", {
+    version: PACKAGE_VERSION,
     host: server.host,
     port: server.port,
     database: storage.databaseUrl ? "postgres" : "memory",
