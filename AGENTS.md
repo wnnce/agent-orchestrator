@@ -369,6 +369,9 @@ web UI), which project repositories depend on by URL. A tag with a prerelease pa
 
 - The tag is the only source of the version: the workflow writes it into the packed
   `package.json`, and the repository keeps `0.0.0-dev`. Do not bump the version in a commit.
+- Project repositories type-check the package's TypeScript source, so a type package that source
+  needs (such as `@types/pg`) belongs in `dependencies`, not `devDependencies`. The build job
+  checks the packed package the way a project repository uses it (`scripts/check-package.sh`).
 - Rc and release builds are the same code. What differs between deployments (log level, tracing)
   is configuration, never a build flag.
 - The running version is in the startup log, `GET /healthz`, and the `service.version` trace

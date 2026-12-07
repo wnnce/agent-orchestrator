@@ -70,10 +70,17 @@ jobs:
 
       # The package ships the built web UI, so a package without it is a broken release.
       - name: Pack
+        id: pack
         run: |
-          file=$(bun pm pack --destination dist/package --quiet)
-          tar -tzf "dist/package/$(basename "$file")" | grep -qx 'package/web/dist/index.html' ||
+          file=dist/package/$(basename "$(bun pm pack --destination dist/package --quiet)")
+          tar -tzf "$file" | grep -qx 'package/web/dist/index.html' ||
             { echo "::error::the package does not contain web/dist/index.html"; exit 1; }
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - name: Check the package as a project repository uses it
+        env:
+          PACKAGE: ${{ steps.pack.outputs.file }}
+        run: scripts/check-package.sh "$PACKAGE"
 
       - name: Upload the package
         if: inputs.version != ''
