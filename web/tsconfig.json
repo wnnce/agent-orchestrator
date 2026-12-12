@@ -20,5 +20,5 @@
     "paths": { "@/*": ["src/*"] },
     "types": ["bun"]
   },
-  "include": ["src"]
+  "include": ["src", "scripts/mock"]
 }
