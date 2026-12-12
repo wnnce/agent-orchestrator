@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { PipelineNodeRunRecord, PipelineRunDetail, PipelineRunRecord } from "@/api/types";
-import { runLinks, runPermissions, runTiming, selectView } from "./runModel";
+import {
+  activeStageName,
+  isViewingActiveHumanNode,
+  isViewingActiveNode,
+  runLinks,
+  runPermissions,
+  runTiming,
+  selectView,
+  waitPreviewLine,
+} from "./runModel";
 
 const at = "2026-01-01T00:00:00Z";
 const end = "2026-01-01T00:01:15Z";
@@ -175,5 +184,38 @@ describe("runLinks", () => {
       { url: "https://x/pr/1", label: "PR #1" },
     ]);
     expect(result.branch).toBe("feat/x");
+  });
+});
+
+describe("wait view helpers", () => {
+  test("detects active human node view vs agent node or overview", () => {
+    const wait = {
+      kind: "approval" as const,
+      summary: "Please review rollout",
+      proposal: { action: "next" as const },
+    };
+    const humanWaiting = detail(
+      { status: "waiting_human" },
+      { executorType: "human", status: "waiting_human", humanWait: wait },
+    );
+    const activeView = selectView(humanWaiting, null);
+    expect(isViewingActiveNode(humanWaiting, activeView)).toBe(true);
+    expect(isViewingActiveHumanNode(humanWaiting, activeView)).toBe(true);
+    expect(isViewingActiveHumanNode(humanWaiting, { kind: "overview" })).toBe(false);
+    expect(isViewingActiveHumanNode(humanWaiting, selectView(humanWaiting, "nr1"))).toBe(false);
+
+    const agentWaiting = detail(
+      { status: "waiting_human" },
+      { executorType: "agent", status: "waiting_human", humanWait: wait },
+    );
+    expect(isViewingActiveNode(agentWaiting, selectView(agentWaiting, null))).toBe(true);
+    expect(isViewingActiveHumanNode(agentWaiting, selectView(agentWaiting, null))).toBe(false);
+    expect(activeStageName(agentWaiting)).toBe("Review");
+  });
+
+  test("collapses multi-line prompts into a single-line banner preview", () => {
+    expect(waitPreviewLine("Line 1\n\n  Line 2\tLine 3  ")).toBe("Line 1 Line 2 Line 3");
+    expect(waitPreviewLine("   \n  ")).toBeUndefined();
+    expect(waitPreviewLine(undefined)).toBeUndefined();
   });
 });

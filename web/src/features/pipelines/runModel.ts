@@ -71,6 +71,42 @@ export function humanWaitOf(detail: PipelineRunDetail): PipelineHumanWait | unde
   return detail.run.status === "waiting_human" ? activeNodeRun(detail)?.humanWait : undefined;
 }
 
+/** True when the user is already looking at the currently active node attempt. */
+export function isViewingActiveNode(detail: PipelineRunDetail, view: RunView): boolean {
+  return (
+    view.kind === "node" &&
+    detail.run.activeNodeRunId !== undefined &&
+    view.nodeRun.nodeRunId === detail.run.activeNodeRunId
+  );
+}
+
+/**
+ * True when the user is viewing the active human node while it waits for a person.
+ * In that view the node canvas renders the inline decision form directly, so the top banner hides.
+ */
+export function isViewingActiveHumanNode(detail: PipelineRunDetail, view: RunView): boolean {
+  return (
+    isViewingActiveNode(detail, view) &&
+    view.kind === "node" &&
+    view.nodeRun.executorType === "human" &&
+    humanWaitOf(detail) !== undefined
+  );
+}
+
+/** Display name of the currently active node, if any. */
+export function activeStageName(detail: PipelineRunDetail): string | undefined {
+  const active = activeNodeRun(detail);
+  const nodeId = active?.nodeId ?? detail.run.currentNodeId;
+  if (!nodeId) return undefined;
+  return runNodes(detail).find((n) => n.id === nodeId)?.name ?? nodeId;
+}
+
+/** Collapses multi-line wait copy into a single-line preview for the collapsed top banner. */
+export function waitPreviewLine(text?: string | undefined): string | undefined {
+  const clean = text?.trim().replace(/\s+/g, " ");
+  return clean || undefined;
+}
+
 export interface RunPermissions {
   approve: boolean;
   /** Only an agent can rework what it proposed. */

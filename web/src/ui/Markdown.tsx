@@ -80,11 +80,28 @@ const components: Components = {
   ),
 };
 
+const componentsWithBreaks: Components = {
+  ...components,
+  p: ({ children }) => <p className="my-2 whitespace-pre-line first:mt-0 last:mb-0">{children}</p>,
+  li: ({ children }) => <li className="whitespace-pre-line">{children}</li>,
+};
+
 /** Renders agent or user Markdown, including while it streams in. */
-export function Markdown({ content, className }: { content: string; className?: string }) {
+export function Markdown({
+  content,
+  className,
+  preserveBreaks = false,
+}: {
+  content: string;
+  className?: string;
+  /** Keep single line breaks inside paragraphs and list items (for plain or mixed prompts). */
+  preserveBreaks?: boolean;
+}) {
   return (
     <div className={cn("min-w-0 text-body break-words text-fg", className)}>
-      <Streamdown components={components}>{content}</Streamdown>
+      <Streamdown components={preserveBreaks ? componentsWithBreaks : components}>
+        {content}
+      </Streamdown>
     </div>
   );
 }

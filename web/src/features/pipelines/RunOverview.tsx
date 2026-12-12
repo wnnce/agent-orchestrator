@@ -127,16 +127,18 @@ export function RunOverview({
           </span>
         </div>
         {run.outcome ? (
-          <p className="text-body leading-relaxed text-fg">
+          <p className="text-body leading-relaxed break-words whitespace-pre-wrap text-fg">
             <span className="text-fg-muted">{run.outcome.actorId ?? run.outcome.actorType}: </span>
             {run.outcome.summary}
             {run.outcome.reason && run.outcome.reason !== run.outcome.summary && (
-              <span className="mt-1 block text-small text-fg-muted">{run.outcome.reason}</span>
+              <span className="mt-1 block text-small break-words whitespace-pre-wrap text-fg-muted">
+                {run.outcome.reason}
+              </span>
             )}
           </p>
         ) : (
           (run.statusSummary || latest) && (
-            <p className="text-body leading-relaxed text-fg">
+            <p className="text-body leading-relaxed break-words whitespace-pre-wrap text-fg">
               {run.statusSummary || latest?.context.summary || latest?.context.reason}
             </p>
           )

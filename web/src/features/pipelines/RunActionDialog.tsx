@@ -7,6 +7,7 @@ import { Checkbox } from "@/ui/Checkbox";
 import { Dialog } from "@/ui/Dialog";
 import { Field } from "@/ui/Field";
 import { Input, Textarea } from "@/ui/Input";
+import { Markdown } from "@/ui/Markdown";
 import { Select } from "@/ui/Select";
 import { InputFields, useInputForm } from "./InputForm";
 import { activeNodeRun, humanWaitOf, runNodes } from "./runModel";
@@ -115,23 +116,32 @@ export function RunActionDialog({
     if (built) action.mutate(built, { onSuccess: onClose });
   };
   const { titleKey, submitKey, danger } = TITLES[kind];
+  const contextText =
+    kind === "respond" && wait?.kind === "input"
+      ? wait.question
+      : kind === "approve" || kind === "revise" || kind === "reject"
+        ? wait?.kind === "input"
+          ? wait.question
+          : wait?.summary
+        : kind === "retry"
+          ? (active?.errorMessage ?? detail.run.statusSummary)
+          : undefined;
+  const shortDescription =
+    kind === "approve" && proposal?.action === "prev"
+      ? t("pipelines.loopLimitConfirmDesc", {
+          target: nodeName(nodes, proposal.targetNodeId),
+          count: proposal.loop.count,
+          max: proposal.loop.max,
+        })
+      : undefined;
 
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={t(titleKey)}
-      description={
-        kind === "respond" && wait?.kind === "input"
-          ? wait.question
-          : kind === "approve" && proposal?.action === "prev"
-            ? t("pipelines.loopLimitConfirmDesc", {
-                target: nodeName(nodes, proposal.targetNodeId),
-                count: proposal.loop.count,
-                max: proposal.loop.max,
-              })
-            : wait?.summary
-      }
+      description={shortDescription}
+      className={fields.length > 0 || Boolean(contextText) ? "lg:max-w-2xl" : undefined}
       footer={
         <>
           <Button onClick={onClose}>{t("common.back")}</Button>
@@ -153,6 +163,11 @@ export function RunActionDialog({
           submit();
         }}
       >
+        {contextText && (
+          <div className="max-h-56 overflow-y-auto rounded-md border border-border-subtle bg-muted/40 px-3.5 py-3">
+            <Markdown content={contextText} preserveBreaks className="text-small leading-relaxed" />
+          </div>
+        )}
         {fields.length > 0 && <InputFields fields={fields} form={form} />}
         {kind === "approve" && (
           <Field label={t("pipelines.noteLabel")} hint={t("pipelines.noteHint")} htmlFor="act-note">

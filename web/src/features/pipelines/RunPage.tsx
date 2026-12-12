@@ -1,15 +1,4 @@
-import {
-  CircleStop,
-  Info,
-  MoreHorizontal,
-  PanelLeft,
-  PanelRight,
-  PenLine,
-  RotateCcw,
-  ShieldCheck,
-  Undo2,
-  XOctagon,
-} from "lucide-react";
+import { CircleStop, Info, MoreHorizontal, PanelLeft, PanelRight, XOctagon } from "lucide-react";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { paths } from "@/app/paths";
@@ -23,7 +12,6 @@ import { useIsDesktop } from "@/lib/useBreakpoint";
 import { usePipelineRun, useRunActions } from "@/queries/pipelines";
 import { useCurrentProject } from "@/queries/projects";
 import { StatusBadge } from "@/ui/Badge";
-import { Button } from "@/ui/Button";
 import { DropdownMenu, type MenuItem } from "@/ui/DropdownMenu";
 import { Loading } from "@/ui/EmptyState";
 import { IconButton } from "@/ui/IconButton";
@@ -32,7 +20,13 @@ import { HumanWaitBar } from "./HumanWaitBar";
 import { NodePanel } from "./NodePanel";
 import { RunActionDialog, type RunActionKind } from "./RunActionDialog";
 import { RunInfo } from "./RunInfo";
-import { humanWaitOf, runPermissions, selectView } from "./runModel";
+import {
+  humanWaitOf,
+  isViewingActiveHumanNode,
+  isViewingActiveNode,
+  runPermissions,
+  selectView,
+} from "./runModel";
 import { RunOverview } from "./RunOverview";
 import { StageDrawerBar, StageList } from "./StageNav";
 
@@ -57,6 +51,8 @@ export function RunPage() {
   const { run } = detail;
   const view = selectView(detail, params.get("node"));
   const can = runPermissions(detail);
+  const viewingActive = isViewingActiveNode(detail, view);
+  const showWaitBar = !isViewingActiveHumanNode(detail, view);
   const select = (target: string) => {
     const next = new URLSearchParams(params);
     next.set("node", target);
@@ -64,24 +60,6 @@ export function RunPage() {
   };
 
   const overflowMenu: MenuItem[] = [
-    ...(!isDesktop && can.approve
-      ? [
-          {
-            label: t("sessions.approve"),
-            icon: <ShieldCheck />,
-            onSelect: () => setDialog("approve"),
-          },
-        ]
-      : []),
-    ...(!isDesktop && can.revise
-      ? [{ label: t("pipelines.revise"), icon: <PenLine />, onSelect: () => setDialog("revise") }]
-      : []),
-    ...(!isDesktop && can.reject
-      ? [{ label: t("pipelines.reject"), icon: <Undo2 />, onSelect: () => setDialog("reject") }]
-      : []),
-    ...(!isDesktop && can.retry
-      ? [{ label: t("common.retry"), icon: <RotateCcw />, onSelect: () => setDialog("retry") }]
-      : []),
     ...(can.finish
       ? [
           {
@@ -123,36 +101,6 @@ export function RunPage() {
           <>
             {isDesktop && (
               <>
-                {can.approve && (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    icon={<ShieldCheck />}
-                    onClick={() => setDialog("approve")}
-                  >
-                    {t("sessions.approve")}
-                  </Button>
-                )}
-                {can.revise && (
-                  <Button size="sm" icon={<PenLine />} onClick={() => setDialog("revise")}>
-                    {t("pipelines.revise")}
-                  </Button>
-                )}
-                {can.reject && (
-                  <Button size="sm" icon={<Undo2 />} onClick={() => setDialog("reject")}>
-                    {t("pipelines.reject")}
-                  </Button>
-                )}
-                {can.retry && (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    icon={<RotateCcw />}
-                    onClick={() => setDialog("retry")}
-                  >
-                    {t("common.retry")}
-                  </Button>
-                )}
                 <IconButton
                   size="sm"
                   label={stagesOpen ? t("pipelines.hideStages") : t("pipelines.showStages")}
@@ -213,7 +161,14 @@ export function RunPage() {
             </div>
           </ResizablePane>
         )}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          {showWaitBar && (
+            <HumanWaitBar
+              detail={detail}
+              viewingActiveNode={viewingActive}
+              onJumpToActive={run.activeNodeRunId ? () => select(run.activeNodeRunId!) : undefined}
+            />
+          )}
           {view.kind === "overview" ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-3xl px-4 py-5 lg:px-6">
@@ -221,9 +176,13 @@ export function RunPage() {
               </div>
             </div>
           ) : (
-            <NodePanel key={view.nodeRun.nodeRunId} detail={detail} nodeRun={view.nodeRun} />
+            <NodePanel
+              key={view.nodeRun.nodeRunId}
+              detail={detail}
+              nodeRun={view.nodeRun}
+              onAction={setDialog}
+            />
           )}
-          <HumanWaitBar detail={detail} onAction={setDialog} />
         </div>
         <ResponsivePanel
           name="run"

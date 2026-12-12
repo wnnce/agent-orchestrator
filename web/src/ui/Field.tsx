@@ -27,9 +27,9 @@ export function Field({
       </label>
       {children}
       {error ? (
-        <p className="text-caption text-danger-text">{error}</p>
+        <p className="text-caption break-words text-danger-text">{error}</p>
       ) : hint ? (
-        <p className="text-caption text-fg-muted">{hint}</p>
+        <p className="text-caption break-words whitespace-pre-line text-fg-muted">{hint}</p>
       ) : null}
     </div>
   );
