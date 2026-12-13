@@ -8,7 +8,7 @@ import type {
   EnqueuedNotification,
   NotificationMessage,
   NotificationOptions,
-  NotificationResult,
+  NotificationReceipt,
 } from "./types.ts";
 import { NotificationHub } from "./hub.ts";
 
@@ -24,51 +24,47 @@ export class NotificationOutbox {
   ) {}
 
   /**
-   * Enqueue a notification into the in-memory queue.
-   * Immediately triggers reactive background dispatch without blocking caller or polling DB.
+   * Queues `message` for the channels it goes to and returns at once; delivery happens in the
+   * background, once, and is recorded in the store.
    */
-  async queue(
+  queue(
     projectId: string,
     origin: OriginRef | undefined,
-    configs: NotificationConfig[] | undefined,
+    configs: readonly NotificationConfig[] | undefined,
     message: NotificationMessage,
     options?: NotificationOptions,
-  ): Promise<string | undefined> {
-    const targets = this.hub.filterConfigs(configs, options);
+  ): NotificationReceipt {
+    const targets = this.hub.select(configs, message, options);
+    const fields = {
+      projectId,
+      ...(origin ? { originKind: origin.kind, originId: origin.id } : {}),
+      target: options?.target ?? "all",
+      level: message.level ?? "info",
+    };
     if (targets.length === 0) {
-      this.logger.debug("no matching notification configs to queue", {
-        projectId,
-        ...(origin ? { originKind: origin.kind, originId: origin.id } : {}),
-        target: options?.target ?? "all",
-      });
-      return undefined;
+      this.logger.debug("no notification channel matched", fields);
+      return { queued: false, targets: [] };
     }
 
     const deliveryId = `delivery_${crypto.randomUUID()}`;
-    const item: EnqueuedNotification = {
+    this.queueBuffer.push({
       deliveryId,
       projectId,
       ...(origin ? { origin } : {}),
-      configs: targets,
+      targets,
       message,
-      options,
       trace: currentTrace(),
-    };
-
-    this.queueBuffer.push(item);
-    this.logger.info("notification enqueued to memory queue", {
-      projectId,
-      ...(origin ? { originKind: origin.kind, originId: origin.id } : {}),
+    });
+    this.logger.info("notification queued", {
+      ...fields,
       deliveryId,
-      providerCount: targets.length,
-      target: options?.target ?? "all",
+      channels: targets.length,
       queueLength: this.queueBuffer.length,
     });
 
-    // Reactive trigger: immediately pump memory queue (0ms latency, zero sleep). The pump belongs
-    // to no caller's trace; each delivery continues the trace of whoever sent it.
+    // The pump belongs to no caller's trace; each delivery continues the trace of whoever sent it.
     void background(() => this.processNext());
-    return deliveryId;
+    return { queued: true, deliveryId, targets: targets.map((config) => config.name) };
   }
 
   /**
@@ -91,7 +87,7 @@ export class NotificationOutbox {
           attributes: {
             "project.id": item.projectId,
             "notification.delivery_id": item.deliveryId,
-            "notification.targets": item.configs.length,
+            "notification.targets": item.targets.length,
           },
         },
         () => this.dispatchItem(item),
@@ -105,29 +101,9 @@ export class NotificationOutbox {
     }
   }
 
-  /**
-   * Dispatches the notification immediately via NotificationHub,
-   * then asynchronously persists the delivery audit record to Store.
-   * No retry on failure.
-   */
+  /** Sends once to every target, then records the delivery. Failures are recorded, not retried. */
   private async dispatchItem(item: EnqueuedNotification): Promise<void> {
-    let result: NotificationResult;
-    try {
-      result = await this.hub.send(item.configs, item.message);
-    } catch (err) {
-      result = {
-        total: item.configs.length,
-        sent: 0,
-        failed: item.configs.length,
-        details: item.configs.map((c) => ({
-          name: c.name,
-          type: c.type,
-          success: false,
-          error: String(err),
-        })),
-      };
-    }
-
+    const result = await this.hub.send(item.targets, item.message);
     const status: "sent" | "partial" | "failed" =
       result.failed === 0 ? "sent" : result.sent === 0 ? "failed" : "partial";
 
@@ -135,7 +111,6 @@ export class NotificationOutbox {
       id: item.deliveryId,
       projectId: item.projectId,
       ...(item.origin ? { originKind: item.origin.kind, originId: item.origin.id } : {}),
-      configs: item.configs,
       message: item.message,
       status,
       details: result.details,

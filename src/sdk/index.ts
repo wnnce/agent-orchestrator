@@ -38,6 +38,7 @@ export type {
   ProjectSessions,
   StartSessionParams,
   StartedSession,
+  StudioLinks,
   TaskState,
 } from "../core/context/types.ts";
 export type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../platform/mcp/index.ts";
@@ -56,7 +57,14 @@ export type {
   MemoryTree,
   MemoryView,
 } from "../domain/memory.ts";
-export type { NotificationMessage, NotificationOptions } from "../platform/notifications/types.ts";
+export type {
+  NotificationField,
+  NotificationLevel,
+  NotificationLink,
+  NotificationMessage,
+  NotificationOptions,
+  NotificationReceipt,
+} from "../platform/notifications/types.ts";
 
 // Agent tools: `projects/<id>/tools/`.
 export { defineTool, type ToolContext, type ToolDefinition } from "../core/tools/types.ts";

@@ -45,7 +45,6 @@ export class PostgresTaskAuditRepo {
         projectId: delivery.projectId,
         originKind: delivery.originKind ?? null,
         originId: delivery.originId ?? null,
-        configs: delivery.configs,
         message: delivery.message,
         status: delivery.status,
         details: delivery.details ?? [],

@@ -51,7 +51,7 @@ interface Harness {
   taskState: Record<string, unknown>;
 }
 
-function harness(owner?: SessionOwner): Harness {
+function harness(owner?: SessionOwner, publicUrl?: string): Harness {
   const notified: unknown[][] = [];
   const startedSessions: StartSessionParams[] = [];
   const decisions: unknown[][] = [];
@@ -61,10 +61,11 @@ function harness(owner?: SessionOwner): Harness {
     events: testEventBus(),
     memory: testMemory(project.id).memory,
     logger: new Logger({ sink: () => {} }),
+    publicUrl,
     notifications: {
-      queue: async (...args: unknown[]) => {
+      queue: (...args: unknown[]) => {
         notified.push(args);
-        return "delivery_1";
+        return { queued: true, deliveryId: "delivery_1", targets: ["log"] };
       },
     },
     artifacts: {
@@ -310,11 +311,55 @@ describe("tool audit", () => {
 describe("built-in tools", () => {
   const tools = () => new ToolRegistry(builtinTools, new Logger({ sink: () => {} }));
 
-  test("send_notification notifies as the session", async () => {
+  test("send_notification notifies as the session and says where it went", async () => {
     const h = harness();
-    await tools().call("send_notification", { title: "Done", text: "ok", level: "success" }, h.ctx);
+    const result = await tools().call(
+      "send_notification",
+      { title: "Done", body: "ok", level: "success" },
+      h.ctx,
+    );
+    expect(result.data).toEqual({ queued: true, targets: ["log"] });
     expect(h.notified[0]?.slice(0, 2)).toEqual(["shop", { kind: "session", id: "ses_1" }]);
-    expect(h.notified[0]?.[3]).toEqual({ title: "Done", text: "ok", level: "success" });
+    expect(h.notified[0]?.[3]).toEqual({ title: "Done", body: "ok", level: "success" });
+    expect(h.notified[0]?.[4]).toBeUndefined();
+  });
+
+  test("send_notification passes every part and links back to the session", async () => {
+    const h = harness(undefined, "https://agents.example.com");
+    await tools().call(
+      "send_notification",
+      {
+        title: "PR ready",
+        summary: "Tests pass",
+        fields: [{ label: "Branch", value: "agent/ses_1" }],
+        links: [{ label: "PR #7", url: "https://github.com/acme/shop/pull/7" }],
+        target: "telegram",
+      },
+      h.ctx,
+    );
+    expect(h.notified[0]?.slice(3)).toEqual([
+      {
+        title: "PR ready",
+        summary: "Tests pass",
+        fields: [{ label: "Branch", value: "agent/ses_1" }],
+        links: [
+          { label: "PR #7", url: "https://github.com/acme/shop/pull/7" },
+          { label: "查看会话", url: "https://agents.example.com/shop/sessions/ses_1" },
+        ],
+      },
+      { target: "telegram" },
+    ]);
+  });
+
+  test("send_notification refuses links that are not http(s) URLs", async () => {
+    const h = harness();
+    const result = await tools().call(
+      "send_notification",
+      { title: "x", links: [{ label: "local", url: "file:///etc/passwd" }] },
+      h.ctx,
+    );
+    expect(result.ok).toBe(false);
+    expect(h.notified).toEqual([]);
   });
 
   test("dispatch_agent_task starts a session", async () => {

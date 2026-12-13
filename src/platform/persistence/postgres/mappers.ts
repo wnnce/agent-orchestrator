@@ -128,7 +128,6 @@ export function toNotificationDelivery(row: NotificationDeliveryRow): Notificati
     projectId: row.projectId,
     ...(row.originKind !== null ? { originKind: row.originKind } : {}),
     ...(row.originId !== null ? { originId: row.originId } : {}),
-    configs: row.configs,
     message: row.message,
     status: row.status,
     details: row.details ?? [],

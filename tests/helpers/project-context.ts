@@ -33,9 +33,9 @@ export function testContextServices(
     events: testEventBus(),
     memory: testMemory(project.id).memory,
     notifications: {
-      queue: async (...args: unknown[]) => {
+      queue: (...args: unknown[]) => {
         notified.push(args);
-        return "delivery";
+        return { queued: true, deliveryId: "delivery", targets: ["test"] };
       },
     },
     artifacts: {

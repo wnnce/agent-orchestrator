@@ -524,7 +524,7 @@ describe("queued and scheduled work", () => {
     );
 
     await within("task", () =>
-      outbox.queue("p", undefined, [{ name: "ops", type: "log" }], { title: "t", text: "x" }),
+      outbox.queue("p", undefined, [{ name: "ops", type: "log" }], { title: "t" }),
     );
     await outbox.drain();
 

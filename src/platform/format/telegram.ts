@@ -15,6 +15,15 @@ export function markdownToTelegramHtml(md: string): string {
     keep(`<pre><code>${code.trim()}</code></pre>`),
   );
 
+  // Tables, which Telegram cannot show, become a monospace block without the delimiter row.
+  out = out.replace(/(?:^\|.*\|[ \t]*(?:\n|$))+/gm, (table: string) => {
+    const rows = table
+      .trimEnd()
+      .split("\n")
+      .filter((row) => !/^\|[\s:|-]+\|$/.test(row.trim()));
+    return keep(`<pre>${rows.join("\n")}</pre>`) + (table.endsWith("\n") ? "\n" : "");
+  });
+
   // Inline code `code` -> <code>code</code>
   out = out.replace(/`([^`\n]+)`/g, (_m, code: string) => keep(`<code>${code}</code>`));
 
@@ -48,7 +57,8 @@ export function markdownToTelegramHtml(md: string): string {
   out = out.replace(/^-{3,}$/gm, "──────────────");
 
   // Unordered lists - item or * item -> • item
-  out = out.replace(/^[\s]*[-*]\s+(.+)$/gm, "• $1");
+  // Only spaces before the marker: `\s` would also take the blank line before the list.
+  out = out.replace(/^[ \t]*[-*][ \t]+(.+)$/gm, "• $1");
 
   return out.replace(/\uE000(\d+)\uE001/g, (_m, index: string) => kept[Number(index)] ?? "");
 }

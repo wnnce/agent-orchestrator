@@ -41,6 +41,7 @@ export default defineConfig({
 | `server.host` | `string` | `"0.0.0.0"` | HTTP 监听地址 |
 | `server.port` | `number` | `7070` | HTTP 监听端口（`0..65535`，`0` 由系统分配） |
 | `server.webDir` | `string` | 包内的 `web/dist` | Web Studio 构建产物目录；存在 `index.html` 时托管，否则只提供 API |
+| `server.publicUrl` | `string` | — | 用户访问 Studio 的地址（如 `https://agents.example.com`）；设置后通知里会带上运行和会话的链接（`ctx.studio`），不设则不带 |
 | `logging.level` | `"debug" \| "info" \| "warn" \| "error"` | `"info"` | 日志级别 |
 | `tracing.enabled` | `boolean` | `false` | 启用 OpenTelemetry 链路追踪 |
 | `tracing.serviceName` | `string` | — | 服务名；未配时回退 `OTEL_*` 环境变量 |
@@ -91,11 +92,14 @@ export default defineConfig({
 | --- | --- | --- | --- |
 | `name` | `string` | 是 | 名称；项目级与全局按不区分大小写的 `name` 合并 |
 | `type` | `"log" \| "webhook" \| "feishu" \| "wecom" \| "telegram"` | 是 | 通道类型 |
-| `url` | `string` | 按类型 | `webhook`、`feishu`、`wecom` 的回调地址；`telegram` 可选代理地址 |
-| `secret` | `string` | 否 | `webhook` 的 Bearer 令牌、`feishu` 的加签密钥或 `telegram` 备选 Token |
-| `botToken` | `string` | 按类型 | `telegram` 的 Bot Token |
-| `chatId` | `string \| number` | 按类型 | `telegram` 的目标会话 |
+| `url` | `string` | 按类型 | `webhook`、`feishu`、`wecom` 必填，是 Webhook 地址；`telegram` 可选，是 Bot API 地址（默认 `https://api.telegram.org`） |
+| `secret` | `string` | 否 | `webhook` 的 Bearer 令牌，或 `feishu` 的加签密钥 |
+| `botToken` | `string` | 按类型 | `telegram` 必填，Bot Token |
+| `chatId` | `string \| number` | 按类型 | `telegram` 必填，目标会话 |
+| `levels` | `("info" \| "success" \| "warning" \| "error")[]` | 否 | 只接收这些等级的通知（如 `["error"]`），不设则全部接收；指定 `target` 时同样生效 |
 | `enabled` | `boolean` | 否 | 默认 `true`；`false` 时不投递（项目可以借此关掉一条全局通知） |
+
+投递记录（`notification_deliveries`）只保存每个通道的 `name`、`type` 和结果，不保存 URL、密钥或 Token。
 
 ---
 

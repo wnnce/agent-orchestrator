@@ -78,9 +78,12 @@ export default [
 
       if (startedSessions.length > 0) {
         await ctx.notify({
-          title: `[${ctx.project.id}] Started ${startedSessions.length} issue session(s)`,
-          text: `Sessions: ${startedSessions.join(", ")}`,
-          level: "info",
+          title: `${repo}：已为 ${startedSessions.length} 个 Issue 启动会话`,
+          fields: [{ label: "检查起点", value: since ?? "首次检查" }],
+          links: startedSessions.flatMap((sessionId) => {
+            const url = ctx.studio.sessionUrl(sessionId);
+            return url ? [{ label: sessionId, url }] : [];
+          }),
         });
       }
 
@@ -123,10 +126,12 @@ export default [
       });
 
       await ctx.notify({
-        title: `[${ctx.project.id}] Daily Heartbeat #${runCount}`,
-        text: `Heartbeat recorded (artifact: ${artifact.id}).`,
-        markdown: report,
-        level: "info",
+        title: `${ctx.project.id} 每日心跳 #${runCount}`,
+        fields: [
+          { label: "记忆", value: `${memories.active} 条` },
+          { label: "产物", value: artifact.id },
+        ],
+        body: report,
       });
 
       ctx.state.set({ runCount, lastArtifactId: artifact.id });

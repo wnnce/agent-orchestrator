@@ -106,13 +106,14 @@ Telegram 通道只接收白名单内的人类用户发来的私聊文本。普�
 ### 3.4 单向出站通知（`src/platform/notifications/`）
 
 - **配置合并**：服务配置中的全局 `notifications` 与 `project.ts` 中的项目级 `notifications` 按 `name`（不区分大小写）合并，项目级同名条目覆盖全局配置。
-- **支持的通道**：
+- **消息模型**：`NotificationMessage`（`src/domain/notification.ts`）只描述内容：`title`、`level`、`summary`、`fields`、`body`（Markdown）、`links`、`metadata`。没有“纯文本版”和“Markdown 版”两份，需要纯文本的地方由 `src/platform/format/notification.ts` 从结构生成。各字段在各通道的样子见 [ProjectContext 参考](../references/project-context-and-tools.md#2-projectcontext-公共能力)。
+- **支持的通道**：每个通道都用自己 Webhook 当前的消息格式，所有通知走同一条渲染路径。
   - `log`：输出结构化日志。
-  - `webhook`：`POST` JSON 到 `url`（可选 `Authorization: Bearer <secret>`）。
-  - `feishu`：飞书自定义群机器人 Webhook（可选 HMAC-SHA256 `secret`），带 `markdown` 时自动渲染分级配色卡片。
-  - `wecom`：企微群机器人 Webhook，带 `markdown` 时使用 `markdown_v2`（自动截断到 4000 UTF-8 字节以内）。
-  - `telegram`：Telegram Bot API（Markdown 转 HTML，遇 HTTP 400 解析错误自动降级纯文本，上限 4000 字符）。
-- **投递与审计**：`NotificationOutbox` 按 `target`（`"all"`、平台类型或配置名，跳过 `enabled: false`）并发投递，汇总为 `sent` / `partial` / `failed` 并写入 `notification_deliveries` 表。
+  - `webhook`：`POST` 整个 `NotificationMessage` 到 `url`（可选 `Authorization: Bearer <secret>`）。
+  - `feishu`：飞书自定义机器人 Webhook（可选 HMAC-SHA256 `secret`），发卡片 JSON 2.0；自定义机器人的按钮只能跳转链接。
+  - `wecom`：企微群机器人 Webhook，发 `markdown_v2`（它没有颜色，等级用图标表示），整条超过 4096 字节时只截断正文。
+  - `telegram`：Bot API `sendMessage`，HTML 加 URL 按钮；被拒收（HTTP 400）时改发纯文本。
+- **选择与投递**：`NotificationHub.select` 选出 `enabled !== false`、`levels` 包含消息等级、且被 `target`（`"all"`、类型或名称）选中的通道；`NotificationOutbox.queue` 立即返回这些通道的名字，后台各发一次，汇总为 `sent` / `partial` / `failed` 写入 `notification_deliveries`。记录里只有每个通道的名称、类型和结果，不含配置里的地址和密钥。
 
 ## 4. 关键约束
 
