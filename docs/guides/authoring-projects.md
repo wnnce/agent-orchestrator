@@ -59,6 +59,14 @@ export default defineProject(({ env }) => ({
       url: env.FEISHU_WEBHOOK_URL!,
       secret: env.FEISHU_WEBHOOK_SECRET,
     },
+    // 只把错误推到 Telegram
+    {
+      name: "oncall-telegram",
+      type: "telegram",
+      botToken: env.TELEGRAM_BOT_TOKEN!,
+      chatId: env.TELEGRAM_CHAT_ID!,
+      levels: ["error"],
+    },
   ],
 }));
 ```

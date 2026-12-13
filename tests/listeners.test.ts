@@ -313,7 +313,7 @@ describe("listener origin", () => {
       name: "Escalate",
       on: "task.execution.finished",
       handle: async (_event, ctx) => {
-        await ctx.notify({ title: "Task failed", text: "nightly" });
+        await ctx.notify({ title: "Task failed", body: "nightly" });
         await ctx.pipelines.start({ pipelineId: "fix", title: "Fix nightly" });
         await ctx.sessions.start({ title: "Look into it", prompt: "why?" });
       },
@@ -337,7 +337,9 @@ describe("listener origin", () => {
     add({
       name: "Notify",
       on: "task.execution.finished",
-      handle: (_event, ctx) => ctx.notify({ title: "t", text: "x" }),
+      handle: async (_event, ctx) => {
+        await ctx.notify({ title: "t" });
+      },
     });
     bus.publish(taskFinished("e1"));
     await registry.stop();
@@ -576,7 +578,7 @@ describe("listener tracing", () => {
 
 describe("listener presets", () => {
   test("pipelineStatusAlerts notifies once when a run enters a listed status", async () => {
-    const { bus, registry, services } = setup();
+    const { bus, registry, services } = setup("demo", { publicUrl: "https://agents.example.com" });
     registry.add(
       toLoadedListener(pipelineStatusAlerts({ statuses: ["failed"] }), "/virtual/alerts.ts"),
     );
@@ -585,11 +587,64 @@ describe("listener presets", () => {
     bus.publish(runChanged("r1", "failed", { previous: "failed" }));
     await registry.stop();
     expect(services.notified).toHaveLength(1);
-    expect(services.notified[0]?.[3]).toMatchObject({ level: "error" });
+    expect(services.notified[0]?.[3]).toEqual({
+      title: "Deliver 流水线失败：Run r1",
+      level: "error",
+      fields: [
+        { label: "节点", value: "build" },
+        { label: "状态", value: "失败" },
+      ],
+      body: undefined,
+      links: [
+        {
+          label: "查看运行",
+          url: "https://agents.example.com/demo/pipelines/deliver/runs/r1",
+        },
+      ],
+      metadata: { pipelineId: "deliver", runId: "r1", nodeId: "build", status: "failed" },
+    });
+  });
+
+  test("pipelineStatusAlerts links the run's external item and gives each status its level", async () => {
+    const { bus, registry, services } = setup();
+    registry.add(
+      toLoadedListener(
+        pipelineStatusAlerts({ statuses: ["waiting_human", "completed"] }),
+        "/virtual/alerts.ts",
+      ),
+    );
+    const waiting = runChanged("r1", "waiting_human", { previous: "running" }) as Extract<
+      NewDomainEvent,
+      { type: "pipeline.run.changed" }
+    >;
+    bus.publish({
+      ...waiting,
+      data: {
+        ...waiting.data,
+        run: {
+          ...waiting.data.run,
+          statusSummary: "请确认发布",
+          externalKey: "PROJ-12",
+          externalUrl: "https://jira.example.com/PROJ-12",
+        },
+      },
+    });
+    bus.publish(runChanged("r1", "completed", { previous: "waiting_human" }));
+    await registry.stop();
+
+    expect(services.notified.map((args) => args[3])).toMatchObject([
+      {
+        title: "Deliver 流水线等待人工处理：Run r1",
+        level: "warning",
+        body: "请确认发布",
+        links: [{ label: "PROJ-12", url: "https://jira.example.com/PROJ-12" }],
+      },
+      { title: "Deliver 流水线完成：Run r1", level: "success", links: [] },
+    ]);
   });
 
   test("turnFailureAlerts notifies about failed turns only, with the reason", async () => {
-    const { bus, registry, services } = setup();
+    const { bus, registry, services } = setup("demo", { publicUrl: "https://agents.example.com/" });
     registry.add(toLoadedListener(turnFailureAlerts(), "/virtual/turns.ts"));
     for (const status of ["completed", "failed"] as const) {
       bus.publish({
@@ -606,7 +661,13 @@ describe("listener presets", () => {
     }
     await registry.stop();
     expect(services.notified).toHaveLength(1);
-    expect(services.notified[0]?.[3]).toMatchObject({ text: "Not logged in" });
+    expect(services.notified[0]?.[3]).toMatchObject({
+      title: "会话执行失败：ses_1",
+      level: "error",
+      fields: [{ label: "来源", value: "api" }],
+      body: "Not logged in",
+      links: [{ label: "查看会话", url: "https://agents.example.com/demo/sessions/ses_1" }],
+    });
   });
 });
 

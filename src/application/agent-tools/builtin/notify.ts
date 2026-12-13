@@ -1,42 +1,64 @@
 import { z } from "zod";
 import { defineTool } from "../../../core/tools/types.ts";
+import { NOTIFICATION_LEVELS } from "../../../domain/notification.ts";
 
 export const sendNotificationSchema = z.object({
-  title: z.string().describe("Title of the notification"),
-  text: z.string().describe("Plain text content of the notification"),
-  markdown: z.string().optional().describe("Optional markdown formatted content"),
+  title: z.string().min(1).describe("What happened, in one line."),
+  level: z
+    .enum(NOTIFICATION_LEVELS)
+    .optional()
+    .describe(
+      "info (default), success, warning or error. Colors the message, and channels may take only some levels.",
+    ),
+  summary: z.string().optional().describe("One sentence under the title: the conclusion."),
+  fields: z
+    .array(z.object({ label: z.string().min(1), value: z.string().min(1) }))
+    .optional()
+    .describe(
+      "Short facts shown side by side, such as status, branch or duration: up to about six, each value a few words. Use these instead of a Markdown table.",
+    ),
+  body: z
+    .string()
+    .optional()
+    .describe(
+      "Details in Markdown: paragraphs, lists, links, code. No tables. Keep it under about 2000 characters; longer bodies are cut on some channels.",
+    ),
+  links: z
+    .array(z.object({ label: z.string().min(1), url: z.url({ protocol: /^https?$/ }) }))
+    .optional()
+    .describe(
+      "Buttons to open, such as the pull request or issue: absolute http(s) URLs. A link to this session is added on its own.",
+    ),
   target: z
     .union([z.string(), z.array(z.string())])
     .optional()
     .describe(
-      "Optional target channel or platform: 'all' (default), 'feishu', 'wecom', 'telegram', 'webhook', or custom channel name",
+      "Leave unset to reach every channel the project routes this level to. Set only when asked to use a specific channel type or name.",
     ),
-  level: z
-    .enum(["info", "success", "warning", "error"])
-    .optional()
-    .describe(
-      "Optional notification severity level (maps to card colors or badges in Feishu/WeCom/Telegram)",
-    ),
-  metadata: z.record(z.string(), z.unknown()).optional().describe("Optional metadata payload"),
 });
 
 export const sendNotificationTool = defineTool({
   name: "send_notification",
   description:
-    "Send a notification to configured team channels (Feishu, WeCom, Telegram, Webhooks, etc.) via Project Notification Outbox.",
+    "Send a one-way notification to the project's channels (Feishu, WeCom, Telegram, webhooks). The result names the channels it went to; queued is false when no channel takes it.",
   input: sendNotificationSchema,
   async run(input, ctx) {
-    const target = input.target ?? "all";
-    await ctx.notify(
+    const sessionUrl = ctx.studio.sessionUrl(ctx.session.id);
+    const links = [
+      ...(input.links ?? []),
+      ...(sessionUrl ? [{ label: "查看会话", url: sessionUrl }] : []),
+    ];
+    const receipt = await ctx.notify(
       {
         title: input.title,
-        text: input.text,
-        ...(input.markdown !== undefined ? { markdown: input.markdown } : {}),
-        ...(input.level !== undefined ? { level: input.level } : {}),
-        ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+        ...(input.level ? { level: input.level } : {}),
+        ...(input.summary ? { summary: input.summary } : {}),
+        ...(input.fields ? { fields: input.fields } : {}),
+        ...(input.body ? { body: input.body } : {}),
+        ...(links.length > 0 ? { links } : {}),
       },
-      { target },
+      input.target ? { target: input.target } : undefined,
     );
-    return { success: true, title: input.title, target };
+    return { queued: receipt.queued, targets: receipt.targets };
   },
 });

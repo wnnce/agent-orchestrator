@@ -248,12 +248,13 @@ describe("session execution and control", () => {
           name: "Finished turns",
           on: "turn.finished",
           where: { status: "completed" },
-          handle: (event, ctx) =>
-            ctx.notify({
+          handle: async (event, ctx) => {
+            await ctx.notify({
               title: "Turn completed",
-              text: event.data.turnId,
+              body: event.data.turnId,
               metadata: { turnId: event.data.turnId },
-            }),
+            });
+          },
         }),
         "/virtual/finished.ts",
       ),

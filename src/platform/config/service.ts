@@ -27,6 +27,13 @@ export const serverConfigSchema = z.strictObject({
   port: z.number().int().min(0).max(65535).default(7070),
   /** The built web UI; defaults to the package's `web/dist`. The API runs without it. */
   webDir: optionalText,
+  /** Where people reach the service, e.g. `https://agents.example.com`; notifications link to it. */
+  publicUrl: z
+    .preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.url({ protocol: /^https?$/ }).optional(),
+    )
+    .transform((value) => value?.replace(/\/+$/, "")),
 });
 
 export const loggingConfigSchema = z.strictObject({
@@ -181,7 +188,12 @@ export type RuntimeModelOverride = z.output<typeof runtimeModelOverrideSchema>;
 
 /** The service configuration, checked, with defaults filled in and every path absolute. */
 export interface AppConfig extends Omit<ParsedConfig, "server" | "storage"> {
-  readonly server: { readonly host: string; readonly port: number; readonly webDir: string };
+  readonly server: {
+    readonly host: string;
+    readonly port: number;
+    readonly webDir: string;
+    readonly publicUrl?: string | undefined;
+  };
   readonly storage: {
     readonly dataDir: string;
     readonly projectsDir: string;
@@ -215,6 +227,7 @@ export function parseConfig(input: unknown, baseDir: string): AppConfig {
       webDir: server.webDir
         ? path.resolve(baseDir, server.webDir)
         : path.join(PACKAGE_ROOT, "web", "dist"),
+      ...(server.publicUrl ? { publicUrl: server.publicUrl } : {}),
     },
     storage: {
       dataDir,

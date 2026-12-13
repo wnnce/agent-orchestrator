@@ -165,7 +165,7 @@ export default defineHook({
     const payload = (await request.json()) as { release?: string };
     await ctx.notify({
       title: `收到发布事件：${payload.release ?? "unknown"}`,
-      text: `Delivery ${ctx.hook.deliveryId}`,
+      fields: [{ label: "投递", value: ctx.hook.deliveryId }],
     });
     return Response.json({ ok: true, deliveryId: ctx.hook.deliveryId });
   },

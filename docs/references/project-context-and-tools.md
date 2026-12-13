@@ -34,7 +34,8 @@
 | `origin` | 当前执行的 `Origin` 对象 |
 | `logger` | 已绑定 `projectId` 与 `origin` 字段的结构化 `Logger` |
 | `signal` | 取消 / 超时 `AbortSignal` |
-| `notify(message, options?)` | 写入项目 `NotificationOutbox`；`message: { title, text, markdown?, level?, metadata? }`，`options: { target?: "all" \| string \| string[] }` |
+| `notify(message, options?)` | 发一条单向通知，在后台投递一次、不重试，返回 `{ queued, deliveryId?, targets }`（`queued: false` 表示没有通道接收）。`message` 见下表；`options: { target?: "all" \| string \| string[] }`，按通道 `type` 或 `name` 选择，默认全部 |
+| `studio.pipelineRunUrl(pipelineId, runId)` / `studio.sessionUrl(sessionId)` | Studio 中运行详情、会话的链接，用作通知的 `links`；服务未设置 `server.publicUrl` 时返回 `undefined` |
 | `http.request(url, init?)` | 出站 HTTP，返回 `Response`。`init` 在 `RequestInit` 之外接受 `operation`（span 名，如 `"github.list_issues"`）和 `timeoutMs`（默认 30 秒，`0` 为不限）；请求随 `signal` 中止，并作为本次执行 trace 的一部分 |
 | `http.json<T>(url, init?)` | 同上，解析 JSON；状态码不在 2xx 时抛 `HttpError`（`status`、`operation`、截断的响应体） |
 | `http.fetch` | 与 `fetch` 签名相同的版本，交给接受自定义 fetch 的 SDK；不加默认超时。直接用全局 `fetch` 也能运行，但不被追踪 |
@@ -51,6 +52,23 @@
 | `events.publish(type, data, subject?)` | 向 `EventBus` 发布自定义事件（`type` 必须匹配 `/^x\.[a-zA-Z0-9][a-zA-Z0-9._-]*$/`） |
 | `memory` | 项目记忆：`tree()`、`browse(name?)`、`search(query, options?)`、`read(hashes)` 同步读取，`save(input)`、`forget(input)` 异步写入，见 [项目记忆](project-memory.md#2-ctxmemory) |
 | `render(template, extra?)` | 单遍渲染 `{{ path }}` / `{{ path \| default }}`，内置 `project.*`、`vars.*`、`now.*` 及当前上下文扩展变量 |
+
+通知消息 `NotificationMessage` 只描述内容，各通道按自己的格式渲染。除 `title` 外都可省略：
+
+| 字段 | 类型 | 飞书（卡片 JSON 2.0） | 企微（`markdown_v2`） | Telegram（HTML） |
+| --- | --- | --- | --- | --- |
+| `title` | `string` | 卡片标题 | 二级标题 | 粗体首行 |
+| `level` | `"info" \| "success" \| "warning" \| "error"`，默认 `info` | 标题栏颜色：蓝、绿、橙、红 | 标题前的图标：ℹ️ ✅ ⚠️ 🚨 | 同企微 |
+| `summary` | `string` | 副标题 | 引用行 | 斜体行 |
+| `fields` | `{ label, value }[]` | 两列分栏 | `**标签**：值` 逐行 | `<b>标签</b>：值` 逐行 |
+| `body` | `string`（Markdown） | Markdown 组件 | 原样 | 转成 HTML；表格转成等宽块 |
+| `links` | `{ label, url }[]` | 跳转按钮，第一个高亮 | 末行链接，用 ｜ 分隔 | URL 按钮，每行两个 |
+| `metadata` | `Record<string, unknown>` | 不显示 | 不显示 | 不显示 |
+
+- 正文开头如果是与标题重复的标题行，会被去掉。
+- 超长时只截断 `body`：飞书约 16 KB，企微整条 4096 字节，Telegram 4000 字符。
+- Telegram 拒收（HTTP 400，例如按钮链接是 localhost）时改发纯文本，链接写进正文。
+- `webhook` 原样 POST 整个 `NotificationMessage`；`log` 原样写日志。
 
 ---
 
@@ -115,7 +133,7 @@ export default defineTool({
 
 | 工具名 | 必填参数 | 可选参数 | 说明 |
 | --- | --- | --- | --- |
-| `send_notification` | `title`, `text` | `markdown`, `target`（默认 `"all"`）, `level`, `metadata` | 发送单向项目通知 |
+| `send_notification` | `title` | `level`, `summary`, `fields`, `body`, `links`（只接受 http(s) 地址）, `target` | 发送单向项目通知；设置了 `server.publicUrl` 时自动在末尾加“查看会话”链接；返回 `{ queued, targets }` |
 | `create_artifact` | `kind`, `content` | `contentType`（默认 `"text/plain"`） | 保存持久化文本产物并返回路径与 `artifactId` |
 | `dispatch_agent_task` | `title`, `prompt` | `metadata` | 启动一个带独立 worktree 的新 `dispatch` 会话并开始执行 |
 

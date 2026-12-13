@@ -26,6 +26,7 @@ import type {
   ProjectMemory,
   StartSessionParams,
   StartedSession,
+  StudioLinks,
 } from "./types.ts";
 
 /** The project services a context is built from. `ProjectRuntime` provides the real ones. */
@@ -33,6 +34,8 @@ export interface ProjectContextServices {
   readonly project: ProjectConfig;
   readonly logger: Logger;
   readonly notifications: Pick<NotificationOutbox, "queue">;
+  /** Where people reach the Web Studio, e.g. `https://agents.example.com`. */
+  readonly publicUrl?: string | undefined;
   readonly artifacts: Pick<ArtifactStore, "write">;
   readonly sessions: {
     start(params: StartSessionParams, origin: Origin): Promise<StartedSession>;
@@ -73,6 +76,18 @@ export interface ScopedContext {
   dispose(): Promise<void>;
 }
 
+function studioLinks(publicUrl: string | undefined, projectId: string): StudioLinks {
+  const url = (path: string): string | undefined =>
+    publicUrl
+      ? `${publicUrl.replace(/\/+$/, "")}/${encodeURIComponent(projectId)}/${path}`
+      : undefined;
+  return {
+    pipelineRunUrl: (pipelineId, runId) =>
+      url(`pipelines/${encodeURIComponent(pipelineId)}/runs/${encodeURIComponent(runId)}`),
+    sessionUrl: (sessionId) => url(`sessions/${encodeURIComponent(sessionId)}`),
+  };
+}
+
 /** Builds the one implementation of the project capabilities, attributed to `origin`. */
 export function createProjectContext(
   services: ProjectContextServices,
@@ -111,7 +126,7 @@ export function createProjectContext(
 
     async notify(message, notifyOptions) {
       signal.throwIfAborted();
-      await services.notifications.queue(
+      return services.notifications.queue(
         project.id,
         ref,
         project.notifications,
@@ -119,6 +134,8 @@ export function createProjectContext(
         notifyOptions,
       );
     },
+
+    studio: studioLinks(services.publicUrl, project.id),
 
     http: httpClient.withSignal(signal),
 

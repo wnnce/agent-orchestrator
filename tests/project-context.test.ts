@@ -54,9 +54,9 @@ function harness() {
     memory: testMemory(project.id).memory,
     logger: new Logger({ sink: (line) => lines.push(line) }),
     notifications: {
-      queue: async (...args: unknown[]) => {
+      queue: (...args: unknown[]) => {
         queued.push(args);
-        return "delivery_1";
+        return { queued: true, deliveryId: "delivery_1", targets: ["test"] };
       },
     },
     artifacts: {
@@ -121,7 +121,7 @@ describe("project context", () => {
     const task = createProjectContext(h.services, taskOrigin, {
       signal: new AbortController().signal,
     }).context;
-    await task.notify({ title: "Done", text: "nightly finished" });
+    await task.notify({ title: "Done", body: "nightly finished" });
     expect(h.queued[0]?.slice(0, 3)).toEqual([
       "shop",
       { kind: "task", id: "texe_1" },
@@ -194,7 +194,7 @@ describe("project context", () => {
     const controller = new AbortController();
     const { context } = createProjectContext(h.services, taskOrigin, { signal: controller.signal });
     controller.abort();
-    await expect(context.notify({ title: "x", text: "y" })).rejects.toThrow();
+    await expect(context.notify({ title: "x" })).rejects.toThrow();
     await expect(context.artifacts.create({ kind: "k", content: "c" })).rejects.toThrow();
     await expect(context.sessions.start({ title: "t", prompt: "p" })).rejects.toThrow();
     await expect(context.pipelines.start({ pipelineId: "p", title: "t" })).rejects.toThrow();

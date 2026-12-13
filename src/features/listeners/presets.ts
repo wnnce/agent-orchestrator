@@ -1,4 +1,6 @@
+import type { StudioLinks } from "../../core/context/index.ts";
 import type { PipelineRunView } from "../../core/events/index.ts";
+import type { NotificationLevel, NotificationLink } from "../../domain/notification.ts";
 import type { PipelineRunStatus } from "../../domain/pipeline.ts";
 import { defineListener, type DefinedListener } from "./sdk.ts";
 
@@ -12,8 +14,21 @@ export interface PipelineStatusAlertsOptions {
   readonly id?: string | undefined;
 }
 
-const RUN_STATUS_LEVELS: Partial<Record<PipelineRunStatus, "error" | "success" | "info">> = {
+const RUN_STATUS_TEXT: Record<PipelineRunStatus, string> = {
+  queued: "排队中",
+  running: "运行中",
+  waiting: "等待中",
+  waiting_human: "等待人工处理",
+  failed: "失败",
+  settling: "收尾中",
+  completed: "完成",
+  cancelled: "已取消",
+};
+
+const RUN_STATUS_LEVELS: Partial<Record<PipelineRunStatus, NotificationLevel>> = {
   failed: "error",
+  waiting_human: "warning",
+  cancelled: "warning",
   completed: "success",
 };
 
@@ -52,34 +67,48 @@ export function pipelineStatusAlerts(
         runId: run.runId,
         nodeId: run.currentNodeId,
         status: run.status,
-        ...(run.externalUrl ? { externalUrl: run.externalUrl } : {}),
       };
       if (event.type === "pipeline.cleanup.failed") {
         await ctx.notify({
-          title: `[Pipeline: ${run.pipelineName}] ${run.title}`,
-          text: `Cleanup "${event.data.key}" failed after ${event.data.attempts} attempt(s): ${event.data.error}`,
+          title: `${run.pipelineName} 流水线清理失败：${run.title}`,
           level: "error",
+          fields: [
+            { label: "清理项", value: event.data.cleanupName },
+            { label: "尝试次数", value: String(event.data.attempts) },
+          ],
+          body: event.data.error,
+          links: runLinks(run, ctx.studio),
           metadata: { ...metadata, cleanupKey: event.data.key },
         });
         return;
       }
       await ctx.notify({
-        title: `[Pipeline: ${run.pipelineName}] ${run.title}`,
-        text: describeRun(run),
+        title: `${run.pipelineName} 流水线${runStatusText(run)}：${run.title}`,
         level: RUN_STATUS_LEVELS[run.status] ?? "info",
+        fields: [
+          { label: "节点", value: run.outcome?.nodeId ?? run.currentNodeId },
+          { label: "状态", value: runStatusText(run) },
+        ],
+        body: run.statusSummary ?? run.outcome?.summary,
+        links: runLinks(run, ctx.studio),
         metadata,
       });
     },
   });
 }
 
-function describeRun(run: PipelineRunView): string {
-  const detail = run.statusSummary ? `: ${run.statusSummary}` : "";
-  if (run.status === "completed" && run.outcome?.kind === "finished") {
-    return `Pipeline "${run.pipelineName}" finished early at "${run.outcome.nodeId}"${detail}`;
-  }
-  if (run.status === "completed") return `Pipeline "${run.pipelineName}" completed: ${run.title}`;
-  return `Pipeline "${run.pipelineName}" is ${run.status} at "${run.currentNodeId}"${detail}`;
+function runStatusText(run: PipelineRunView): string {
+  if (run.status === "completed" && run.outcome?.kind === "finished") return "提前结束";
+  return RUN_STATUS_TEXT[run.status];
+}
+
+/** The run's external item (an issue, a ticket) and its page in the Studio. */
+function runLinks(run: PipelineRunView, studio: StudioLinks): NotificationLink[] {
+  const runUrl = studio.pipelineRunUrl(run.pipelineId, run.runId);
+  return [
+    ...(run.externalUrl ? [{ label: run.externalKey ?? "关联事项", url: run.externalUrl }] : []),
+    ...(runUrl ? [{ label: "查看运行", url: runUrl }] : []),
+  ];
 }
 
 export interface TurnFailureAlertsOptions {
@@ -100,10 +129,16 @@ export function turnFailureAlerts(
     where: { status: "failed", ...(options.sources ? { source: options.sources } : {}) },
     async handle(event, ctx) {
       const { session, turnId, error } = event.data;
+      const sessionUrl = ctx.studio.sessionUrl(session.sessionId);
       await ctx.notify({
-        title: `Turn failed: ${session.title ?? session.sessionId}`,
-        text: error ?? "The agent turn failed without a reason.",
+        title: `会话执行失败：${session.title ?? session.sessionId}`,
         level: "error",
+        fields: [
+          { label: "来源", value: session.source },
+          ...(session.runtime ? [{ label: "运行时", value: session.runtime }] : []),
+        ],
+        body: error ?? "这一轮执行失败了，运行时没有给出原因。",
+        links: sessionUrl ? [{ label: "查看会话", url: sessionUrl }] : [],
         metadata: { sessionId: session.sessionId, turnId, source: session.source },
       });
     },

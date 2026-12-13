@@ -200,6 +200,7 @@ export class ProjectManager {
         new NotificationHub(this.logger),
         this.logger,
       ),
+      publicUrl: this.config.server.publicUrl,
       logger: this.logger,
       sessionStream: this.sessionStream,
       sessionManager: this.sessionManager,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NOTIFICATION_LEVELS } from "./notification.ts";
 import { REASONING_EFFORTS } from "./types.ts";
 
 export const gitIdentitySchema = z.strictObject({
@@ -69,29 +70,23 @@ export const notificationConfigSchema = z
   .strictObject({
     type: z.string().min(1),
     name: z.string().min(1),
+    /** The webhook; for `telegram`, a Bot API base other than `https://api.telegram.org`. */
     url: unsetWhenEmpty(z.url()),
+    /** Signs Feishu webhook requests; the bearer token of a generic `webhook`. */
     secret: unsetWhenEmpty(z.string()),
     botToken: unsetWhenEmpty(z.string()),
     chatId: unsetWhenEmpty(z.union([z.string(), z.number()]).transform((v) => String(v))),
+    /** Only notifications of these levels go to this channel; all of them when absent. */
+    levels: z.array(z.enum(NOTIFICATION_LEVELS)).min(1).optional(),
     enabled: z.boolean().optional(),
   })
   .superRefine((config, ctx) => {
     if (config.enabled === false) return;
     if (["webhook", "feishu", "wecom"].includes(config.type) && !config.url) {
-      ctx.addIssue({
-        code: "custom",
-        message: "network notifications need url",
-      });
+      ctx.addIssue({ code: "custom", message: `${config.type} notification needs url` });
     }
-    if (config.type === "telegram") {
-      const hasToken = !!config.botToken || !!config.secret;
-      const hasUrl = !!config.url;
-      if (!hasToken && !hasUrl) {
-        ctx.addIssue({
-          code: "custom",
-          message: "telegram notification needs botToken (or secret) or url",
-        });
-      }
+    if (config.type === "telegram" && (!config.botToken || !config.chatId)) {
+      ctx.addIssue({ code: "custom", message: "telegram notification needs botToken and chatId" });
     }
   });
 

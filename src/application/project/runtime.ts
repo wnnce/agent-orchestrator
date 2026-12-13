@@ -50,6 +50,8 @@ export interface ProjectRuntimeDeps {
   readonly workspaces: WorkspaceManager;
   readonly artifacts: ArtifactStore;
   readonly notifications?: NotificationOutbox | undefined;
+  /** The service's `server.publicUrl`, which notifications link to. */
+  readonly publicUrl?: string | undefined;
   readonly logger?: Logger | undefined;
   readonly sessionStream?: SessionStream | undefined;
   readonly sessionManager?: SessionManager | undefined;
@@ -142,6 +144,7 @@ export class ProjectRuntime {
   private readonly store: Store;
   private readonly logger: Logger;
   private readonly notifications: NotificationOutbox;
+  private readonly publicUrl: string | undefined;
   private readonly artifacts: ArtifactStore;
   private readonly timers: ReturnType<typeof setInterval>[] = [];
 
@@ -154,6 +157,7 @@ export class ProjectRuntime {
     this.logger = logger;
     this.artifacts = deps.artifacts;
     this.notifications = deps.notifications ?? new NotificationOutbox(store, new NotificationHub());
+    this.publicUrl = deps.publicUrl;
     this.sessionManager = deps.sessionManager ?? new SessionManager(store);
     this.memory = new MemoryPool({ projectId: project.id, store: store.agentMemory, logger });
     // The global project only reads; its agents get no tools that act on projects.
@@ -320,6 +324,7 @@ export class ProjectRuntime {
         project: this.project,
         logger: this.logger,
         notifications: this.notifications,
+        publicUrl: this.publicUrl,
         artifacts: this.artifacts,
         sessions: {
           start: (params, from) => this.startSessionFor(params, from),

@@ -1,6 +1,8 @@
 export * from "./events.ts";
 export * from "./origin.ts";
+export * from "./notification.ts";
 import type { z } from "zod";
+import type { NotificationMessage } from "./notification.ts";
 import type { OriginKind, SessionOwner } from "./origin.ts";
 import type {
   gitIdentitySchema,
@@ -114,15 +116,9 @@ export interface NotificationDelivery {
   /** Who sent it; absent for notifications the system sends on its own. */
   originKind?: OriginKind | undefined;
   originId?: string | undefined;
-  configs: NotificationConfig[];
-  message: {
-    title: string;
-    text: string;
-    markdown?: string | undefined;
-    level?: "info" | "success" | "warning" | "error" | undefined;
-    metadata?: Record<string, unknown> | undefined;
-  };
+  message: NotificationMessage;
   status: "sent" | "partial" | "failed";
+  /** One per channel it went to. */
   details: NotificationDeliveryDetail[];
   createdAt: string;
 }

@@ -354,8 +354,7 @@ describe("MemoryStore behavior consistency", () => {
     await store.recordNotificationDelivery({
       id: "del_1",
       projectId: "proj-mem",
-      configs: [],
-      message: { title: "old", text: "1" },
+      message: { title: "old", body: "1" },
       status: "sent",
       details: [],
       createdAt: "2026-11-20T01:00:00.000Z",
@@ -363,8 +362,7 @@ describe("MemoryStore behavior consistency", () => {
     await store.recordNotificationDelivery({
       id: "del_2",
       projectId: "proj-mem",
-      configs: [],
-      message: { title: "new", text: "2" },
+      message: { title: "new", body: "2" },
       status: "sent",
       details: [],
       createdAt: "2026-11-20T02:00:00.000Z",

@@ -5,6 +5,7 @@ import type { McpToolCallOptions, McpToolInfo, McpToolResult } from "../../platf
 import type {
   NotificationMessage,
   NotificationOptions,
+  NotificationReceipt,
 } from "../../platform/notifications/index.ts";
 import type { HttpClient } from "../../platform/http/client.ts";
 import type { Logger } from "../../platform/observability/logger.ts";
@@ -41,7 +42,13 @@ export interface ProjectContext {
   /** Aborts when the work is canceled or times out; capabilities refuse to start after that. */
   readonly signal: AbortSignal;
 
-  notify(message: NotificationMessage, options?: NotificationOptions): Promise<void>;
+  /**
+   * Sends a notification to the project's channels, once and in the background; the receipt
+   * names the channels it is on its way to.
+   */
+  notify(message: NotificationMessage, options?: NotificationOptions): Promise<NotificationReceipt>;
+  /** Links into the Web Studio, for notifications; unset when the service has no `publicUrl`. */
+  readonly studio: StudioLinks;
   /**
    * Outbound HTTP: each request is part of this work's trace and aborts with `signal`. Plain
    * `fetch` still works, but is not traced.
@@ -97,6 +104,11 @@ export interface ProjectEvents {
    * must happen should not depend on an event alone.
    */
   publish(type: CustomEventType, data: unknown, subject?: { readonly id: string }): void;
+}
+
+export interface StudioLinks {
+  pipelineRunUrl(pipelineId: string, runId: string): string | undefined;
+  sessionUrl(sessionId: string): string | undefined;
 }
 
 export interface ProjectInfo {

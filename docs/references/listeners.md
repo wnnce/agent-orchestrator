@@ -37,11 +37,19 @@ export default defineListener({
     if (event.type === "task.execution.finished") {
       await ctx.notify({
         title: `Task ${event.data.taskName} failed`,
-        text: event.data.error ?? "",
+        level: "error",
+        body: event.data.error,
       });
       return;
     }
-    await ctx.notify({ title: `${event.data.run.title}: ${event.data.run.status}`, text: "" });
+    const { run } = event.data;
+    const runUrl = ctx.studio.pipelineRunUrl(run.pipelineId, run.runId);
+    await ctx.notify({
+      title: `${run.title}: ${run.status}`,
+      level: run.status === "failed" ? "error" : "warning",
+      fields: [{ label: "Node", value: run.currentNodeId }],
+      links: runUrl ? [{ label: "Open run", url: runUrl }] : [],
+    });
   },
 });
 ```
@@ -159,9 +167,19 @@ export default turnFailureAlerts();
 ```
 
 `pipelineStatusAlerts` notifies once each time a run enters one of the statuses (optionally only
-for some `pipelines`), saying when a completed run was finished early, and with `cleanupFailures`
-also when a run's cleanup gives up; `turnFailureAlerts` notifies about failed turns with the runtime's reason
-(optionally only for some session `sources`).
+for some `pipelines`), and with `cleanupFailures` also when a run's cleanup gives up;
+`turnFailureAlerts` notifies about failed turns with the runtime's reason (optionally only for
+some session `sources`). Their notifications are in Chinese:
+
+- A run: the title `<pipeline> 流水线<status>：<run title>` (`提前结束` for a run finished early),
+  the node and status as fields, the status summary as the body, and links to the run's external
+  item (labelled with its `externalKey`) and, with `server.publicUrl`, its Studio page. The level
+  is `error` for `failed`, `warning` for `waiting_human` and `cancelled`, `success` for
+  `completed`, `info` otherwise.
+- A cleanup that gave up: `<pipeline> 流水线清理失败：<run title>`, the cleanup and attempts as
+  fields, the error as the body.
+- A failed turn: `会话执行失败：<session title>`, the source and runtime as fields, the reason as
+  the body, and a link to the session.
 
 ## Seeing them
 

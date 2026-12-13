@@ -13,9 +13,7 @@ import { FeishuNotificationProvider } from "./providers/feishu.ts";
 import { WeComNotificationProvider } from "./providers/wecom.ts";
 import { TelegramNotificationProvider } from "./providers/telegram.ts";
 
-/**
- * Central dispatcher responsible for dispatching notifications to registered providers.
- */
+/** Picks the channels a notification goes to and hands it to their providers. */
 export class NotificationHub {
   readonly registry: NotificationRegistry;
 
@@ -39,85 +37,60 @@ export class NotificationHub {
   }
 
   /**
-   * Filters configs based on target option ("all", specific type, specific name, or array).
+   * The enabled channels that `target` names (all by default) and that take the message's level.
    */
-  filterConfigs(
-    configs: NotificationConfig[] | undefined,
-    options?: NotificationOptions,
-  ): NotificationConfig[] {
-    if (!configs || configs.length === 0) return [];
-    const target = options?.target ?? "all";
-
-    return configs.filter((config) => {
-      if (config.enabled === false) return false;
-      if (target === "all") return true;
-
-      const targetList = Array.isArray(target) ? target : [target];
-      return targetList.some(
-        (t) =>
-          t.toLowerCase() === config.type.toLowerCase() ||
-          (config.name && t.toLowerCase() === config.name.toLowerCase()),
-      );
-    });
-  }
-
-  async send(
-    configs: NotificationConfig[] | undefined,
+  select(
+    configs: readonly NotificationConfig[] | undefined,
     message: NotificationMessage,
     options?: NotificationOptions,
+  ): NotificationConfig[] {
+    const level = message.level ?? "info";
+    const target = options?.target ?? "all";
+    const wanted = (Array.isArray(target) ? target : [target]).map((t) => t.toLowerCase());
+    return (configs ?? []).filter(
+      (config) =>
+        config.enabled !== false &&
+        (!config.levels || config.levels.includes(level)) &&
+        (wanted.includes("all") ||
+          wanted.includes(config.type.toLowerCase()) ||
+          wanted.includes(config.name.toLowerCase())),
+    );
+  }
+
+  /** Sends to each of `targets` independently; one failing does not stop the others. */
+  async send(
+    targets: readonly NotificationConfig[],
+    message: NotificationMessage,
   ): Promise<NotificationResult> {
-    const targets = this.filterConfigs(configs, options);
-    const details: NotificationDeliveryDetail[] = [];
-    let sent = 0;
-    let failed = 0;
+    const details = await Promise.all(targets.map((config) => this.sendOne(config, message)));
+    const sent = details.filter((detail) => detail.success).length;
+    return { total: targets.length, sent, failed: targets.length - sent, details };
+  }
 
-    const tasks = targets.map(async (config) => {
-      const provider = this.registry.get(config.type);
-      if (!provider) {
-        const errorMsg = `No notification provider registered for type: ${config.type}`;
-        this.logger.warn(errorMsg, { configName: config.name });
-        details.push({
-          name: config.name,
-          type: config.type,
-          success: false,
-          error: errorMsg,
-        });
-        failed++;
-        return;
-      }
-
-      try {
-        await provider.send(message, config);
-        details.push({
-          name: config.name,
-          type: config.type,
-          success: true,
-        });
-        sent++;
-      } catch (err: any) {
-        const errorMsg = err?.message ?? String(err);
-        this.logger.error("Notification delivery failed", {
-          name: config.name,
-          type: config.type,
-          error: errorMsg,
-        });
-        details.push({
-          name: config.name,
-          type: config.type,
-          success: false,
-          error: errorMsg,
-        });
-        failed++;
-      }
-    });
-
-    await Promise.allSettled(tasks);
-
-    return {
-      total: targets.length,
-      sent,
-      failed,
-      details,
-    };
+  private async sendOne(
+    config: NotificationConfig,
+    message: NotificationMessage,
+  ): Promise<NotificationDeliveryDetail> {
+    const provider = this.registry.get(config.type);
+    if (!provider) {
+      const error = `no notification provider for type ${config.type}`;
+      this.logger.warn("notification channel has no provider", {
+        name: config.name,
+        type: config.type,
+      });
+      return { name: config.name, type: config.type, success: false, error };
+    }
+    try {
+      await provider.send(message, config);
+      return { name: config.name, type: config.type, success: true };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      this.logger.error("notification delivery failed", {
+        name: config.name,
+        type: config.type,
+        error,
+      });
+      return { name: config.name, type: config.type, success: false, error };
+    }
   }
 }
